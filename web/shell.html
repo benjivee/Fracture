@@ -36,6 +36,9 @@ SOFTWARE.
 html,body{margin:0;height:100%;background:#15181b;color:#f1f0ec;font:16px/1.5 Roboto,"Segoe UI",system-ui,sans-serif;overflow:hidden}
 #canvas{display:block;width:100vw;height:100vh;outline:0;touch-action:none}
 #canvas.playing{cursor:none}
+/* Not quite opaque, so that Chrome always mixes the game into the page. Otherwise it may hand the game straight to the screen,
+   and each time it switches between the two ways, the last picture of the page, the start screen, can flash up. */
+#canvas{opacity:.999}
 #cover{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,5vw,64px);background:linear-gradient(to top,rgba(12,14,16,.94),rgba(12,14,16,.45) 60%,rgba(12,14,16,.15));cursor:pointer;overflow:auto}
 #cover[hidden]{display:none}
 h1{margin:0;font-size:clamp(44px,9vw,104px);line-height:.95;font-weight:800;letter-spacing:-.02em}
@@ -90,7 +93,7 @@ var Module = (() => {
   const start = () => {
     if (!ready || broken || playing) return;
     playing = true;
-    cover.hidden = true;
+    cover.remove();                                                  // gone from the page, not only hidden: nothing is left to flash up
     canvas.focus();
     call('fr_start');
     capture(true);
@@ -130,7 +133,7 @@ var Module = (() => {
   canvas.addEventListener('wheel', e => { e.preventDefault(); call('fr_wheel', -e.deltaY / (e.deltaMode ? 3 : 100)); }, { passive: false });
   const fail = text => {
     broken = true; playing = false;
-    cover.hidden = false; $('bar').hidden = true;
+    document.body.append(cover); cover.querySelector('#bar').hidden = true;
     note.textContent = text; go.textContent = 'Reload'; go.disabled = false;
     go.onclick = () => location.reload();
     capture(false);
