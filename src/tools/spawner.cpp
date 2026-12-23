@@ -16,6 +16,12 @@ static const SpawnItem kItems[] = {
 };
 std::span<const SpawnItem> spawnCatalogue() { return kItems; }
 
+std::string objectName(const ObjectDesc& d) {
+    const std::string mat = material(d.mat).name;
+    if (mat == d.name || std::string(d.name).find(' ') != std::string::npos) return d.name;
+    return mat + " " + d.name;
+}
+
 ObjectDesc describe(int item, MaterialId mat, float scale) {
     const SpawnItem& it = kItems[item];
     ObjectDesc d;
@@ -32,8 +38,8 @@ ObjectDesc describe(int item, MaterialId mat, float scale) {
 ObjectId spawnAt(Physics& p, int item, MaterialId mat, float scale, glm::vec3 eye, glm::vec3 dir, float yaw) {
     ObjectDesc d = describe(item, mat, scale);
     const float around = glm::length(d.size) * 0.5f;
-    float dist = 6.0f;
-    if (auto hit = p.raycast(eye, dir, 12.0f)) dist = hit->distance;
+    float dist = 3.2f;                                                 // close enough to pick up
+    if (auto hit = p.raycast(eye, dir, 12.0f)) dist = hit->distance < 3.2f || dir.y < -0.12f ? hit->distance : dist;
     dist = std::max(dist - around * 0.6f, around + 0.7f);
     d.at.pos = eye + dir * dist;
     // Lift it clear of the ground so that it lands instead of starting inside it.

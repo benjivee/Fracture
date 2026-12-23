@@ -1,0 +1,138 @@
+#include "render/meshes.h"
+#include "physics/physics.h"
+#include <cmath>
+#include <functional>
+
+namespace fr {
+namespace {
+constexpr float kPi = 3.14159265f;
+struct Builder {
+    MeshData out;
+    void shape(MeshId id, const std::function<void(std::vector<Vertex>&, std::vector<uint32_t>&)>& f) {
+        std::vector<Vertex> v;
+        std::vector<uint32_t> ix;
+        f(v, ix);
+        // Make every triangle face outwards, whatever order it was written in.
+        for (size_t t = 0; t < ix.size(); t += 3) {
+            const Vertex &a = v[ix[t]], &b = v[ix[t + 1]], &c = v[ix[t + 2]];
+            if (glm::dot(glm::cross(b.pos - a.pos, c.pos - a.pos), a.nrm + b.nrm + c.nrm) < 0) std::swap(ix[t + 1], ix[t + 2]);
+        }
+        out.ranges[static_cast<int>(id)] = {static_cast<uint32_t>(out.indices.size()), static_cast<uint32_t>(ix.size()), static_cast<int32_t>(out.vertices.size())};
+        out.vertices.insert(out.vertices.end(), v.begin(), v.end());
+        out.indices.insert(out.indices.end(), ix.begin(), ix.end());
+    }
+};
+
+// A box whose corners are little sphere patches. The vertex shader sets the corner size.
+void roundedBox(std::vector<Vertex>& v, std::vector<uint32_t>& ix, int steps) {
+    const int n = steps * 2;
+    for (int axis = 0; axis < 3; ++axis)
+        for (float side : {-1.0f, 1.0f}) {
+            const uint32_t base = static_cast<uint32_t>(v.size());
+            for (int j = 0; j < n; ++j)
+                for (int i = 0; i < n; ++i) {
+                    auto split = [&](int k, float& sign, float& tilt) {
+                        sign = k < steps ? -1.0f : 1.0f;
+                        const int m = k < steps ? steps - 1 - k : k - steps;
+                        tilt = sign * std::tan(kPi * 0.25f * static_cast<float>(m) / static_cast<float>(steps - 1));
+                    };
+                    float su, tu, sv, tv;
+                    split(i, su, tu);
+                    split(j, sv, tv);
+                    glm::vec3 p, d;
+                    p[axis] = side * 0.5f;
+                    p[(axis + 1) % 3] = su * 0.5f;
+                    p[(axis + 2) % 3] = sv * 0.5f;
+                    d[axis] = side;
+                    d[(axis + 1) % 3] = tu;
+                    d[(axis + 2) % 3] = tv;
+                    v.push_back({p, glm::normalize(d)});
+                }
+            for (int j = 0; j + 1 < n; ++j)
+                for (int i = 0; i + 1 < n; ++i) {
+                    const uint32_t a = base + static_cast<uint32_t>(j * n + i), b = a + 1, c = a + static_cast<uint32_t>(n), d = c + 1;
+                    // Written in outward order: corners share positions here, so it cannot be worked out later.
+                    if (side > 0) ix.insert(ix.end(), {a, b, d, a, d, c});
+                    else ix.insert(ix.end(), {a, d, b, a, c, d});
+                }
+        }
+}
+
+// Spins an outline (radius, height) around the vertical axis.
+void lathe(std::vector<Vertex>& v, std::vector<uint32_t>& ix, const std::vector<glm::vec2>& line, int sides) {
+    for (size_t s = 0; s + 1 < line.size(); ++s) {
+        const glm::vec2 a = line[s], b = line[s + 1], d = b - a;
+        const glm::vec2 nn = glm::normalize(glm::vec2(d.y, -d.x));
+        const uint32_t base = static_cast<uint32_t>(v.size());
+        for (int i = 0; i <= sides; ++i) {
+            const float t = 2 * kPi * static_cast<float>(i) / static_cast<float>(sides), c = std::cos(t), q = std::sin(t);
+            const glm::vec3 nrm(nn.x * c, nn.y, nn.x * q);
+            v.push_back({{a.x * c, a.y, a.x * q}, nrm});
+            v.push_back({{b.x * c, b.y, b.x * q}, nrm});
+        }
+        for (int i = 0; i < sides; ++i) {
+            const uint32_t k = base + static_cast<uint32_t>(i) * 2;
+            if (a.x > 0) ix.insert(ix.end(), {k, k + 2, k + 1});
+            if (b.x > 0) ix.insert(ix.end(), {k + 1, k + 2, k + 3});
+        }
+    }
+}
+} // namespace
+
+MeshData buildMeshes() {
+    Builder b;
+    b.shape(MeshId::Sphere, [](auto& v, auto& ix) {
+        const int rows = 24, cols = 40;
+        for (int j = 0; j <= rows; ++j)
+            for (int i = 0; i <= cols; ++i) {
+                const float t = kPi * static_cast<float>(j) / rows, p = 2 * kPi * static_cast<float>(i) / cols;
+                const glm::vec3 n(std::sin(t) * std::cos(p), std::cos(t), std::sin(t) * std::sin(p));
+                v.push_back({n * 0.5f, n});
+            }
+        for (int j = 0; j < rows; ++j)
+            for (int i = 0; i < cols; ++i) {
+                const uint32_t a = static_cast<uint32_t>(j * (cols + 1) + i), c = a + cols + 1;
+                if (j > 0) ix.insert(ix.end(), {a, a + 1, c + 1});
+                if (j + 1 < rows) ix.insert(ix.end(), {a, c + 1, c});
+            }
+    });
+    b.shape(MeshId::Cylinder, [](auto& v, auto& ix) {
+        lathe(v, ix, {{0, -0.5f}, {0.485f, -0.5f}, {0.5f, -0.49f}, {0.5f, 0.49f}, {0.485f, 0.5f}, {0, 0.5f}}, 40);
+    });
+    b.shape(MeshId::Barrel, [](auto& v, auto& ix) {
+        lathe(v, ix, {{0, -0.475f}, {0.462f, -0.475f}, {0.470f, -0.5f}, {0.492f, -0.5f}, {0.5f, -0.485f}, {0.485f, -0.465f},
+                      {0.480f, -0.19f}, {0.5f, -0.175f}, {0.5f, -0.155f}, {0.480f, -0.14f}, {0.480f, 0.14f}, {0.5f, 0.155f},
+                      {0.5f, 0.175f}, {0.480f, 0.19f}, {0.485f, 0.465f}, {0.5f, 0.485f}, {0.492f, 0.5f}, {0.470f, 0.5f},
+                      {0.462f, 0.475f}, {0, 0.475f}}, 40);
+    });
+    b.shape(MeshId::Rock, [](auto& v, auto& ix) {
+        const auto& p = rockPoints();
+        for (size_t i = 0; i < p.size(); ++i)
+            for (size_t j = i + 1; j < p.size(); ++j)
+                for (size_t k = j + 1; k < p.size(); ++k) {
+                    glm::vec3 n = glm::normalize(glm::cross(p[j] - p[i], p[k] - p[i]));
+                    int above = 0, below = 0;
+                    for (const glm::vec3& q : p) {
+                        const float d = glm::dot(q - p[i], n);
+                        above += d > 1e-5f;
+                        below += d < -1e-5f;
+                    }
+                    if (above && below) continue;    // not on the outside
+                    if (above) n = -n;
+                    const uint32_t at = static_cast<uint32_t>(v.size());
+                    for (size_t s : {i, j, k}) v.push_back({p[s], n});
+                    ix.insert(ix.end(), {at, at + 1, at + 2});
+                }
+    });
+    // Added last and directly, because their corner vertices overlap until the shader spreads them.
+    for (auto [id, steps] : {std::pair{MeshId::Box, 2}, std::pair{MeshId::SoftBox, 6}}) {
+        std::vector<Vertex> v;
+        std::vector<uint32_t> ix;
+        roundedBox(v, ix, steps);
+        b.out.ranges[static_cast<int>(id)] = {static_cast<uint32_t>(b.out.indices.size()), static_cast<uint32_t>(ix.size()), static_cast<int32_t>(b.out.vertices.size())};
+        b.out.vertices.insert(b.out.vertices.end(), v.begin(), v.end());
+        b.out.indices.insert(b.out.indices.end(), ix.begin(), ix.end());
+    }
+    return b.out;
+}
+} // namespace fr

@@ -1,0 +1,26 @@
+FRACTURE 0.1.0 - Stage 1 test yard
+
+TO PLAY
+1. Unzip the whole folder.
+2. Double-click FRACTURE.exe. Nothing needs installing.
+3. If Windows shows "Windows protected your PC", choose More info, then Run anyway.
+   It appears because the program is new and not signed.
+
+NEEDS: 64-bit Windows 10 or 11, and a graphics card with an up-to-date driver that supports Vulkan 1.3.
+If it runs slowly: Tab, Graphics, Low.
+
+CONTROLS
+W A S D ............ walk            Shift ... sprint
+Space .............. jump            Ctrl or C  crouch
+V .................. first or third person
+E or right click ... pick up, drop
+Left click ......... pick up, throw
+Hold R + mouse ..... rotate what you hold
+Mouse wheel ........ distance of what you hold, or choose a shape
+1 to 8 ............. choose a material
+Q .................. spawn           X ....... delete
+T .................. slow motion     F5 ...... reset the yard
+F3 ................. show FPS        F11 ..... full screen
+F12 ................ save a picture  Tab ..... menu, and quit
+
+NOT IN THIS VERSION: nothing breaks yet. Destruction is Stage 2. There is no sound.

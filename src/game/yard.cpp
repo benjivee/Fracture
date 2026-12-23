@@ -28,6 +28,7 @@ struct Builder {
 enum Item { Block, Crate, Beam, Plank, Slab, Brick, Column, Barrel, Ball, Rock };
 constexpr int kAsphalt = static_cast<int>(Surface::Asphalt), kDirt = static_cast<int>(Surface::Dirt);
 constexpr int kPainted = static_cast<int>(Surface::PaintedMetal), kHazard = static_cast<int>(Surface::Hazard);
+constexpr int kSmooth = static_cast<int>(Surface::PaintedSmooth);
 } // namespace
 
 YardInfo buildYard(Physics& p) {
@@ -63,8 +64,8 @@ YardInfo buildYard(Physics& p) {
         b.fixed({-18, h * 0.5f, -7.2f - 0.3f * static_cast<float>(i)}, {3, h, 0.32f}, M::Concrete, -1, glm::vec3(0.88f));
     }
     for (float x : {-21.0f, -15.0f, -9.0f})
-        for (float z : {-18.0f, -10.0f}) b.fixed({x, 3.0f, z}, {0.24f, 3.6f, 0.24f}, M::Steel, kPainted, {0.75f, 0.2f, 0.08f});
-    for (float z : {-18.0f, -14.0f, -10.0f}) b.fixed({-15, 4.9f, z}, {13.4f, 0.26f, 0.18f}, M::Steel, kPainted, {0.75f, 0.2f, 0.08f});
+        for (float z : {-18.0f, -10.0f}) b.fixed({x, 3.0f, z}, {0.24f, 3.6f, 0.24f}, M::Steel, kSmooth, {0.75f, 0.2f, 0.08f});
+    for (float z : {-18.0f, -14.0f, -10.0f}) b.fixed({-15, 4.9f, z}, {13.4f, 0.26f, 0.18f}, M::Steel, kSmooth, {0.75f, 0.2f, 0.08f});
     b.fixed({-15, 5.1f, -14}, {14, 0.12f, 9.6f}, M::Steel, kPainted, {0.55f, 0.58f, 0.60f});
 
     // Shipping containers.
@@ -98,9 +99,8 @@ YardInfo buildYard(Physics& p) {
     const glm::vec3 paints[4] = {{0.10f, 0.30f, 0.60f}, {0.70f, 0.14f, 0.06f}, {0.75f, 0.55f, 0.08f}, {0.12f, 0.36f, 0.20f}};
     for (int i = 0; i < 7; ++i) {
         ObjectDesc d = describe(Barrel, M::Steel, 1);
-        d.surface = kPainted;
+        d.surface = kSmooth;
         d.tint = paints[i % 4];
-        d.uvScale = 0;                                  // smooth paint, no corrugation
         d.at.pos = {-20.0f + 0.7f * static_cast<float>(i % 4) + (i > 3 ? 0.35f : 0.0f), i > 3 ? 1.37f : 0.46f, 6.0f};
         p.add(d);
     }
@@ -111,8 +111,8 @@ YardInfo buildYard(Physics& p) {
     b.prop(Rock, M::Stone, {19.0f, 0.3f, 2.0f}, 2.6f, 0.7f);
 
     // Gantry with a hanging steel ball, about 800 kg.
-    for (float x : {1.0f, 7.0f}) b.fixed({x, 2.9f, 13.5f}, {0.3f, 5.8f, 0.3f}, M::Steel, kPainted, {0.75f, 0.52f, 0.06f});
-    b.fixed({4, 5.95f, 13.5f}, {6.9f, 0.34f, 0.34f}, M::Steel, kPainted, {0.75f, 0.52f, 0.06f});
+    for (float x : {1.0f, 7.0f}) b.fixed({x, 2.9f, 13.5f}, {0.3f, 5.8f, 0.3f}, M::Steel, kSmooth, {0.75f, 0.52f, 0.06f});
+    b.fixed({4, 5.95f, 13.5f}, {6.9f, 0.34f, 0.34f}, M::Steel, kSmooth, {0.75f, 0.52f, 0.06f});
     ObjectDesc ball;
     ball.name = "Wrecking ball";
     ball.shape = ShapeKind::Sphere;

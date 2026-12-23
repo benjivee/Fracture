@@ -66,6 +66,12 @@ foreach(s ${SHADERS})
     DEPENDS ${s} ${SHADER_COMMON} VERBATIM)
   list(APPEND SHADER_HEADERS ${hdr})
 endforeach()
+# The interface font is built in too.
+file(COPY ${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf DESTINATION ${CMAKE_BINARY_DIR}/font)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/spv/font_ttf.h
+  COMMAND ${CMAKE_COMMAND} -DIN=${CMAKE_BINARY_DIR}/font/Roboto-Medium.ttf -DOUT=${CMAKE_BINARY_DIR}/spv/font_ttf.h
+          -DNAME=font_ttf -DBYTES=1 -P ${CMAKE_SOURCE_DIR}/cmake/embed.cmake VERBATIM)
+list(APPEND SHADER_HEADERS ${CMAKE_BINARY_DIR}/spv/font_ttf.h)
 add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 
 # Simulation code: no graphics, so tests can run anywhere.
@@ -86,7 +92,7 @@ target_compile_definitions(thirdparty PUBLIC VK_NO_PROTOTYPES IMGUI_IMPL_VULKAN_
 target_link_libraries(thirdparty PUBLIC SDL3::SDL3-static)
 
 add_executable(FRACTURE src/main.cpp src/game/app.cpp src/game/hud.cpp
-  src/render/renderer.cpp src/render/vk.cpp src/render/textures.cpp src/render/meshes.cpp)
+  src/render/renderer.cpp src/render/vk.cpp src/render/meshes.cpp)
 add_dependencies(FRACTURE shaders)
 target_include_directories(FRACTURE PRIVATE ${CMAKE_BINARY_DIR}/spv)
 target_compile_definitions(FRACTURE PRIVATE FRACTURE_VERSION="${PROJECT_VERSION}")
@@ -103,4 +109,7 @@ enable_testing()
 add_executable(fracture_tests tests/test_main.cpp tests/test_physics.cpp)
 target_include_directories(fracture_tests PRIVATE ${doctest_SOURCE_DIR}/doctest)
 target_link_libraries(fracture_tests PRIVATE fracture_sim)
+if(MINGW)
+  target_link_options(fracture_tests PRIVATE -static)
+endif()
 add_test(NAME fracture_tests COMMAND fracture_tests)

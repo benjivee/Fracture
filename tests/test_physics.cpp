@@ -186,6 +186,29 @@ TEST_CASE("the grabber lifts, holds, moves and throws") {
     CHECK(p.get(box)->curr.pos.z < -4.5f);
 }
 
+TEST_CASE("third person picks up what the crosshair is on, within reach of the body") {
+    Physics p;
+    ground(p);
+    Player pl(p);
+    pl.teleport({0, 0, 0}, 0);
+    pl.setThirdPerson(true);
+    for (int i = 0; i < 60; ++i) { pl.step({}); p.step(); pl.update(Physics::kStep); }
+    auto aim = [&] { const Camera c = pl.camera(1, 1.2f); return Grabber::Aim{c.pos, c.forward, pl.eye(1)}; };
+    const Grabber::Aim now = aim();
+    REQUIRE(glm::distance(now.origin, now.eye) > 2.0f);
+    const float ahead = glm::dot(now.eye - now.origin, now.dir);
+    const ObjectId far = drop(p, MaterialId::Wood, now.origin + now.dir * (ahead + 6.5f), glm::vec3(0.5f));
+    Grabber g(p);
+    CHECK_FALSE(g.grab(now, 0));
+    p.remove(far);
+    const ObjectId near = drop(p, MaterialId::Wood, now.origin + now.dir * (ahead + 2.5f), glm::vec3(0.5f));
+    REQUIRE(g.grab(now, 0));
+    CHECK(g.held() == near);
+    for (int i = 0; i < 120; ++i) { pl.step({}); g.step(aim(), 0); p.step(); pl.update(Physics::kStep); }
+    CHECK(g.held() == near);
+    CHECK(p.get(near)->curr.pos.y == doctest::Approx(pl.eye(1).y).epsilon(0.05));
+}
+
 TEST_CASE("the grabber cannot lift what is too heavy, unless strength is raised") {
     Physics p;
     ground(p);

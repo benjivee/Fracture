@@ -6,7 +6,7 @@
 namespace fr {
 class Grabber {
 public:
-    static constexpr float kReach = 4.5f;
+    static constexpr float kReach = 5.5f;
     static constexpr float kBaseForce = 1600.0f;      // newtons at strength 1, lifts about 160 kg
     static constexpr float kThrowImpulse = 420.0f;    // newton seconds at strength 1
     static constexpr float kMaxThrowSpeed = 16.0f;

@@ -1,0 +1,15 @@
+#pragma once
+#include <glm/glm.hpp>
+#include <vector>
+
+namespace fr {
+enum class MeshId : int { Box, SoftBox, Sphere, Cylinder, Barrel, Rock, Count };
+struct Vertex { glm::vec3 pos, nrm; };
+struct MeshRange { uint32_t firstIndex = 0, indexCount = 0; int32_t vertexOffset = 0; };
+struct MeshData {
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+    MeshRange ranges[static_cast<int>(MeshId::Count)];
+};
+MeshData buildMeshes(); // all shapes fit a 1 m cube centred on zero
+} // namespace fr

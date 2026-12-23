@@ -208,9 +208,11 @@ void Physics::step() {
     for (Object& o : objects_) if (o.alive) o.prev = o.curr;
     system_.Update(kStep, 1, temp_.get(), jobs_.get());
     BodyInterface& bi = bodies();
+    moving_ = 0;
     for (ObjectId i = 0; i < objects_.size(); ++i) {
         Object& o = objects_[i];
         if (!o.alive || !o.desc.dynamic || !bi.IsActive(o.body)) continue;
+        ++moving_;
         RVec3 p; Quat q;
         bi.GetPositionAndRotation(o.body, p, q);
         o.curr = {toGlm(p), toGlm(q)};

@@ -101,7 +101,7 @@ public:
     const std::vector<Object>& objects() const { return objects_; }
     Object* get(ObjectId id) { return id < objects_.size() && objects_[id].alive ? &objects_[id] : nullptr; }
     int spawnedCount() const { return static_cast<int>(spawnOrder_.size()); }
-    int movingCount() const { return static_cast<int>(system_.GetNumActiveBodies(JPH::EBodyType::RigidBody)); }
+    int movingCount() const { return moving_; }
     JPH::BodyInterface& bodies() { return system_.GetBodyInterface(); }
     JPH::PhysicsSystem& system() { return system_; }
     JPH::TempAllocator& temp() { return *temp_; }
@@ -122,6 +122,7 @@ private:
     std::vector<Rope> ropes_;
     std::vector<JPH::Ref<JPH::Constraint>> ropeJoints_;
     PhysicsSettings settings_;
+    int moving_ = 0;
 };
 
 // The points of the shared rock shape, used by both physics and rendering. Fits a 1 m cube.
