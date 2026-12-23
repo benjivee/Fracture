@@ -28,7 +28,7 @@ SOFTWARE.
 <head>
 <meta charset="utf-8">
 <title>FRACTURE</title>
-<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Walk around an industrial yard, pick up, throw, stack and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Realistic daylight look, played with a keyboard and trackpad.">
+<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Bring down a two-storey building with a sledgehammer, explosives and a cutter: it collapses according to the supports that are left. Pick up, throw and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Realistic daylight look, played with a keyboard and trackpad.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -61,7 +61,9 @@ dl div{display:flex;gap:10px}dt{flex:none;width:92px;color:#ffb277;font-weight:6
     <div><dt>Trackpad</dt><dd>look around</dd></div>
     <div><dt>Arrow keys</dt><dd>also look around</dd></div>
     <div><dt>E</dt><dd>pick up or drop</dd></div>
-    <div><dt>F or click</dt><dd>pick up, throw</dd></div>
+    <div><dt>F or click</dt><dd>use the tool, throw</dd></div>
+    <div><dt>Z</dt><dd>next tool</dd></div>
+    <div><dt>B</dt><dd>blow up the charges</dd></div>
     <div><dt>Q</dt><dd>spawn an object</dd></div>
     <div><dt>[ and ]</dt><dd>choose a shape</dd></div>
     <div><dt>1 to 8</dt><dd>choose a material</dd></div>
@@ -143,7 +145,7 @@ var Module = (() => {
       if (p < 1) return;
       ready = true;
       $('bar').hidden = true;
-      note.textContent = 'A yard full of heavy things to pick up, throw and knock over. Buildings that break come next.';
+      note.textContent = 'A two-storey building that stands because its parts hold each other up. Take them away with a hammer, explosives or a cutter.';
       go.disabled = false; go.textContent = 'Play';
     },
     print: t => console.log(t), printErr: t => console.warn(t),

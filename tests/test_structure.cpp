@@ -44,7 +44,7 @@ TEST_CASE("a cantilever matches the hand calculation") {
     for (int i = 1; i <= 4; ++i) f.nodes.push_back({{i, 0, 0}, {0, -1000, 0}, false});
     for (int i = 0; i < 4; ++i) f.joints.push_back(joint(i, i + 1, {i + 0.5, 0, 0}, {1, 0, 0}));
     f.prepare();
-    REQUIRE(f.solve(2000, 1e-9));
+    REQUIRE(f.solve());
     f.readForces();
     CHECK(f.groundReaction().y == doctest::Approx(4000));
     CHECK(glm::length(f.joints[0].force) == doctest::Approx(4000));                         // all the weight in shear
@@ -58,12 +58,12 @@ TEST_CASE("a table shares its load, and loses balance on the side of a missing l
     f.nodes.push_back({{0, 1, 0}, {0, -4000, 0}, false});
     for (double x : {-1.0, 1.0}) for (double z : {-1.0, 1.0}) f.joints.push_back(joint(0, 1, {x, 0.5, z}, {0, 1, 0}));
     f.prepare();
-    REQUIRE(f.solve(500, 1e-9));
+    REQUIRE(f.solve());
     f.readForces();
     for (auto& j : f.joints) CHECK(j.force.x == doctest::Approx(-1000));                    // pushed together
     f.joints.pop_back();
     f.prepare();
-    REQUIRE(f.solve(500, 1e-9));
+    REQUIRE(f.solve());
     f.readForces();
     CHECK(f.groundReaction().y == doctest::Approx(4000));
     CHECK(std::abs(f.joints[0].force.x) < std::abs(f.joints[1].force.x));                   // the diagonal leg is relieved

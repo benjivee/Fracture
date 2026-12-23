@@ -230,12 +230,13 @@ Physics::Physics() : bpLayers_((joltInit(), layer::Count), 2), pairs_(layer::Cou
     temp_ = std::make_unique<TempAllocatorImpl>(48 * 1024 * 1024);
     jobs_ = std::make_unique<JobSystemSingleThreaded>(cMaxPhysicsJobs);   // web pages like this one get a single thread
     system_.Init(6000, 0, 24000, 12000, bpLayers_, *bpFilter_, pairs_);
-    // Tighter than the defaults, because loose tolerances topple walls made of small bricks.
     JPH::PhysicsSettings ps = system_.GetPhysicsSettings();
     ps.mPenetrationSlop = 0.004f;
     ps.mSpeculativeContactDistance = 0.01f;
-    ps.mNumVelocitySteps = 14;
-    ps.mNumPositionSteps = 4;
+    ps.mNumVelocitySteps = 5;                                // enough for rubble; whole objects ask for more below
+    ps.mNumPositionSteps = 2;
+    ps.mPointVelocitySleepThreshold = 0.07f;
+    ps.mTimeBeforeSleep = 0.4f;
     system_.SetPhysicsSettings(ps);
     listener_ = std::make_unique<Listener>(objects_);
     system_.SetContactListener(listener_.get());
@@ -344,8 +345,9 @@ void Physics::regroup(const std::vector<Group>& groups) {
         if (g.dynamic) {
             bc.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
             bc.mMassPropertiesOverride.mMass = mass;
+            if (!first.debris && !many) { bc.mNumVelocityStepsOverride = 14; bc.mNumPositionStepsOverride = 4; }   // or walls of small bricks topple
             bc.mLinearDamping = 0.02f;
-            bc.mAngularDamping = 0.05f;
+            bc.mAngularDamping = first.debris || many ? 0.3f : 0.05f;           // rubble comes to rest, so it stops costing time
             if (!many && smallest < 0.3f && !first.debris) bc.mMotionQuality = EMotionQuality::LinearCast; // thin or small: no tunnelling
         }
         const BodyID body = bi.CreateAndAddBody(bc, g.dynamic ? EActivation::Activate : EActivation::DontActivate);

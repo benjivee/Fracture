@@ -1,4 +1,5 @@
 #include "render/meshes.h"
+#include "destruction/patterns.h"
 #include "physics/physics.h"
 #include <cmath>
 #include <functional>
@@ -17,7 +18,7 @@ struct Builder {
             const Vertex &a = v[ix[t]], &b = v[ix[t + 1]], &c = v[ix[t + 2]];
             if (glm::dot(glm::cross(b.pos - a.pos, c.pos - a.pos), a.nrm + b.nrm + c.nrm) < 0) std::swap(ix[t + 1], ix[t + 2]);
         }
-        out.ranges[static_cast<int>(id)] = {static_cast<uint32_t>(out.indices.size()), static_cast<uint32_t>(ix.size()), static_cast<int32_t>(out.vertices.size())};
+        out.ranges[static_cast<size_t>(id)] = {static_cast<uint32_t>(out.indices.size()), static_cast<uint32_t>(ix.size()), static_cast<int32_t>(out.vertices.size())};
         out.vertices.insert(out.vertices.end(), v.begin(), v.end());
         out.indices.insert(out.indices.end(), ix.begin(), ix.end());
     }
@@ -81,6 +82,7 @@ void lathe(std::vector<Vertex>& v, std::vector<uint32_t>& ix, const std::vector<
 
 MeshData buildMeshes() {
     Builder b;
+    b.out.ranges.resize(static_cast<size_t>(static_cast<int>(MeshId::Count) + cellMeshCount()));
     b.shape(MeshId::Sphere, [](auto& v, auto& ix) {
         const int rows = 24, cols = 40;
         for (int j = 0; j <= rows; ++j)
@@ -124,12 +126,23 @@ MeshData buildMeshes() {
                     ix.insert(ix.end(), {at, at + 1, at + 2});
                 }
     });
+    for (int c = 0; c < cellMeshCount(); ++c)
+        b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + c), [c](auto& v, auto& ix) {
+            const Cell& k = cellMesh(c);
+            for (const auto& face : k.faces) {
+                const uint32_t at = static_cast<uint32_t>(v.size());
+                const glm::vec3 n = glm::normalize(glm::cross(k.points[static_cast<size_t>(face[1])] - k.points[static_cast<size_t>(face[0])],
+                                                              k.points[static_cast<size_t>(face[2])] - k.points[static_cast<size_t>(face[0])]));
+                for (int q : face) v.push_back({k.points[static_cast<size_t>(q)], n});
+                for (uint32_t i = 1; i + 1 < face.size(); ++i) ix.insert(ix.end(), {at, at + i, at + i + 1});
+            }
+        });
     // Added last and directly, because their corner vertices overlap until the shader spreads them.
     for (auto [id, steps] : {std::pair{MeshId::Box, 2}, std::pair{MeshId::SoftBox, 6}}) {
         std::vector<Vertex> v;
         std::vector<uint32_t> ix;
         roundedBox(v, ix, steps);
-        b.out.ranges[static_cast<int>(id)] = {static_cast<uint32_t>(b.out.indices.size()), static_cast<uint32_t>(ix.size()), static_cast<int32_t>(b.out.vertices.size())};
+        b.out.ranges[static_cast<size_t>(id)] = {static_cast<uint32_t>(b.out.indices.size()), static_cast<uint32_t>(ix.size()), static_cast<int32_t>(b.out.vertices.size())};
         b.out.vertices.insert(b.out.vertices.end(), v.begin(), v.end());
         b.out.indices.insert(b.out.indices.end(), ix.begin(), ix.end());
     }

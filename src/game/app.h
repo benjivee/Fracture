@@ -2,7 +2,10 @@
 // Ties everything together: window, input, fixed-step simulation, drawing.
 #include "game/yard.h"
 #include "platform/input.h"
+#include "game/building.h"
+#include "game/effects.h"
 #include "render/renderer.h"
+#include "tools/breaker.h"
 #include "tools/grabber.h"
 #include "tools/spawner.h"
 #include <set>
@@ -16,6 +19,7 @@ struct UserSettings {
     GraphicsSettings gfx;
     float fov = 75, sensitivity = 1.0f;
     bool showStats = true, invertY = false;
+    int debris = 300;           // loose pieces kept
     bool autoScale = true;      // lowers the drawing size when the picture is not smooth
 };
 
@@ -32,14 +36,16 @@ public:
     void setMenu(bool open);
     void start() { started_ = true; }           // the player pressed Play
     void scene(const std::string& name);
+    void unfreeze() { frozen_ = false; }
     std::string state() const;                   // JSON, read by the browser tests
 
 private:
-    enum class Page { Spawn, Physics, Graphics, World, Controls };
+    enum class Page { Tools, Spawn, Physics, Graphics, World, Controls };
     void frame(float dt, const Input& in);
     Input readInput(float dt);
     void adapt();
     void collect(std::vector<DrawItem>& out, float alpha) const;
+    void drawTool(std::vector<DrawItem>& out, const Camera& cam) const;
     void drawAvatar(std::vector<DrawItem>& out, float alpha) const;
     Grabber::Aim aim(float alpha) const;
     glm::vec3 sunDirection() const;
@@ -56,18 +62,24 @@ private:
     std::unique_ptr<Renderer> renderer_;
     std::unique_ptr<Physics> physics_;
     std::unique_ptr<Player> player_;
+    std::unique_ptr<Destruction> destruction_;   // before the physics goes, so it is destroyed first
     std::unique_ptr<Grabber> grabber_;
+    std::unique_ptr<Breaker> breaker_;
+    Effects effects_;
+    Building building_;
+    Tool tool_ = Tool::Hammer;
     PhysicsSettings phys_;
     ImFont* font_ = nullptr;
 
     bool loading_ = true, started_ = false, frozen_ = false, menu_ = false, slow_ = false;
-    Page page_ = Page::Spawn;
+    Page page_ = Page::Tools;
     int item_ = 0, mat_ = 2;
     float scale_ = 1.0f, hour_ = 9.4f, clock_ = 0, bank_ = 0, alpha_ = 1, fps_ = 60, worst_ = 0, physMs_ = 0;
     bool dayCycle_ = false;
     std::string message_;
     float messageTime_ = 0;
     std::vector<DrawItem> items_;
+    std::vector<Dust> dust_;
     std::vector<float> frameTimes_;
     std::set<std::string> down_, tapped_;        // keys held now, and pressed since the last frame
     Input next_;                                 // presses since the last frame

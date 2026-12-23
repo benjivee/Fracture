@@ -137,7 +137,7 @@ bool Destruction::join(ObjectId ia, ObjectId ib, const Grip& g, float reach) {
 // ---------------------------------------------------------------- load solving
 
 void Destruction::buildFrame() {
-    frame_.nodes.clear(); frame_.joints.clear(); frame_.moves.clear();
+    frame_.nodes.clear(); frame_.joints.clear();
     frameParts_.clear(); frameJoints_.clear();
     std::vector<int> node(parts_.size(), -1);
     const double g = physics_.settings().gravity;
@@ -148,7 +148,6 @@ void Destruction::buildFrame() {
         node[p] = static_cast<int>(frame_.nodes.size());
         frameParts_.push_back(static_cast<int>(p));
         frame_.nodes.push_back({glm::dvec3(o->curr.pos), {0, k.anchored ? 0.0 : -(o->mass * g + k.extra), 0}, k.anchored});
-        frame_.moves.push_back(k.move);
     }
     for (size_t i = 0; i < joints_.size(); ++i) {
         const Joint& j = joints_[i];
@@ -213,8 +212,8 @@ bool Destruction::judge(bool breakThings) {
             e[axis] = 1;
             const glm::dvec3 dir(o.curr.rot * e);
             glm::dvec3 m = glm::cross(dir * (0.25 * s[axis]), glm::dvec3(0, -0.5 * (o.mass * gravity_ + k.extra), 0));
-            for (const FrameJoint& f : frame_.joints) {
-                if (f.a != static_cast<int>(n) && f.b != static_cast<int>(n)) continue;
+            for (int fi : frame_.links(n)) {
+                const FrameJoint& f = frame_.joints[size_t(fi)];
                 const glm::dvec3 r = f.at - glm::dvec3(o.curr.pos);
                 if (glm::dot(r, dir) <= 0.02) continue;
                 const double sign = f.b == static_cast<int>(n) ? -1 : 1;
@@ -233,9 +232,9 @@ bool Destruction::judge(bool breakThings) {
         if (std::abs(up.y) > 0.8f && s[L] > 5 * std::min(s[(L + 1) % 3], s[(L + 2) % 3])) {
             double push = 0;
             bool braced = false;
-            for (const FrameJoint& f : frame_.joints) {
-                const bool isA = f.a == static_cast<int>(n), isB = f.b == static_cast<int>(n);
-                if (!isA && !isB) continue;
+            for (int fi : frame_.links(n)) {
+                const FrameJoint& f = frame_.joints[size_t(fi)];
+                const bool isA = f.a == static_cast<int>(n);
                 const double y = f.at.y - o.curr.pos.y;
                 if (y < 0.3 * s[L]) continue;
                 const int other = parts_[size_t(frameParts_[size_t(isA ? f.b : f.a)])].object == kNoObject ? -1 : (isA ? f.b : f.a);
@@ -258,7 +257,7 @@ bool Destruction::judge(bool breakThings) {
     const float top = std::max(over.empty() ? 0 : over[0].first, bad.empty() ? 0 : bad[0].use);
     // Worst first, together with any that are nearly as bad. The rest get another chance once the load has moved.
     int count = 0;
-    for (auto& [use, j] : over) if (use >= 0.8f * top && count++ < 8) breakJoint(j, true);
+    for (auto& [use, j] : over) if (use > 3 || (use >= 0.7f * top && count++ < 12)) breakJoint(j, true);
     if (!bad.empty() && bad[0].use >= 0.8f * top) {
         const Bad b = bad[0];
         const Object& o = *physics_.get(b.id);
@@ -276,25 +275,19 @@ void Destruction::settle() {
     gravity_ = physics_.settings().gravity;
     dirty_ = changed_ = false;
     buildFrame();
-    balanced_ = frame_.solve(20000, 1e-6);
-    for (size_t n = 0; n < frameParts_.size(); ++n) parts_[size_t(frameParts_[n])].move = frame_.moves[n];
+    balanced_ = frame_.solve();
     judge(false);
 }
 
 void Destruction::loads() {
     if (gravity_ != physics_.settings().gravity) { gravity_ = physics_.settings().gravity; changed_ = true; }
     if (changed_) {
-        for (size_t n = 0; n < frameParts_.size() && !balanced_; ++n) {   // keep what an unfinished solve had found
-            Part& k = parts_[size_t(frameParts_[n])];
-            if (k.standing && k.object != kNoObject) k.move = frame_.moves[n];
-        }
         buildFrame();
         changed_ = false;
         balanced_ = false;
     }
     if (balanced_ || frame_.nodes.empty()) { balanced_ = true; return; }
-    if (!frame_.solve(140, 2e-4) && frame_.rounds() < 4000) return;      // spread over several steps, so no frame stalls
-    for (size_t n = 0; n < frameParts_.size(); ++n) parts_[size_t(frameParts_[n])].move = frame_.moves[n];
+    if (!frame_.solve(kSolveWork)) return;                                // spread over several steps, so no frame stalls
     balanced_ = true;
     judge(true);
 }
@@ -337,6 +330,16 @@ void Destruction::regroup(const std::vector<Physics::Group>& groups) {
     physics_.regroup(groups);
 }
 
+// An object that nothing is attached to any more. Rubble counts toward the limit on loose pieces.
+void Destruction::freed(ObjectId id) {
+    if (const int p = partOf(id); p >= 0) dropPart(p);
+    const Object* o = physics_.get(id);
+    if (o && (o->debris || o->desc.mat == MaterialId::Brick) && std::find(debris_.begin(), debris_.end(), id) == debris_.end()) {
+        physics_.get(id)->debris = true;
+        debris_.push_back(id);
+    }
+}
+
 void Destruction::release() {
     if (!dirty_) return;
     dirty_ = false;
@@ -357,7 +360,7 @@ void Destruction::release() {
     for (auto& g : connected(loose)) groups.push_back({g, true});
     regroup(groups);
     for (auto& g : groups)
-        if (g.members.size() == 1) { const int p = partOf(g.members[0]); if (p >= 0) dropPart(p); }
+        if (g.members.size() == 1) freed(g.members[0]);
     changed_ = true;
 }
 
@@ -376,7 +379,7 @@ void Destruction::splitBodies() {
     if (groups.empty()) return;
     regroup(groups);
     for (auto& g : groups)
-        if (g.members.size() == 1) { const int p = partOf(g.members[0]); if (p >= 0) dropPart(p); }
+        if (g.members.size() == 1) freed(g.members[0]);
     torn_.clear();
 }
 
@@ -428,13 +431,11 @@ std::vector<Destruction::Piece> Destruction::cutUp(const Object& o, uint32_t see
         return out;
     }
     if (o.desc.mat == MaterialId::Brick && o.desc.shape == ShapeKind::Box && o.desc.size.x * o.desc.size.y * o.desc.size.z > 0.006f) {
-        // Brickwork comes apart along its joints, into whole bricks.
-        glm::vec3 s = o.desc.size;
-        const int n[3] = {std::max(1, static_cast<int>(std::lround(s.x / 0.225f))), std::max(1, static_cast<int>(std::lround(s.y / 0.083f))),
-                          std::max(1, static_cast<int>(std::lround(s.z / 0.11f)))};
-        const int cap = 160;
-        glm::ivec3 k(n[0], n[1], n[2]);
-        while (k.x * k.y * k.z > cap) k = glm::max(k * 3 / 4, glm::ivec3(1));
+        // Brickwork comes apart along its joints, into clumps of bricks.
+        const glm::vec3 s = o.desc.size;
+        // Two courses high and a brick and a half long: single bricks would be too many to simulate.
+        glm::ivec3 k = glm::max(glm::ivec3(1), glm::ivec3(glm::round(s / glm::vec3(s.x > 0.2f ? 0.31f : 0.11f, 0.165f, s.z > 0.2f ? 0.31f : 0.11f))));
+        while (k.x * k.y * k.z > 24) k = glm::max(k * 3 / 4, glm::ivec3(1));
         const glm::vec3 b = s / glm::vec3(k);
         for (int y = 0; y < k.y; ++y) for (int z = 0; z < k.z; ++z) for (int x = 0; x < k.x; ++x) {
             const int i = static_cast<int>(out.size());
@@ -462,7 +463,7 @@ std::vector<Destruction::Piece> Destruction::cutUp(const Object& o, uint32_t see
     const bool round = o.desc.shape != ShapeKind::Box;
     if (round) size *= o.desc.shape == ShapeKind::Cylinder || o.desc.shape == ShapeKind::Barrel ? glm::vec3(0.80f, 0.98f, 0.80f) : glm::vec3(0.74f);
     if (o.desc.shape == ShapeKind::Cell) size = extentOf(o) * 0.70f;
-    const Cut cut = chooseCut(o.desc.mat, size, seed);
+    const Cut cut = chooseCut(o.desc.mat, size, seed, o.desc.shape == ShapeKind::Cell);
     for (const Cell& c : cut.pattern->cells) {
         Piece p;
         p.desc = base;
@@ -513,7 +514,7 @@ void Destruction::shatter(ObjectId id, glm::vec3 at, float radius, glm::vec3 dir
     }
 
     // Which pieces stay attached? Everything beyond the reach of the blow, if the part was held by something.
-    const bool room = standing_ < 1500 && pieces.size() > 1;
+    const bool room = standing_ < 600 && pieces.size() > 1;
     std::vector<ObjectId> loose, kept;
     for (Piece& k : pieces) {
         k.id = physics_.addLoose(k.desc, &o);
@@ -608,7 +609,7 @@ void Destruction::shatter(ObjectId id, glm::vec3 at, float radius, glm::vec3 dir
     if (physics_.get(id) && loose.empty() && kept.empty()) { physics_.remove(id); return; }
     physics_.discard(id);
     if (!wasStanding)
-        for (auto& g : groups) if (g.members.size() == 1) { const int q = partOf(g.members[0]); if (q >= 0) dropPart(q); }
+        for (auto& g : groups) if (g.members.size() == 1) freed(g.members[0]);
 
     // The blow throws the loose pieces, harder the closer they are.
     for (ObjectId k : loose) {
@@ -741,9 +742,36 @@ void Destruction::explode(glm::vec3 at, float kg) {
         const float energy = 70000.0f * kg * face / (1 + q * q * q);
         take(id, energy, nearestOn(*o, at), safeDir(o->curr.pos - at), std::min(14.0f, 13.0f * size / (1 + 0.6f * d * d)));
     }
-    puff(at, {0, 1.5f, 0}, 1.6f * size, 60, MaterialId::Concrete);
+    puffs_.push_back({at, {0, 1.5f, 0}, 1.6f * size, 40, MaterialId::Concrete, true});
     release();
     splitBodies();
+}
+
+bool Destruction::cut(ObjectId id, glm::vec3 at) {
+    const Object* o = physics_.get(id);
+    if (!o || (!o->desc.dynamic && !o->desc.structural)) return false;
+    const int p = partOf(id);
+    if (p >= 0 && parts_[size_t(p)].anchored) return false;
+    bool done = false;
+    if (strength(o->desc.mat).breaks == Breaks::Bends) {
+        // Let the bolts that already tore go too, or the beam would keep hanging from them.
+        for (Hinge& h : hinges_) if ((h.a == id || h.b == id) && h.joint) h.limit = 0;
+        int best = -1;
+        float near = 1e9f;
+        if (p >= 0) for (int j : parts_[size_t(p)].joints) {
+            const Joint& k = joints_[size_t(j)];
+            const Object& a = physics_.objects()[parts_[size_t(k.a)].object];
+            const float d = glm::distance(at, a.curr.pos + a.curr.rot * k.at) - (k.g.ductile ? 1.0f : 0.0f);   // bolts before the floor above
+            if (d < near) { near = d; best = j; }
+        }
+        if (best >= 0) { breakJoint(best, false); done = true; }
+    } else if (strength(o->desc.mat).breaks != Breaks::Squashes) {
+        shatter(id, at, 0.25f, {0, -1, 0}, 0.4f);
+        done = true;
+    }
+    release();
+    splitBodies();
+    return done;
 }
 
 void Destruction::remove(ObjectId id) {
@@ -878,8 +906,8 @@ void Destruction::hinges() {
 // Keeps the number of loose pieces within what the physics can carry. Small old pieces go first.
 void Destruction::tidy() {
     std::erase_if(debris_, [&](ObjectId id) { const Object* o = physics_.get(id); return !o || !o->debris; });
-    int spare = static_cast<int>(debris_.size()) - kMaxDebris;
-    for (float limit : {0.004f, 0.03f, 1e9f})
+    int spare = static_cast<int>(debris_.size()) - maxDebris;
+    for (float limit : {0.004f, 0.012f, 0.03f, 1e9f})
         for (size_t i = 0; i < debris_.size() && spare > 0;) {
             const ObjectId id = debris_[i];
             if (partOf(id) >= 0 || solidVolume(*physics_.get(id)) > limit) { ++i; continue; }

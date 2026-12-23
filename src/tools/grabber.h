@@ -4,8 +4,12 @@
 #include "player/player.h"
 
 namespace fr {
+struct Aim { glm::vec3 origin, dir, eye; };            // the camera, where it points, and the player's eyes
+std::optional<RayHit> pick(const Physics& p, const Aim& aim, float reach);   // what is under the crosshair within reach
+
 class Grabber {
 public:
+    using Aim = fr::Aim;
     static constexpr float kReach = 5.5f;
     static constexpr float kBaseForce = 1600.0f;      // newtons at strength 1, lifts about 160 kg
     static constexpr float kThrowImpulse = 420.0f;    // newton seconds at strength 1
@@ -13,7 +17,6 @@ public:
 
     explicit Grabber(Physics& p) : physics_(p) {}
 
-    struct Aim { glm::vec3 origin, dir, eye; };
     std::optional<RayHit> look(const Aim& aim) const;  // what the player could pick up
     bool grab(const Aim& aim, float yaw);
     void release();

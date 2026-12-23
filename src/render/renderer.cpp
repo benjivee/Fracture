@@ -104,7 +104,7 @@ Renderer::Renderer(const GraphicsSettings& s) : set_(s) {
     maxMsaa_ = n >= 4 ? 4 : n >= 2 ? 2 : 1;
 
     const MeshData m = buildMeshes();
-    std::copy(std::begin(m.ranges), std::end(m.ranges), std::begin(ranges_));
+    ranges_ = m.ranges;
     glGenVertexArrays(1, &emptyVao_);
     glGenVertexArrays(1, &meshVao_);
     glBindVertexArray(meshVao_);
@@ -124,6 +124,17 @@ Renderer::Renderer(const GraphicsSettings& s) : set_(s) {
     glGenBuffers(1, &instances_);
     glBindBuffer(GL_ARRAY_BUFFER, instances_);
     for (GLuint a = 2; a < 7; ++a) { glEnableVertexAttribArray(a); glVertexAttribDivisor(a, 1); }
+    glBindVertexArray(0);
+    glGenVertexArrays(1, &dustVao_);
+    glBindVertexArray(dustVao_);
+    glGenBuffers(1, &dustData_);
+    glBindBuffer(GL_ARRAY_BUFFER, dustData_);
+    const GLint parts[3] = {4, 4, 1};
+    for (GLuint a = 0, at = 0; a < 3; at += static_cast<GLuint>(parts[a]) * 4, ++a) {
+        glEnableVertexAttribArray(a);
+        glVertexAttribPointer(a, parts[a], GL_FLOAT, GL_FALSE, sizeof(Dust), reinterpret_cast<void*>(at));
+        glVertexAttribDivisor(a, 1);
+    }
     glBindVertexArray(0);
     glGenBuffers(1, &uniforms_);
     glBindBuffer(GL_UNIFORM_BUFFER, uniforms_);
@@ -183,6 +194,7 @@ float Renderer::prepare() {
         pAoBlur_ = program(quad, glsl_ao_blur_frag);
         pBloom_ = program(quad, glsl_bloom_frag);
         pFinal_ = program(quad, glsl_final_frag);
+        pDust_ = program(glsl_dust_vert, glsl_dust_frag);
         makeShadowMap();
     } else return 1;
     ++step_;
@@ -309,7 +321,7 @@ void Renderer::drawBatches(const std::vector<Batch>& bs) {
     }
 }
 
-void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, int width, int height) {
+void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, const std::vector<Dust>& dust, int width, int height) {
     if (width < 8 || height < 8) return;
     if (set_.shadowSize != built_.shadowSize) makeShadowMap();
     if (width != width_ || height != height_ || set_.msaa != built_.msaa || set_.renderScale != built_.renderScale || set_.ambientOcclusion != built_.ambientOcclusion || set_.shadowSize != built_.shadowSize)
@@ -371,32 +383,35 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, int 
     static std::vector<GpuInstance> out;
     out.clear();
     auto write = [&](const DrawItem& d) {
-        out.push_back({{d.rot.x, d.rot.y, d.rot.z, d.rot.w}, {d.pos, d.bevel}, {d.size, d.surface}, {d.tint, d.metallic}, {d.roughness, d.offset, d.glow, 0}});
+        out.push_back({{d.rot.x, d.rot.y, d.rot.z, d.rot.w}, {d.pos, d.bevel}, {d.size, d.surface}, {d.tint, d.metallic}, {d.roughness, d.offset, d.glow, d.wear}});
     };
     auto visible = [&](const DrawItem& d) {
         const float r = glm::length(d.size) * 0.5f;
         for (const auto& p : planes) if (glm::dot(glm::vec3(p), d.pos) + p.w < -r) return false;
         return true;
     };
-    std::array<std::vector<const DrawItem*>, static_cast<size_t>(MeshId::Count)> byMesh;
+    static std::vector<std::vector<const DrawItem*>> byMesh;
+    byMesh.resize(ranges_.size());
+    for (auto& l : byMesh) l.clear();
+    auto shape = [](const DrawItem& d) { return d.cell >= 0 ? static_cast<size_t>(MeshId::Count) + static_cast<size_t>(d.cell) : static_cast<size_t>(d.mesh); };
     std::vector<Batch> casters, solid, glass;
     std::vector<const DrawItem*> clear;
     stats_ = {0, static_cast<int>(items.size())};
     for (const DrawItem& d : items) {
-        if (!d.glass) byMesh[static_cast<size_t>(d.mesh)].push_back(&d);
+        if (!d.glass) byMesh[shape(d)].push_back(&d);
         else if (visible(d)) clear.push_back(&d);
     }
     for (int stage = 0; stage < 2; ++stage)
-        for (int m = 0; m < static_cast<int>(MeshId::Count); ++m) {
+        for (size_t m = 0; m < byMesh.size(); ++m) {
             const int first = static_cast<int>(out.size());
-            for (const DrawItem* d : byMesh[static_cast<size_t>(m)]) if (out.size() < kMaxItems && (stage == 0 || visible(*d))) write(*d);
+            for (const DrawItem* d : byMesh[m]) if (out.size() < kMaxItems && (stage == 0 || visible(*d))) write(*d);
             const int count = static_cast<int>(out.size()) - first;
-            if (count) (stage ? solid : casters).push_back({static_cast<MeshId>(m), first, count});
+            if (count) (stage ? solid : casters).push_back({m, first, count});
             if (stage) stats_.drawn += count;
         }
     std::sort(clear.begin(), clear.end(), [&](auto* a, auto* b) { return glm::distance(a->pos, v.camPos) > glm::distance(b->pos, v.camPos); });
     for (const DrawItem* d : clear) {
-        glass.push_back({d->mesh, static_cast<int>(out.size()), 1});
+        glass.push_back({shape(*d), static_cast<int>(out.size()), 1});
         write(*d);
         ++stats_.drawn;
     }
@@ -470,6 +485,16 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, int 
         drawBatches(glass);
         glDisable(GL_BLEND);
         glDisable(GL_CULL_FACE);
+    }
+    if (!dust.empty()) {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        glUseProgram(pDust_);
+        glBindVertexArray(dustVao_);
+        glBindBuffer(GL_ARRAY_BUFFER, dustData_);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(dust.size() * sizeof(Dust)), dust.data(), GL_STREAM_DRAW);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(dust.size()));
+        glDisable(GL_BLEND);
     }
     glDepthMask(GL_TRUE);
     glDisable(GL_DEPTH_TEST);

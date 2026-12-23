@@ -3,16 +3,20 @@
 
 namespace fr {
 
-std::optional<RayHit> Grabber::look(const Aim& aim) const {
+std::optional<RayHit> pick(const Physics& physics, const Aim& aim, float reach) {
     // In third person the ray starts behind the player, so reach is measured from the eyes.
     const float extra = glm::length(aim.origin - aim.eye);
     glm::vec3 from = aim.origin;
     float skip = 0;
     if (extra > 0.1f) { skip = std::max(0.0f, glm::dot(aim.eye - aim.origin, aim.dir)); from += aim.dir * skip; }
-    auto hit = physics_.raycast(from, aim.dir, kReach + 0.6f);
-    if (!hit || hit->object == kNoObject || glm::distance(hit->point, aim.eye) > kReach) return std::nullopt;
-    if (!physics_.objects()[hit->object].desc.dynamic) return std::nullopt;
+    auto hit = physics.raycast(from, aim.dir, reach + 0.6f);
+    if (!hit || hit->object == kNoObject || glm::distance(hit->point, aim.eye) > reach) return std::nullopt;
     return hit;
+}
+
+std::optional<RayHit> Grabber::look(const Aim& aim) const {
+    auto hit = pick(physics_, aim, kReach);
+    return hit && physics_.objects()[hit->object].desc.dynamic ? hit : std::nullopt;
 }
 
 bool Grabber::grab(const Aim& aim, float yaw) {

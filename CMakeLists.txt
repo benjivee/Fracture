@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(FRACTURE VERSION 0.2.0 LANGUAGES C CXX)
+project(FRACTURE VERSION 0.3.0 LANGUAGES C CXX)
 # With Emscripten this builds the game as one page, index.html. With a normal compiler it builds the tests.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,7 +36,8 @@ FetchContent_MakeAvailable(JoltPhysics glm)
 # The simulation has no graphics in it, so tests can run anywhere.
 add_library(fracture_sim STATIC
   src/materials/materials.cpp src/physics/physics.cpp src/player/player.cpp
-  src/tools/grabber.cpp src/tools/spawner.cpp src/game/yard.cpp
+  src/tools/grabber.cpp src/tools/breaker.cpp src/tools/spawner.cpp src/game/yard.cpp
+  src/game/building.cpp
   src/destruction/patterns.cpp src/destruction/destruction.cpp src/structure/frame.cpp)
 target_include_directories(fracture_sim PUBLIC src)
 target_link_libraries(fracture_sim PUBLIC Jolt glm::glm)
@@ -60,7 +61,7 @@ if(EMSCRIPTEN)
   add_custom_command(OUTPUT ${GEN}/font_ttf.h DEPENDS cmake/embed.cmake VERBATIM
     COMMAND ${CMAKE_COMMAND} -DFONT=${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf -DOUT=${GEN}/font_ttf.h -P ${CMAKE_SOURCE_DIR}/cmake/embed.cmake)
 
-  add_executable(index src/main.cpp src/platform/web.cpp src/game/app.cpp src/game/hud.cpp src/render/renderer.cpp src/render/meshes.cpp
+  add_executable(index src/main.cpp src/platform/web.cpp src/game/app.cpp src/game/hud.cpp src/game/effects.cpp src/render/renderer.cpp src/render/meshes.cpp
     ${GEN}/shaders.h ${GEN}/font_ttf.h)
   set_target_properties(index PROPERTIES SUFFIX .html LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
   target_include_directories(index PRIVATE ${GEN})
@@ -74,7 +75,7 @@ else()
   fracture_dep(doctest doctest doctest/doctest v2.5.3 SOURCE_SUBDIR none)
   FetchContent_MakeAvailable(doctest)
   enable_testing()
-  add_executable(fracture_tests tests/test_main.cpp tests/test_physics.cpp tests/test_structure.cpp)
+  add_executable(fracture_tests tests/test_main.cpp tests/test_physics.cpp tests/test_structure.cpp tests/test_destruction.cpp)
   target_include_directories(fracture_tests PRIVATE ${doctest_SOURCE_DIR}/doctest)
   target_link_libraries(fracture_tests PRIVATE fracture_sim)
   add_test(NAME fracture_tests COMMAND fracture_tests)

@@ -11,6 +11,7 @@ namespace fr {
 
 struct DrawItem {
     MeshId mesh = MeshId::Box;
+    int cell = -1;            // draws this cut piece instead of `mesh`
     glm::vec3 pos{0};
     glm::quat rot{1, 0, 0, 0};
     glm::vec3 size{1};
@@ -21,8 +22,11 @@ struct DrawItem {
     float roughness = 1;      // multiplies the texture's own roughness
     float offset = 0;         // shifts the texture so neighbours differ
     float glow = 0;
+    float wear = 0;           // 0 new, 1 about to break: draws cracks
     bool glass = false;
 };
+
+struct Dust { glm::vec3 pos; float size; glm::vec4 color; float turn; };   // one soft puff
 
 struct GraphicsSettings {
     int msaa = 1;             // 1, 2 or 4 samples
@@ -50,14 +54,14 @@ public:
     explicit Renderer(const GraphicsSettings& s);          // needs a current WebGL 2 context
     float prepare();                                       // does a little start-up work; 1 when ready
     void apply(const GraphicsSettings& s) { set_ = s; }
-    void draw(const FrameView& view, const std::vector<DrawItem>& items, int width, int height);  // after ImGui::Render()
+    void draw(const FrameView& view, const std::vector<DrawItem>& items, const std::vector<Dust>& dust, int width, int height);  // after ImGui::Render()
     const std::string& gpuName() const { return gpu_; }
     int maxMsaa() const { return maxMsaa_; }
     FrameStats stats() const { return stats_; }
 
 private:
     static constexpr int kMaxItems = 16384, kBloom = 5, kCascades = 3, kSurfaces = 15, kTexture = 512;
-    struct Batch { MeshId mesh; int first, count; };
+    struct Batch { size_t mesh; int first, count; };
     struct Target { GLuint tex = 0, fbo = 0; int w = 0, h = 0; };
     GLuint program(const char* vert, const char* frag, const std::string& defines = "");
     Target target(int w, int h, GLenum internal, int mips = 1);
@@ -73,7 +77,8 @@ private:
     int maxMsaa_ = 1, step_ = 0, width_ = 0, height_ = 0, rw_ = 0, rh_ = 0, frame_ = 0;
     GLenum hdrFormat_ = GL_R11F_G11F_B10F;
     GLuint meshVao_ = 0, emptyVao_ = 0, vertices_ = 0, indices_ = 0, instances_ = 0, uniforms_ = 0;
-    MeshRange ranges_[static_cast<int>(MeshId::Count)];
+    GLuint dustVao_ = 0, dustData_ = 0, pDust_ = 0;
+    std::vector<MeshRange> ranges_;
     GLuint albedo_ = 0, detail_ = 0, noise_ = 0, shadow_ = 0, shadowFbo_[kCascades]{}, materialFbo_ = 0;
     GLuint msFbo_ = 0, msColor_ = 0, msDepth_ = 0, sceneFbo_ = 0, sceneDepth_ = 0, preFbo_ = 0, preDepth_ = 0, normals_ = 0;
     Target sky_, cloud_, hdr_, aoRaw_, ao_;

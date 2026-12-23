@@ -127,7 +127,7 @@ Pattern voronoi(glm::dvec3 dims, const std::vector<glm::dvec3>& seeds, glm::dvec
 }
 
 struct Library {
-    static constexpr int kVariants = 3;
+    static constexpr int kVariants = 2;
     std::array<Pattern, kVariants> cube, bar, plate, shards, splinters, cracks;
     std::vector<glm::vec3> extents;
 
@@ -140,7 +140,7 @@ struct Library {
             for (int k = 0; k < 8; ++k) s.push_back({(k & 1 ? 0.25 : -0.25) + r(-0.2, 0.2), (k & 2 ? 0.25 : -0.25) + r(-0.2, 0.2), (k & 4 ? 0.25 : -0.25) + r(-0.2, 0.2)});
             cube[i] = voronoi({1, 1, 1}, s);
             s.clear();
-            for (int k = 0; k < 16; ++k) s.push_back({-3.0 + 6.0 * (k + 0.5) / 16 + r(-0.15, 0.15), r(-0.42, 0.42), r(-0.42, 0.42)});
+            for (int k = 0; k < 10; ++k) s.push_back({-3.0 + 6.0 * (k + 0.5) / 10 + r(-0.15, 0.15), r(-0.42, 0.42), r(-0.42, 0.42)});
             bar[i] = voronoi({6, 1, 1}, s);
             s.clear();
             for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) s.push_back({-0.375 + 0.25 * x + r(-0.1, 0.1), -0.375 + 0.25 * y + r(-0.1, 0.1), 0});
@@ -184,7 +184,7 @@ const Cell& cellMesh(int mesh) { library(); return *allCells()[static_cast<size_
 int cellMeshCount() { library(); return static_cast<int>(allCells().size()); }
 glm::vec3 cellExtent(int mesh) { return library().extents[static_cast<size_t>(mesh)]; }
 
-Cut chooseCut(MaterialId m, glm::vec3 size, uint32_t seed) {
+Cut chooseCut(MaterialId m, glm::vec3 size, uint32_t seed, bool coarse) {
     const Library& l = library();
     // Order the sides: x longest, z shortest.
     int ax[3] = {0, 1, 2};
@@ -197,6 +197,7 @@ Cut chooseCut(MaterialId m, glm::vec3 size, uint32_t seed) {
     c.size = {size[ax[0]], size[ax[1]], size[ax[2]]};
     const bool thin = c.size.z < 0.35f * c.size.y, longish = c.size.x > 2.5f * c.size.y;
     const size_t v = seed % Library::kVariants;
+    if (coarse) { c.pattern = &l.cracks[v]; return c; }                        // a piece of a piece
     switch (strength(m).breaks) {
     case Breaks::Splinters: c.pattern = &l.splinters[v]; break;
     case Breaks::Shards: c.pattern = thin ? &l.shards[v] : &l.cube[v]; break;

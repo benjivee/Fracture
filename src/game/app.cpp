@@ -24,7 +24,9 @@ App::App() {
 
     physics_ = std::make_unique<Physics>();
     player_ = std::make_unique<Player>(*physics_);
+    destruction_ = std::make_unique<Destruction>(*physics_);
     grabber_ = std::make_unique<Grabber>(*physics_);
+    breaker_ = std::make_unique<Breaker>(*physics_, *destruction_);
     reset();
     message_.clear();
     messageTime_ = 0;
@@ -44,6 +46,7 @@ void App::load() {
         else if (key == "render_scale") g.renderScale = std::clamp(v, 0.4f, 1.0f);
         else if (key == "brightness") g.brightness = std::clamp(v, 0.4f, 2.0f);
         else if (key == "auto_scale") user_.autoScale = v > 0;
+        else if (key == "debris") user_.debris = std::clamp(static_cast<int>(v), 100, 1200);
         else if (key == "fov") user_.fov = std::clamp(v, 55.0f, 110.0f);
         else if (key == "sensitivity") user_.sensitivity = std::clamp(v, 0.1f, 4.0f);
         else if (key == "show_stats") user_.showStats = v > 0;
@@ -54,7 +57,7 @@ void App::save() const {
     std::ostringstream f;
     const GraphicsSettings& g = user_.gfx;
     f << "msaa " << g.msaa << "\nshadow_size " << g.shadowSize << "\nambient_occlusion " << g.ambientOcclusion << "\nfine " << g.fine << "\nbloom " << g.bloom
-      << "\nrender_scale " << g.renderScale << "\nbrightness " << g.brightness << "\nauto_scale " << user_.autoScale << "\nfov " << user_.fov
+      << "\nrender_scale " << g.renderScale << "\nbrightness " << g.brightness << "\nauto_scale " << user_.autoScale << "\ndebris " << user_.debris << "\nfov " << user_.fov
       << "\nsensitivity " << user_.sensitivity << "\nshow_stats " << user_.showStats << "\ninvert_y " << user_.invertY << "\n";
     web::store("fracture-settings", f.str());
 }
@@ -69,7 +72,12 @@ void App::say(std::string text) { message_ = std::move(text); messageTime_ = 2.6
 
 void App::reset() {
     grabber_->forget();
+    breaker_->clear();
+    effects_.clear();
+    destruction_->clear();
     const YardInfo y = buildYard(*physics_);
+    building_ = buildTwoStorey(*destruction_, y.building);
+    physics_->system().OptimizeBroadPhase();
     player_->teleport(y.start, y.startYaw, -0.06f);
     say("Yard reset");
 }
@@ -105,6 +113,8 @@ void App::onKey(const std::string& k, bool down) {
     if (k == "KeyG") next_.reset = true;
     if (k == "KeyE") next_.grab = true;
     if (k == "KeyF") next_.throwIt = true;
+    if (k == "KeyZ") next_.nextTool = true;
+    if (k == "KeyB") next_.detonate = true;
     if (k == "KeyV") next_.view = true;
     if (k == "KeyQ") next_.spawn = true;
     if (k == "KeyX") next_.remove = true;
@@ -119,8 +129,8 @@ void App::onLook(float dx, float dy) {
 void App::onPoint(float x, float y) { point_ = {x, y}; ImGui::GetIO().AddMousePosEvent(x, y); }
 void App::onButton(int b, bool down) {
     if (menu_) { ImGui::GetIO().AddMouseButtonEvent(b, down); return; }
-    if (!down) return;
-    if (b == 0) next_.throwIt = true;
+    if (!down) { if (b == 0) down_.erase("Mouse"); return; }
+    if (b == 0) { next_.throwIt = true; down_.insert("Mouse"); }
     if (b == 1) next_.grab = true;
 }
 void App::onWheel(float n) {
@@ -142,6 +152,7 @@ Input App::readInput(float dt) {
     in.move.crouch = on("KeyC");
     in.move.jump = on("Space");
     in.rotateHeld = on("KeyR");
+    in.use = on("KeyF") || on("Mouse");
     // Arrow keys look around, for playing without a mouse. They speed up while held.
     const glm::vec2 turn(held("ArrowLeft") - held("ArrowRight"), (held("ArrowUp") - held("ArrowDown")) * 0.75f);
     turnTime_ = turn == glm::vec2(0) ? 0 : turnTime_ + dt;
@@ -181,14 +192,20 @@ void App::frame(float dt, const Input& in) {
     const Grabber::Aim now = aim(alpha_);
     if (in.throwIt) {
         if (holding) grabber_->throwObject(now.dir);
-        else grabber_->grab(now, player_->yaw());
+        else if (tool_ == Tool::Hands) grabber_->grab(now, player_->yaw());
+        else {
+            breaker_->press(tool_, now);
+            if (tool_ == Tool::Charges) say(std::to_string(breaker_->charges().size()) + " of " + std::to_string(Breaker::kMaxCharges) + " charges placed.  B  sets them off");
+        }
     }
+    if (in.nextTool) { tool_ = static_cast<Tool>((static_cast<int>(tool_) + 1) % static_cast<int>(Tool::Count)); say(kToolNames[static_cast<int>(tool_)]); }
+    if (in.detonate && breaker_->detonate() == 0) say("No charges placed. Press Z for the charges, then F to place one");
     if (in.grab) {
         if (holding) grabber_->release();
         else grabber_->grab(now, player_->yaw());
     }
     if (in.spawn && spawnAt(*physics_, item_, static_cast<MaterialId>(mat_), scale_, now.eye, now.dir, player_->yaw()) == kNoObject) say("No room for more objects");
-    if (in.remove) if (auto hit = grabber_->look(now)) { if (hit->object == grabber_->held()) grabber_->forget(); physics_->remove(hit->object); }
+    if (in.remove) if (auto hit = grabber_->look(now)) { if (hit->object == grabber_->held()) grabber_->forget(); destruction_->remove(hit->object); }
 
     // Physics runs in fixed steps. The leftover time decides how far to blend between the last two.
     PhysicsSettings want = phys_;
@@ -197,17 +214,24 @@ void App::frame(float dt, const Input& in) {
     bank_ += dt * want.timeScale;
     const double t0 = emscripten_get_now();
     int steps = 0;
-    while (bank_ >= Physics::kStep && steps < 5) {
+    while (bank_ >= Physics::kStep && steps < 3) {
         player_->step(in.move);
         grabber_->step(aim(1), player_->yaw());
+        breaker_->step(holding ? Tool::Hands : tool_, aim(1), in.use && !menu_);
         physics_->step();
+        destruction_->step();
         bank_ -= Physics::kStep;
         ++steps;
+        if (emscripten_get_now() - t0 > 11) break;                        // a big collapse runs in slight slow motion rather than in jerks
     }
-    if (steps == 5) bank_ = 0;                                            // too slow to keep up: drop time, do not spiral
+    bank_ = std::min(bank_, Physics::kStep);                                            // too slow to keep up: drop time, do not spiral
     if (steps) physMs_ += (static_cast<float>(emscripten_get_now() - t0) - physMs_) * 0.1f;
     alpha_ = std::clamp(bank_ / Physics::kStep, 0.0f, 1.0f);
     player_->update(dt);
+    destruction_->maxDebris = user_.debris;
+    for (const Puff& p : destruction_->takePuffs()) effects_.add(p);
+    if (auto s = breaker_->spark(); s && dt > 0) effects_.spark(*s);
+    effects_.step(dt * want.timeScale, want.gravity);
     if (dayCycle_) hour_ += dt * want.timeScale / 60.0f;                  // one game hour a minute
     if (hour_ >= 24) hour_ -= 24;
 
@@ -228,9 +252,12 @@ void App::frame(float dt, const Input& in) {
     renderer_->apply(g);
 
     items_.clear();
+    dust_.clear();
     collect(items_, alpha_);
     const Camera cam = player_->camera(alpha_, glm::radians(user_.fov) * 0.72f);
-    renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_}, items_, static_cast<int>(static_cast<float>(w) * pixels), static_cast<int>(static_cast<float>(h) * pixels));
+    effects_.collect(items_, dust_, cam.pos);
+    if (!menu_ && started_) drawTool(items_, cam);
+    renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_}, items_, dust_, static_cast<int>(static_cast<float>(w) * pixels), static_cast<int>(static_cast<float>(h) * pixels));
 }
 
 // Lowers the drawing size a little when the picture is not smooth, and raises it again when there is room.
@@ -276,6 +303,7 @@ static MeshId meshFor(ShapeKind k) {
     case ShapeKind::Cylinder: return MeshId::Cylinder;
     case ShapeKind::Barrel: return MeshId::Barrel;
     case ShapeKind::Rock: return MeshId::Rock;
+    case ShapeKind::Cell: break;                                          // drawn by its number
     }
     return MeshId::Box;
 }
@@ -290,13 +318,21 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         const Material& m = material(o.desc.mat);
         DrawItem d;
         d.mesh = meshFor(o.desc.shape);
+        if (o.desc.shape == ShapeKind::Cell) d.cell = o.desc.cell;
+        d.wear = o.damage > 0 && o.desc.shape != ShapeKind::Cell ? destruction_->wear(i) : 0;
         d.pos = glm::mix(o.prev.pos, o.curr.pos, alpha);
         d.rot = glm::slerp(o.prev.rot, o.curr.rot, alpha);
         d.size = o.desc.size;
+        if (o.squash != 0) {                                              // rubber flattens against what it hit
+            const glm::vec3 up = glm::abs(glm::inverse(d.rot) * glm::vec3(0, 1, 0));
+            const int k = up.x > up.y && up.x > up.z ? 0 : up.y > up.z ? 1 : 2;
+            d.size *= 1 + o.squash * 0.5f;
+            d.size[k] = o.desc.size[k] * (1 - o.squash);
+        }
         const float smallest = std::min({d.size.x, d.size.y, d.size.z});
         d.bevel = o.desc.shape == ShapeKind::Box ? std::max(0.001f, std::min(m.bevel, smallest * 0.12f)) : 0;
         d.surface = o.desc.surface >= 0 ? o.desc.surface : static_cast<int>(o.desc.mat);
-        if (d.surface == static_cast<int>(Surface::Brick) && smallest < 0.2f) d.surface = static_cast<int>(Surface::Clay);
+        if (d.surface == static_cast<int>(Surface::Brick) && smallest < 0.2f && std::string_view(o.desc.name) == "Brick" && !o.debris) d.surface = static_cast<int>(Surface::Clay);
         d.tint = o.desc.tint;
         d.metallic = d.surface == static_cast<int>(Surface::Steel) ? 1.0f : 0.0f;
         d.glass = o.desc.mat == MaterialId::Glass;
@@ -307,6 +343,34 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         if (o.desc.dynamic && d.surface == static_cast<int>(Surface::Clay)) d.tint *= 0.82f + 0.045f * static_cast<float>((i * 13u) % 8u);
         if (o.desc.dynamic && d.surface == static_cast<int>(Surface::Wood)) d.tint *= 0.86f + 0.035f * static_cast<float>((i * 11u) % 8u);
         if (look && look->object == i) d.glow = 0.55f;
+        if (o.desc.shape == ShapeKind::Box && (o.desc.profile || o.desc.bend != glm::vec2(0))) {
+            // Steel sections: a web between two flanges, in short straight pieces where the bar is bent.
+            const std::vector<BarPiece> straight{{{}, o.desc.size}};
+            for (const BarPiece& b : o.desc.bend == glm::vec2(0) ? straight : barPieces(o.desc.size, o.desc.bend)) {
+                DrawItem p = d;
+                p.pos = d.pos + d.rot * b.at.pos;
+                p.rot = d.rot * b.at.rot;
+                p.size = b.size;
+                if (!o.desc.profile) { out.push_back(p); continue; }
+                const int L = b.size.x >= b.size.y && b.size.x >= b.size.z ? 0 : b.size.y >= b.size.z ? 1 : 2, u = (L + 1) % 3, w = (L + 2) % 3;
+                const int deep = b.size[u] > b.size[w] ? u : w, wide = deep == u ? w : u;
+                const float t = 0.022f;
+                p.bevel = 0.003f;
+                DrawItem web = p;
+                web.size[wide] = 0.014f;
+                web.size[deep] -= 2 * t;
+                out.push_back(web);
+                for (float side : {-1.0f, 1.0f}) {
+                    DrawItem flange = p;
+                    glm::vec3 at(0);
+                    at[deep] = side * (b.size[deep] - t) * 0.5f;
+                    flange.pos = p.pos + p.rot * at;
+                    flange.size[deep] = t;
+                    out.push_back(flange);
+                }
+            }
+            continue;
+        }
         if (std::string_view(o.desc.name) != "Crate" || d.glass) { out.push_back(d); continue; }
         // A crate is drawn as boards inside a frame of twelve battens.
         const float b = 0.085f * d.size.x, half = d.size.x * 0.5f - b * 0.5f;
@@ -343,6 +407,59 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         out.push_back(c);
     }
     if (player_->bodyVisible()) drawAvatar(out, alpha);
+}
+
+// The tool in view, and the charges already placed.
+void App::drawTool(std::vector<DrawItem>& out, const Camera& cam) const {
+    auto box = [&](glm::vec3 pos, glm::quat rot, glm::vec3 size, float round, glm::vec3 tint, Surface s, float metallic = 0) {
+        DrawItem d;
+        d.mesh = MeshId::SoftBox;
+        d.pos = pos;
+        d.rot = rot;
+        d.size = size;
+        d.bevel = round;
+        d.surface = static_cast<int>(s);
+        d.tint = tint;
+        d.metallic = metallic;
+        out.push_back(d);
+    };
+    auto charge = [&](glm::vec3 pos, glm::quat rot, float kg) {
+        const float s = 0.13f * std::cbrt(kg / 2);
+        box(pos, rot, glm::vec3(s * 1.5f, s, s * 0.6f), 0.01f, {0.75f, 0.62f, 0.40f}, Surface::Plastic);
+        box(pos + rot * glm::vec3(0, 0, s * 0.32f), rot, {s * 0.6f, s * 0.5f, 0.02f}, 0.004f, {0.05f, 0.05f, 0.06f}, Surface::Plastic);
+        box(pos + rot * glm::vec3(s * 0.12f, 0, s * 0.42f), rot, glm::vec3(0.012f), 0.005f, {1, 0.05f, 0.03f}, Surface::Plastic);
+        out.back().glow = std::fmod(clock_, 1.0f) < 0.5f ? 25.0f : 2.0f;
+    };
+    for (const Breaker::Charge& c : breaker_->charges()) {
+        const Object* o = physics_->get(c.on);
+        if (!o) continue;
+        const glm::quat q = glm::slerp(o->prev.rot, o->curr.rot, alpha_);
+        const glm::vec3 n = q * c.normal;
+        charge(glm::mix(o->prev.pos, o->curr.pos, alpha_) + q * c.at + n * 0.03f, glm::rotation(glm::vec3(0, 0, 1), n), c.kg);
+    }
+    if (tool_ == Tool::Hands || grabber_->held() != kNoObject) return;
+    glm::vec3 hand = cam.pos + cam.rot * glm::vec3(0.46f, -0.46f, -0.80f);
+    glm::quat turn = cam.rot;
+    if (player_->bodyVisible()) {                                         // third person: beside the right hand
+        turn = glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0)) * glm::angleAxis(player_->pitch() * 0.7f, glm::vec3(1, 0, 0));
+        hand = player_->feet(alpha_) + glm::vec3(0, 1.05f, 0) + turn * glm::vec3(0.30f, 0, -0.30f);
+    }
+    if (tool_ == Tool::Hammer) {
+        const float t = 1 - breaker_->swing();                            // up and back, then down hard
+        const float a = breaker_->swing() <= 0 ? 0.25f : t < 0.35f ? glm::mix(0.25f, 1.15f, t / 0.35f) : t < 0.5f ? glm::mix(1.15f, -0.85f, (t - 0.35f) / 0.15f) : glm::mix(-0.85f, 0.25f, (t - 0.5f) / 0.5f);
+        const glm::quat q = turn * glm::angleAxis(0.30f, glm::vec3(0, 0, 1)) * glm::angleAxis(a - 0.35f, glm::vec3(1, 0, 0));
+        box(hand + q * glm::vec3(0, 0.16f, 0), q, {0.032f, 0.66f, 0.038f}, 0.012f, {0.9f, 0.75f, 0.55f}, Surface::Wood);
+        box(hand + q * glm::vec3(0, 0.49f, 0), q, {0.075f, 0.080f, 0.20f}, 0.014f, glm::vec3(0.45f), Surface::Steel, 1);
+    } else if (tool_ == Tool::Charges) charge(hand + turn * glm::vec3(-0.03f, 0.06f, 0), turn * glm::angleAxis(0.5f, glm::vec3(0, 1, 0)), breaker_->chargeSize);
+    else {
+        box(hand, turn, {0.075f, 0.10f, 0.26f}, 0.02f, {0.85f, 0.42f, 0.04f}, Surface::Plastic);
+        box(hand + turn * glm::vec3(0, -0.09f, 0.05f), turn * glm::angleAxis(0.3f, glm::vec3(1, 0, 0)), {0.045f, 0.13f, 0.055f}, 0.018f, glm::vec3(0.06f), Surface::Plastic);
+        box(hand + turn * glm::vec3(0, 0.02f, -0.19f), turn, {0.022f, 0.022f, 0.14f}, 0.009f, glm::vec3(0.6f), Surface::Steel, 1);
+        if (auto s = breaker_->spark()) {
+            box(*s, turn, glm::vec3(0.035f), 0.017f, {1, 0.75f, 0.4f}, Surface::Plastic);
+            out.back().glow = 60;
+        }
+    }
 }
 
 // A worker figure posed from the walk cycle: hips, knees, shoulders and elbows are worked out every frame.
@@ -422,11 +539,12 @@ void App::drawAvatar(std::vector<DrawItem>& out, float alpha) const {
 std::string App::state() const {
     const glm::vec3 f = player_->feet(1);
     std::ostringstream o;
-    o << "{\"x\":" << f.x << ",\"y\":" << f.y << ",\"z\":" << f.z << ",\"yaw\":" << player_->yaw() << ",\"pitch\":" << player_->pitch()
+    const auto hit = pick(*physics_, aim(1), 8);
+    o << "{\"aim\":\"" << (hit ? physics_->objects()[hit->object].desc.name : "") << "\",\"far\":" << (hit ? glm::distance(hit->point, player_->eye(1)) : 0.0f) << ",\"x\":" << f.x << ",\"y\":" << f.y << ",\"z\":" << f.z << ",\"yaw\":" << player_->yaw() << ",\"pitch\":" << player_->pitch()
       << ",\"third\":" << player_->thirdPerson() << ",\"menu\":" << menu_ << ",\"page\":" << static_cast<int>(page_) << ",\"slow\":" << slow_
       << ",\"held\":" << grabber_->held() << ",\"spawned\":" << physics_->spawnedCount() << ",\"moving\":" << physics_->movingCount()
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
-      << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"stats\":" << user_.showStats << "}";
+      << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << "}";
     return o.str();
 }
 
@@ -439,7 +557,7 @@ void App::scene(const std::string& name) {
     messageTime_ = 0;
     hour_ = 9.4f;
     auto skip = [&](int n, const MoveInput& m = {}) {
-        for (int i = 0; i < n; ++i) { player_->step(m); grabber_->step(aim(1), player_->yaw()); physics_->step(); player_->update(Physics::kStep); }
+        for (int i = 0; i < n; ++i) { player_->step(m); grabber_->step(aim(1), player_->yaw()); physics_->step(); destruction_->step(); for (const Puff& p : destruction_->takePuffs()) effects_.add(p); effects_.step(Physics::kStep, 9.81f); player_->update(Physics::kStep); }
     };
     auto stand = [&](glm::vec3 p, float yaw, float pitch) { player_->teleport(p, yaw, pitch); skip(8); };
     player_->setThirdPerson(false);
@@ -463,6 +581,28 @@ void App::scene(const std::string& name) {
         const ObjectId ball = spawnAt(*physics_, 8, MaterialId::Steel, 1.0f, player_->eye(1), {0, 0, -1}, 0);
         physics_->bodies().SetLinearVelocity(physics_->get(ball)->body, {0, 1.5f, -17});
         skip(26);
+    }
+    if (name == "building" || name == "hammer" || name == "charges") stand({-2.5f, 0.05f, 7.0f}, 2.18f, 0.10f);
+    if (name == "hammer") {                                               // a wall and a corner column under the hammer
+        stand({-7.7f, 0.05f, 12.2f}, 1.5707963f, -0.42f);
+        for (int i = 0; i < 3; ++i) { if (i == 2) player_->look(0, 0.45f); if (auto h = pick(*physics_, aim(1), 6)) destruction_->hit(h->object, h->point, aim(1).dir, 3800, 3.5f); skip(i ? 14 : 20); }
+    }
+    if (name == "cracks") {
+        stand({-7.6f, 0.05f, 11.2f}, 1.5707963f, 0);
+        destruction_->hit(building_.columns[0][2][0], {-9.8f, 1.5f, 11}, {-1, 0, 0}, 5200, 1);
+        for (ObjectId i : building_.bricks) physics_->get(i)->damage = 400;
+        skip(60);
+    }
+    if (name.starts_with("charges")) {
+        stand({-1, 0.05f, 5.0f}, 2.22f, 0.12f);
+        destruction_->explode({-10.3f, 1.0f, 15}, 3);
+        destruction_->explode({-10.3f, 1.0f, 11.3f}, 3);
+        skip(name == "charges" ? 14 : name == "charges2" ? 55 : 420);
+    }
+    if (name == "lean") {                                                 // the front columns are gone
+        stand({1, 0.05f, 6.0f}, 2.12f, 0.12f);
+        for (int k = 0; k < 3; ++k) destruction_->remove(building_.columns[0][2][k]);
+        skip(48);
     }
     if (name == "evening") { hour_ = 18.1f; stand({-3, 0.05f, 16}, -0.35f, -0.03f); }
     frozen_ = name != "play";

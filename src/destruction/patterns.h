@@ -24,7 +24,7 @@ struct Cut {
     glm::quat turn{1, 0, 0, 0};                  // pattern axes to part axes
     glm::vec3 size{1};                           // part size along the pattern's axes
 };
-Cut chooseCut(MaterialId m, glm::vec3 size, uint32_t seed);
+Cut chooseCut(MaterialId m, glm::vec3 size, uint32_t seed, bool coarse = false);
 
 const Cell& cellMesh(int mesh);
 int cellMeshCount();

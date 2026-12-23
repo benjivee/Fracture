@@ -4,8 +4,9 @@
 
 namespace fr {
 struct YardInfo {
-    glm::vec3 start{0, 0.1f, 11};
-    float startYaw = 0;
+    glm::vec3 start{-2.5f, 0.1f, 8.5f};                // facing the test building
+    float startYaw = 2.06f;
+    glm::vec3 building{-14, 0, 15};
 };
 YardInfo buildYard(Physics& p);
 } // namespace fr

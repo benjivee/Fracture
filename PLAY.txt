@@ -1,4 +1,4 @@
-FRACTURE 0.2.0 - Stage 1 test yard, in the browser
+FRACTURE 0.3.0 - Stage 2: a building that collapses
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -12,7 +12,9 @@ Trackpad ........... look around     Arrow keys  look around
 Space .............. jump            C ....... crouch
 V .................. first or third person
 E or right click ... pick up, drop
-F or click ......... pick up, throw
+F or click ......... use the tool in hand, throw what you hold
+Z .................. next tool: hands, sledgehammer, charges, cutter
+B .................. set off the charges you placed
 Hold R + look ...... rotate what you hold
 [ ] or scroll ...... distance of what you hold, or choose a shape
 1 to 8 ............. choose a material
@@ -20,4 +22,10 @@ Q .................. spawn           X ....... delete
 T .................. slow motion     G ....... reset the yard
 H .................. show FPS        M, Tab or Esc  menu
 
-NOT IN THIS VERSION: nothing breaks yet. Destruction is Stage 2. There is no sound.
+TRY THIS
+- Take out the ground-floor walls and columns on one side. That side comes down, the rest stays.
+- Three hammer blows go through a concrete column. Steel only bends: use the cutter on its joints.
+- M, Tools sets the hammer force, the charge size and how easily things break.
+- T for slow motion just before you press B.
+
+NOT IN THIS VERSION: no sound, and only this one building.

@@ -18,19 +18,20 @@ struct Grip {
     bool ductile = false;        // tears slowly: keeps hanging on after it gives way
 };
 namespace grip {
-constexpr Grip Cast{2.6f, 30, 4, 5, 12000};                          // concrete to concrete, with steel bars inside
-constexpr Grip Bolted{40, 200, 10, 17, 90000, 0.5f, true};           // steel beam to column
-constexpr Grip Seat{0.05f, 30, 0.8f, 0.4f, 2500, 0.6f};              // floor resting on a beam
+constexpr Grip Cast{1.6f, 30, 3, 2.5f, 12000};                          // concrete to concrete, with steel bars inside
+constexpr Grip Bolted{25, 200, 10, 2.5f, 90000, 0.5f, true};           // steel beam to column
+constexpr Grip Seat{0.015f, 30, 0.6f, 0.1f, 2500, 0.6f};              // floor resting on a beam
 constexpr Grip Mortar{0.35f, 10, 0.5f, 0.7f, 900, 0.5f};             // brick to brick
 constexpr Grip Tie{0.25f, 10, 0.4f, 0.5f, 700, 0.004f};              // wall to frame: steadies it, carries little
 constexpr Grip Putty{0.4f, 10, 0.4f, 0.6f, 150, 0.01f};              // glass in its frame
 }
 
-struct Puff { glm::vec3 at, speed; float size; int count; MaterialId mat; };   // dust and crumbs, for drawing
+struct Puff { glm::vec3 at, speed; float size; int count; MaterialId mat; bool blast = false; };   // dust and crumbs, for drawing
 
 class Destruction {
 public:
-    static constexpr int kMaxDebris = 1400;
+    static constexpr int kSolveWork = 2500;             // block sums a step, about 2 ms on a slow machine
+    int maxDebris = 350;                                // loose pieces kept, a graphics setting
     explicit Destruction(Physics& p) : physics_(p) {}
     ~Destruction() { clear(); }
 
@@ -43,6 +44,7 @@ public:
     // Damage. Energies are in joules, `dir` is the direction of the blow.
     bool hit(ObjectId id, glm::vec3 at, glm::vec3 dir, float energy, float push = 0);
     void explode(glm::vec3 at, float kilograms);
+    bool cut(ObjectId id, glm::vec3 at);                // steel: severs the nearest joint; the rest: cuts through
     void remove(ObjectId id);                           // takes one object away, building part or not
 
     void step();                                        // after Physics::step()
@@ -63,7 +65,6 @@ private:
         ObjectId object = kNoObject;
         bool anchored = false, standing = true;
         std::vector<int> joints;
-        Move move;                                      // last solution, to start the next one close
         float extra = 0;                                // weight of rubble lying on it, newtons
     };
     struct Joint {
@@ -102,6 +103,7 @@ private:
     void regroup(const std::vector<Physics::Group>& groups);
     std::vector<std::vector<ObjectId>> connected(const std::vector<ObjectId>& ids) const;
     void impacts();
+    void freed(ObjectId id);
     void release();                                     // lets go of everything that lost its path to the ground
     void splitBodies();
     void rubble();

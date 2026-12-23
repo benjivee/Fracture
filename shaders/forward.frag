@@ -38,6 +38,17 @@ void addAxis(float w, vec2 uv, vec2 dx, vec2 dy, vec3 T, vec3 B, float layer, in
     det += d * w;
     bump += (T * (d.x * 2.0 - 1.0) + B * (d.y * 2.0 - 1.0)) * w;
 }
+// Distance to the border between the cells around scattered points: straight, branching lines.
+float crackLine(vec2 p) {
+    vec2 i = floor(p), f = p - i;
+    float a = 9.0, b = 9.0;
+    for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
+        vec2 c = vec2(x, y), h = vec2(hash21(i + c), hash21(i + c + 57.3)), r = c + h - f;
+        float d = dot(r, r);
+        if (d < a) { b = a; a = d; } else if (d < b) b = d;
+    }
+    return sqrt(b) - sqrt(a);
+}
 void main() {
     bool glass = Pi.y == 1;
     vec3 N = normalize(vNormal), V = normalize(F.cam.xyz - vWorld);
@@ -65,11 +76,22 @@ void main() {
     float metal = vTint.w;
     float rough = clamp(det.z * vMisc.x, 0.045, 1.0);
 
+    float cracked = 0.0;
     // Large, soft variation in world space hides repetition; grime gathers low down.
     float broad = texture(noiseTex, vWorld.xz * 0.0145 + vWorld.y * 0.02).r;
     if (!glass) albedo *= 0.80 + 0.40 * broad;
     if (layer == 0.0) albedo *= 1.0 - 0.22 * smoothstep(0.55, 0.0, vWorld.y) * smoothstep(0.25, 0.75, texture(noiseTex, vWorld.xz * 0.12 + vWorld.y * 0.06).r);
 
+    // Damage shows as cracks that widen and branch.
+    if (vMisc.w > 0.02) {
+        vec2 q = w.x > 0.5 ? vLocal.zy : w.y > 0.5 ? vLocal.zx : vLocal.xy;
+        q += off * 3.0;
+        float line = min(crackLine(q * 2.6 + 0.35 * (texture(noiseTex, q * 0.3).r - 0.5)), crackLine(q * 7.0 + 9.0) * 0.5 + 0.10 * (1.0 - vMisc.w));
+        float wide = 0.012 + 0.05 * vMisc.w * texture(noiseTex, q * 0.13 + 0.7).r;
+        float crack = smoothstep(wide, wide * 0.25, line);
+        if (glass) { albedo = mix(albedo, vec3(1.0), crack); cracked = crack; }
+        else { albedo *= 1.0 - 0.82 * crack; metal *= 1.0 - crack; rough = mix(rough, 1.0, crack); }
+    }
     float ao = det.w;
     if (F.opts.x > 0.5 && !glass) ao *= texture(aoTex, gl_FragCoord.xy * F.screen.zw).r;
 
@@ -114,6 +136,8 @@ void main() {
         vec3 body = (skyLight(N) / PI + F.sunColor.rgb * NoL * shadow * 0.06) * mix(vec3(0.16, 0.24, 0.21), vec3(0.20, 0.55, 0.42), edge);
         alpha = clamp(mix(0.13, 0.62, edge) + fres, 0.0, 1.0);
         c = refl * fres + sunSpec * F.sunColor.rgb * NoL * shadow + body * (alpha - fres * 0.5) + albedo * vMisc.z * 0.3;
+        c += cracked * skyLight(vec3(0, 1, 0)) / PI * 0.8;
+        alpha = min(1.0, alpha + cracked * 0.7);
     }
     c = mix(c, fogColor * alpha, fog);
     if (any(isnan(c))) c = vec3(0.0);       // one bad pixel would spread through the glow

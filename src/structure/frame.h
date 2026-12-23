@@ -1,6 +1,7 @@
 #pragma once
 // Works out how load travels through a structure. Parts are stiff blocks, joints are springs that resist
 // pulling, pushing, sliding and bending. No physics engine here, only the equations of balance.
+#include <array>
 #include <glm/glm.hpp>
 #include <vector>
 
@@ -25,20 +26,25 @@ class Frame {
 public:
     std::vector<FrameNode> nodes;
     std::vector<FrameJoint> joints;
-    std::vector<Move> moves;                     // how far each part gives; keep it to start the next solve close
+    std::vector<Move> moves;                     // the answer: how far each part gives
 
     void prepare();                              // after changing nodes or joints
-    bool solve(int maxRounds, double tolerance = 1e-4);  // true once balanced; call again to continue
+    bool solve(int maxWork = 1 << 30);           // true once balanced; false = call again to continue
     void readForces();
     glm::dvec3 groundReaction() const;           // total push of the ground on the structure
-    int rounds() const { return rounds_; }
+    const std::vector<int>& links(size_t node) const { return links_[node]; }   // joints of a part
 
 private:
-    struct Six { double v[6]; };
-    void apply(const std::vector<Six>& x, std::vector<Six>& y) const;
-    std::vector<Six> inverse_, r_, p_, z_, ap_;  // inverse_ holds one 6x6 block per node, row by row
-    double rz_ = 0, target_ = 0;
-    int rounds_ = 0;
-    bool started_ = false;
+    using Block = std::array<double, 36>;
+    struct Near { int node, block; };
+    struct Column { int node; Block inverse; std::vector<std::pair<int, Block>> others; };
+    std::vector<Block> blocks_, diagonal_;
+    std::vector<std::array<double, 6>> right_;
+    std::vector<std::vector<Near>> near_;
+    std::vector<std::vector<int>> links_;
+    std::vector<int> slot_, left_;
+    std::vector<Column> columns_;
+    int work_ = 0;
+    bool done_ = false;
 };
 } // namespace fr

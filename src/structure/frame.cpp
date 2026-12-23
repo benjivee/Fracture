@@ -30,122 +30,153 @@ bool invert6(double (&a)[6][6], double (&inv)[6][6]) {
 }
 } // namespace
 
-void Frame::apply(const std::vector<Six>& x, std::vector<Six>& y) const {
-    for (Six& s : y) for (double& d : s.v) d = 0;
-    auto lin = [&](int i) { const double* v = x[static_cast<size_t>(i)].v; return glm::dvec3(v[0], v[1], v[2]); };
-    auto rot = [&](int i) { const double* v = x[static_cast<size_t>(i)].v; return glm::dvec3(v[3], v[4], v[5]); };
-    for (const FrameJoint& j : joints) {
-        const FrameNode &A = nodes[static_cast<size_t>(j.a)], &B = nodes[static_cast<size_t>(j.b)];
-        const glm::dvec3 ra = j.at - A.pos, rb = j.at - B.pos;
-        const Local e = strain(j, ra, rb, lin(j.a), rot(j.a), lin(j.b), rot(j.b));
-        const glm::dvec3 f = j.n * (e.d.x * j.pull) + j.u * (e.d.y * j.slide) + j.v * (e.d.z * j.slide);
-        const glm::dvec3 m = j.n * (e.t.x * j.twist) + j.u * (e.t.y * j.bendU) + j.v * (e.t.z * j.bendV);
-        auto add = [&](int i, glm::dvec3 r, double sign) {
-            const glm::dvec3 t = glm::cross(r, f) + m;
-            double* v = y[static_cast<size_t>(i)].v;
-            for (int k = 0; k < 3; ++k) { v[k] += sign * f[k]; v[k + 3] += sign * t[k]; }
-        };
-        if (!A.fixed) add(j.a, ra, -1);
-        if (!B.fixed) add(j.b, rb, 1);
-    }
-}
-
+// Writes the balance equations: one 6x6 block per part, and one per pair of joined parts.
 void Frame::prepare() {
     const size_t n = nodes.size();
-    moves.resize(n);
-    inverse_.assign(n * 6, {});
-    std::vector<double> block(n * 36, 0.0);
-    for (const FrameJoint& j : joints) {
-        for (int side = 0; side < 2; ++side) {
-            const int i = side ? j.b : j.a;
-            const FrameNode& N = nodes[static_cast<size_t>(i)];
-            if (N.fixed) continue;
-            const glm::dvec3 r = j.at - N.pos;
-            double* b = &block[static_cast<size_t>(i) * 36];
-            // Each spring direction w adds k * g g^T, where g is how a move of this part stretches it.
-            auto spring = [&](glm::dvec3 w, double k, bool turning) {
-                double g[6] = {0, 0, 0, 0, 0, 0};
-                if (turning) for (int q = 0; q < 3; ++q) g[q + 3] = w[q];
-                else {
-                    const glm::dvec3 t = glm::cross(r, w);
-                    for (int q = 0; q < 3; ++q) { g[q] = w[q]; g[q + 3] = t[q]; }
-                }
-                for (int p = 0; p < 6; ++p) for (int q = 0; q < 6; ++q) b[p * 6 + q] += k * g[p] * g[q];
-            };
-            spring(j.n, j.pull, false); spring(j.u, j.slide, false); spring(j.v, j.slide, false);
-            spring(j.n, j.twist, true); spring(j.u, j.bendU, true); spring(j.v, j.bendV, true);
-        }
-    }
+    moves.assign(n, {});
+    blocks_.clear();
+    diagonal_.assign(n, {});
+    near_.assign(n, {});
+    right_.assign(n, {});
+    slot_.assign(n, -1);
+    columns_.clear();
+    left_.clear();
+    links_.assign(n, {});
     for (size_t i = 0; i < n; ++i) {
-        if (nodes[i].fixed) { moves[i] = {}; continue; }
-        double a[6][6], inv[6][6];
-        for (int p = 0; p < 6; ++p) for (int q = 0; q < 6; ++q) a[p][q] = block[i * 36 + static_cast<size_t>(p * 6 + q)] + (p == q ? 1e-3 : 0);
-        if (!invert6(a, inv)) continue;
-        for (int p = 0; p < 6; ++p) for (int q = 0; q < 6; ++q) inverse_[i * 6 + static_cast<size_t>(p)].v[q] = inv[p][q];
+        if (nodes[i].fixed) continue;
+        left_.push_back(static_cast<int>(i));
+        for (size_t k = 0; k < 6; ++k) diagonal_[i][k * 7] = 1e-3;             // keeps a part that nothing holds from upsetting the rest
+        for (size_t k = 0; k < 3; ++k) right_[i][k] = nodes[i].load[static_cast<int>(k)];
     }
-    started_ = false;
-    rounds_ = 0;
+    for (size_t ji = 0; ji < joints.size(); ++ji) {
+        const FrameJoint& j = joints[ji];
+        const size_t a = static_cast<size_t>(j.a), b = static_cast<size_t>(j.b);
+        links_[a].push_back(static_cast<int>(ji));
+        links_[b].push_back(static_cast<int>(ji));
+        const bool fa = nodes[a].fixed, fb = nodes[b].fixed;
+        int pair = -1;
+        if (!fa && !fb) {
+            for (const Near& e : near_[a]) if (e.node == j.b) pair = e.block;
+            if (pair < 0) {
+                pair = static_cast<int>(blocks_.size());
+                blocks_.push_back({});
+                near_[a].push_back({j.b, pair});
+                near_[b].push_back({j.a, pair});
+            }
+        }
+        const glm::dvec3 ra = j.at - nodes[a].pos, rb = j.at - nodes[b].pos;
+        // Each spring direction w adds k g g^T, where g is how a move of a part stretches it.
+        auto spring = [&](glm::dvec3 w, double k, bool turning) {
+            double ga[6] = {}, gb[6] = {};
+            const glm::dvec3 ta = turning ? w : glm::cross(ra, w), tb = turning ? w : glm::cross(rb, w);
+            for (int q = 0; q < 3; ++q) {
+                if (!turning) { ga[q] = -w[q]; gb[q] = w[q]; }
+                ga[q + 3] = -ta[q];
+                gb[q + 3] = tb[q];
+            }
+            const bool aLow = j.a < j.b;                                        // a pair is stored with the lower number as its rows
+            for (size_t r = 0; r < 6; ++r) for (size_t c = 0; c < 6; ++c) {
+                if (!fa) diagonal_[a][r * 6 + c] += k * ga[r] * ga[c];
+                if (!fb) diagonal_[b][r * 6 + c] += k * gb[r] * gb[c];
+                if (pair >= 0) blocks_[static_cast<size_t>(pair)][r * 6 + c] += k * (aLow ? ga[r] * gb[c] : gb[r] * ga[c]);
+            }
+        };
+        spring(j.n, j.pull, false); spring(j.u, j.slide, false); spring(j.v, j.slide, false);
+        spring(j.n, j.twist, true); spring(j.u, j.bendU, true); spring(j.v, j.bendV, true);
+    }
+    work_ = 0;
+    done_ = false;
 }
 
-bool Frame::solve(int maxRounds, double tolerance) {
-    const size_t n = nodes.size();
-    auto precondition = [&] {
-        for (size_t i = 0; i < n; ++i)
-            for (size_t p = 0; p < 6; ++p) {
-                double s = 0;
-                for (int q = 0; q < 6; ++q) s += inverse_[i * 6 + p].v[q] * r_[i].v[q];
-                z_[i].v[p] = s;
+// Takes the parts out of the equations one at a time, always the one with the fewest neighbours. That is exact,
+// however badly damaged the structure is. The work can be spread over several calls.
+bool Frame::solve(int maxWork) {
+    if (done_) return true;
+    int spent = 0;
+    while (!left_.empty()) {
+        if (spent > maxWork) return false;
+        size_t pick = 0;
+        for (size_t i = 1; i < left_.size(); ++i) if (near_[static_cast<size_t>(left_[i])].size() < near_[static_cast<size_t>(left_[pick])].size()) pick = i;
+        const int p = left_[pick];
+        left_[pick] = left_.back();
+        left_.pop_back();
+        const size_t P = static_cast<size_t>(p);
+        double d[6][6], inv[6][6];
+        for (size_t r = 0; r < 6; ++r) for (size_t c = 0; c < 6; ++c) d[r][c] = 0.5 * (diagonal_[P][r * 6 + c] + diagonal_[P][c * 6 + r]);
+        if (!invert6(d, inv)) for (auto& row : inv) for (double& x : row) x = 0;
+        Column col;
+        col.node = p;
+        for (size_t r = 0; r < 6; ++r) for (size_t c = 0; c < 6; ++c) col.inverse[r * 6 + c] = inv[r][c];
+        const std::vector<Near> around = std::move(near_[P]);
+        near_[P].clear();
+        std::vector<Block> K(around.size());                                    // rows: neighbour, columns: p
+        col.others.resize(around.size());
+        for (size_t i = 0; i < around.size(); ++i) {
+            const Block& e = blocks_[static_cast<size_t>(around[i].block)];
+            Block& w = col.others[i].second;
+            col.others[i].first = around[i].node;
+            for (size_t r = 0; r < 6; ++r) for (size_t c = 0; c < 6; ++c) K[i][r * 6 + c] = around[i].node < p ? e[r * 6 + c] : e[c * 6 + r];
+            for (size_t r = 0; r < 6; ++r) for (size_t c = 0; c < 6; ++c) {
+                double x = 0;
+                for (size_t q = 0; q < 6; ++q) x += K[i][r * 6 + q] * inv[q][c];
+                w[r * 6 + c] = x;
             }
-    };
-    auto dot = [&](const std::vector<Six>& a, const std::vector<Six>& b) {
-        double s = 0;
-        for (size_t i = 0; i < n; ++i) for (int k = 0; k < 6; ++k) s += a[i].v[k] * b[i].v[k];
-        return s;
-    };
-    // Balanced when no part is left with a force error worth more than `tolerance` of the total load.
-    auto worst = [&] {
-        double w = 0;
-        for (const Six& s : r_) w = std::max({w, std::abs(s.v[0]), std::abs(s.v[1]), std::abs(s.v[2]), std::abs(s.v[3]), std::abs(s.v[4]), std::abs(s.v[5])});
-        return w;
-    };
-    if (!started_) {
-        r_.assign(n, {}); p_.assign(n, {}); z_.assign(n, {}); ap_.assign(n, {});
-        std::vector<Six> x(n);
-        double total = 0;
-        for (size_t i = 0; i < n; ++i) for (int k = 0; k < 3; ++k) { x[i].v[k] = moves[i].shift[k]; x[i].v[k + 3] = moves[i].turn[k]; }
-        apply(x, ap_);
-        for (size_t i = 0; i < n; ++i) {
-            if (nodes[i].fixed) continue;
-            total += glm::length(nodes[i].load);
-            for (int k = 0; k < 3; ++k) { r_[i].v[k] = nodes[i].load[k] - ap_[i].v[k]; r_[i].v[k + 3] = -ap_[i].v[k + 3]; }
+            const size_t A = static_cast<size_t>(around[i].node);
+            for (size_t r = 0; r < 6; ++r) for (size_t c = 0; c < 6; ++c) right_[A][r] -= w[r * 6 + c] * right_[P][c];
         }
-        target_ = std::max(total, 1.0);
-        precondition();
-        p_ = z_;
-        rz_ = dot(r_, z_);
-        started_ = true;
-    }
-    if (worst() <= tolerance * target_) return true;
-    for (int it = 0; it < maxRounds; ++it) {
-        apply(p_, ap_);
-        const double pap = dot(p_, ap_);
-        if (!(pap > 0)) return true;
-        const double alpha = rz_ / pap;
-        for (size_t i = 0; i < n; ++i)
-            for (int k = 0; k < 3; ++k) {
-                moves[i].shift[k] += alpha * p_[i].v[k];
-                moves[i].turn[k] += alpha * p_[i].v[k + 3];
-                r_[i].v[k] -= alpha * ap_[i].v[k];
-                r_[i].v[k + 3] -= alpha * ap_[i].v[k + 3];
+        for (size_t i = 0; i < around.size(); ++i) {
+            const int a = around[i].node;
+            const size_t A = static_cast<size_t>(a);
+            std::erase_if(near_[A], [&](const Near& e) { return e.node == p; });
+            for (const Near& e : near_[A]) slot_[static_cast<size_t>(e.node)] = e.block;
+            const Block& w = col.others[i].second;
+            for (size_t k = i; k < around.size(); ++k) {
+                const int b = around[k].node;
+                Block* to = &diagonal_[A];
+                if (k != i) {
+                    int& s = slot_[static_cast<size_t>(b)];
+                    if (s < 0) {
+                        const int fresh = static_cast<int>(blocks_.size());
+                        blocks_.push_back({});
+                        near_[A].push_back({b, fresh});
+                        near_[static_cast<size_t>(b)].push_back({a, fresh});
+                        s = fresh;
+                    }
+                    to = &blocks_[static_cast<size_t>(s)];
+                }
+                Block m;
+                for (size_t r = 0; r < 6; ++r) for (size_t c = 0; c < 6; ++c) {
+                    double x = 0;
+                    for (size_t q = 0; q < 6; ++q) x += w[r * 6 + q] * K[k][c * 6 + q];
+                    m[r * 6 + c] = x;
+                }
+                if (k == i || a < b) for (size_t q = 0; q < 36; ++q) (*to)[q] -= m[q];
+                else for (size_t r = 0; r < 6; ++r) for (size_t c = 0; c < 6; ++c) (*to)[c * 6 + r] -= m[r * 6 + c];
+                ++spent;
             }
-        ++rounds_;
-        if (worst() <= tolerance * target_) return true;
-        precondition();
-        const double rz = dot(r_, z_), beta = rz / rz_;
-        rz_ = rz;
-        for (size_t i = 0; i < n; ++i) for (int k = 0; k < 6; ++k) p_[i].v[k] = z_[i].v[k] + beta * p_[i].v[k];
+            for (const Near& e : near_[A]) slot_[static_cast<size_t>(e.node)] = -1;
+        }
+        spent += 2 + static_cast<int>(left_.size()) / 60;                       // looking for the next one costs a little too
+        columns_.push_back(std::move(col));
     }
-    return false;
+    for (size_t i = columns_.size(); i-- > 0;) {
+        const Column& c = columns_[i];
+        const size_t P = static_cast<size_t>(c.node);
+        double x[6];
+        for (size_t r = 0; r < 6; ++r) {
+            x[r] = 0;
+            for (size_t q = 0; q < 6; ++q) x[r] += c.inverse[r * 6 + q] * right_[P][q];
+        }
+        for (const auto& [o, w] : c.others) {
+            const Move& m = moves[static_cast<size_t>(o)];
+            const double y[6] = {m.shift.x, m.shift.y, m.shift.z, m.turn.x, m.turn.y, m.turn.z};
+            for (size_t r = 0; r < 6; ++r) for (size_t q = 0; q < 6; ++q) x[r] -= w[q * 6 + r] * y[q];
+        }
+        moves[P] = {{x[0], x[1], x[2]}, {x[3], x[4], x[5]}};
+    }
+    work_ += spent;
+    done_ = true;
+    return true;
 }
 
 void Frame::readForces() {
