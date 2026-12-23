@@ -13,7 +13,9 @@
 #include <glm/gtc/quaternion.hpp>
 #include <deque>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 namespace fr {
@@ -27,7 +29,7 @@ namespace layer {
 constexpr JPH::ObjectLayer Static = 0, Moving = 1, Player = 2, Held = 3, Count = 4;
 }
 
-enum class ShapeKind { Box, Sphere, Cylinder, Barrel, Rock };
+enum class ShapeKind { Box, Sphere, Cylinder, Barrel, Rock, Cell };
 
 struct Transform {
     glm::vec3 pos{0};
@@ -44,6 +46,10 @@ struct ObjectDesc {
     int surface = -1;            // texture override, -1 = the material's own
     float uvScale = 1.0f;
     bool dynamic = true;
+    bool structural = false;     // part of a building: stands still until its supports fail
+    bool profile = false;        // drawn as an I-beam
+    int cell = -1;               // ShapeKind::Cell: which cut piece this is
+    glm::vec2 bend{0};           // steel bars: how far they are bent, radians, toward their two thin sides
     Transform at;
 };
 
@@ -52,12 +58,31 @@ constexpr ObjectId kNoObject = 0xffffffff;
 
 struct Object {
     ObjectDesc desc;
-    JPH::BodyID body;
+    JPH::BodyID body;            // several objects share a body while they are still joined
     Transform prev, curr;        // last two physics steps, blended for drawing
+    Transform local;             // place within the body, when shared
+    bool shared = false;
     float mass = 0;              // kg, 0 for fixed scenery
     bool alive = false;
     bool spawned = false;        // created by the player, so it counts toward the object limit
+    bool debris = false;         // a broken-off piece
+    bool pinned = false;         // a joint of the physics engine holds it, so never delete it silently
+    float damage = 0;            // joules absorbed so far
+    float squash = 0, squashSpeed = 0;   // rubber, for drawing
 };
+
+// Two things hitting each other, recorded before the physics engine responds.
+struct Impact {
+    ObjectId a, b;
+    JPH::BodyID bodyA, bodyB;
+    glm::vec3 point, normal;     // normal points from a to b
+    float speed, mass;           // closing speed, and the mass that takes part
+    glm::vec3 velA, velB, spinA, spinB;
+};
+
+// One straight piece of a bent bar, relative to the bar's own centre.
+struct BarPiece { Transform at; glm::vec3 size; };
+std::vector<BarPiece> barPieces(glm::vec3 size, glm::vec2 bend);
 
 struct RayHit {
     ObjectId object = kNoObject;
@@ -87,6 +112,17 @@ public:
 
     ObjectId add(const ObjectDesc& d, bool spawned = false);
     void remove(ObjectId id);
+    // Moves whole sets of objects into new bodies, one body per set. Every object that shares a body with
+    // one of them must be in a set too. Speeds carry over. This is how a building part breaks loose.
+    struct Group { std::vector<ObjectId> members; bool dynamic = true; };
+    void regroup(const std::vector<Group>& groups);
+    ObjectId addLoose(const ObjectDesc& d, const Object* from);   // no body yet: pass it to regroup() next
+    void reshape(ObjectId id);                               // after changing desc.bend
+    std::vector<ObjectId> bodyMembers(ObjectId id) const;
+    std::vector<Impact> takeImpacts();
+    struct Rest { JPH::BodyID body; ObjectId on; };
+    std::vector<Rest> takeRests();                           // loose bodies lying on building parts this step
+    void discard(ObjectId id);                               // forget an object whose body is already gone
     void clear();
     void tie(ObjectId id, glm::vec3 anchor, float length);   // hangs an object on a rope
 
@@ -117,12 +153,15 @@ private:
     std::unique_ptr<JPH::JobSystemThreadPool> jobs_;
     JPH::PhysicsSystem system_;
     std::vector<Object> objects_;
-    std::vector<ObjectId> free_;
+    std::vector<ObjectId> free_, limbo_;                     // limbo: numbers that may be reused from the next step
     std::deque<ObjectId> spawnOrder_;
     std::vector<Rope> ropes_;
     std::vector<JPH::Ref<JPH::Constraint>> ropeJoints_;
     PhysicsSettings settings_;
     int moving_ = 0;
+    class Listener;
+    std::unique_ptr<Listener> listener_;
+    std::unordered_map<uint32_t, std::vector<ObjectId>> shared_;   // body number to its members
 };
 
 // The points of the shared rock shape, used by both physics and rendering. Fits a 1 m cube.

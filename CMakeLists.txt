@@ -77,7 +77,8 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 # Simulation code: no graphics, so tests can run anywhere.
 add_library(fracture_sim STATIC
   src/materials/materials.cpp src/physics/physics.cpp src/player/player.cpp
-  src/tools/grabber.cpp src/tools/spawner.cpp src/game/yard.cpp)
+  src/tools/grabber.cpp src/tools/spawner.cpp src/game/yard.cpp
+  src/destruction/patterns.cpp src/destruction/destruction.cpp src/structure/frame.cpp)
 target_include_directories(fracture_sim PUBLIC src)
 target_link_libraries(fracture_sim PUBLIC Jolt glm::glm)
 target_compile_definitions(fracture_sim PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE GLM_ENABLE_EXPERIMENTAL)
@@ -106,7 +107,7 @@ elseif(UNIX)
 endif()
 
 enable_testing()
-add_executable(fracture_tests tests/test_main.cpp tests/test_physics.cpp)
+add_executable(fracture_tests tests/test_main.cpp tests/test_physics.cpp tests/test_structure.cpp)
 target_include_directories(fracture_tests PRIVATE ${doctest_SOURCE_DIR}/doctest)
 target_link_libraries(fracture_tests PRIVATE fracture_sim)
 if(MINGW)

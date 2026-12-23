@@ -26,4 +26,19 @@ struct Material {
 
 const Material& material(MaterialId id);
 
+// How a material fails.
+enum class Breaks { Chunks, Bends, Splinters, Bricks, Shards, Cracks, Squashes };
+
+struct Strength {
+    Breaks breaks;
+    float stiffness;    // GPa (Young's modulus)
+    float tension;      // MPa the material can take when pulled
+    float compression;  // MPa when pushed
+    float shear;        // MPa when cut sideways
+    float bending;      // MPa at the outer face of a bent part
+    float toughness;    // joules of impact per cubic metre before it breaks
+    float parting;      // joules per square metre to tear a connection of this material apart
+};
+const Strength& strength(MaterialId id);
+
 } // namespace fr

@@ -1,20 +1,25 @@
 #include "physics/physics.h"
+#include "destruction/patterns.h"
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/Constraints/DistanceConstraint.h>
 #include <Jolt/RegisterTypes.h>
 #include <algorithm>
 #include <cmath>
 #include <thread>
+#include <tuple>
+#include <utility>
 
 namespace fr {
 using namespace JPH;
@@ -51,8 +56,46 @@ ShapeRefC makeShape(ShapeKind kind, glm::vec3 size) {
         if (!r.HasError()) return r.Get();
         return new SphereShape(h.x);
     }
+    case ShapeKind::Cell: break;               // needs the cell number, see shapeOf()
     }
     return new BoxShape(toJolt(h));
+}
+
+// The shape of one object. Every simple shape inside carries the object's number, so a hit can be traced back.
+ShapeRefC shapeOf(const ObjectDesc& d, ObjectId id) {
+    const uint64 tag = static_cast<uint64>(id) + 1;
+    const float density = material(d.mat).density * d.fill;
+    auto mark = [&](ShapeRefC s) {
+        Shape* w = const_cast<Shape*>(s.GetPtr());
+        w->SetUserData(tag);
+        if (w->GetType() == EShapeType::Convex) static_cast<ConvexShape*>(w)->SetDensity(density);
+        return s;
+    };
+    if (d.shape == ShapeKind::Cell) {
+        Array<Vec3> pts;
+        glm::vec3 lo(1e9f), hi(-1e9f);
+        for (glm::vec3 p : cellMesh(d.cell).points) {
+            pts.push_back(toJolt(p * d.size));
+            lo = glm::min(lo, p * d.size);
+            hi = glm::max(hi, p * d.size);
+        }
+        const glm::vec3 e = hi - lo;
+        ConvexHullShapeSettings s(pts, std::min(0.01f, std::min({e.x, e.y, e.z}) * 0.1f));
+        auto r = s.Create();
+        if (!r.HasError()) return mark(r.Get());
+        return mark(new BoxShape(toJolt(glm::max(e * 0.4f, glm::vec3(0.004f))), 0.001f));   // a sliver too thin for a hull
+    }
+    if (d.shape == ShapeKind::Box && d.bend != glm::vec2(0)) {
+        StaticCompoundShapeSettings s;
+        for (const BarPiece& p : barPieces(d.size, d.bend)) s.AddShape(toJolt(p.at.pos), toJolt(p.at.rot), mark(makeShape(ShapeKind::Box, p.size)));
+        auto r = s.Create();
+        if (!r.HasError()) return r.Get();
+    }
+    return mark(makeShape(d.shape, d.size));
+}
+ObjectId tagged(const Shape* s, const SubShapeID& sub) {
+    const uint64 t = s->GetSubShapeUserData(sub);
+    return t ? static_cast<ObjectId>(t - 1) : kNoObject;
 }
 
 class IgnorePlayer final : public ObjectLayerFilter {
@@ -64,6 +107,32 @@ public:
     bool ShouldCollide(ObjectLayer l) const override { return l == layer::Static; }
 };
 } // namespace
+
+std::vector<BarPiece> barPieces(glm::vec3 size, glm::vec2 bend) {
+    const int L = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
+    const float angle = glm::length(bend), len = size[L];
+    glm::vec3 along(0), side(0);
+    along[L] = 1;
+    side[(L + 1) % 3] = bend.x;
+    side[(L + 2) % 3] = bend.y;
+    side = angle > 0 ? side / angle : side;
+    constexpr int n = 6;                                     // the middle pieces turn, the ends stay straight
+    const glm::vec3 axis = glm::cross(along, side);
+    std::vector<BarPiece> out;
+    glm::vec3 at(0), mid(0);
+    for (int i = 0; i < n; ++i) {
+        const float t = std::clamp((static_cast<float>(i) - 0.5f) / static_cast<float>(n - 2), 0.0f, 1.0f);
+        const glm::quat q = angle > 0 ? glm::angleAxis((t - 0.5f) * angle, axis) : glm::quat(1, 0, 0, 0);
+        const glm::vec3 d = q * along * (len / n);
+        glm::vec3 s = size;
+        s[L] = len / n * 1.02f;
+        out.push_back({{at + d * 0.5f, q}, s});
+        mid += at + d * 0.5f;
+        at += d;
+    }
+    for (BarPiece& p : out) p.at.pos -= mid / static_cast<float>(n);
+    return out;
+}
 
 const std::vector<glm::vec3>& rockPoints() {
     static const std::vector<glm::vec3> pts = [] {
@@ -86,9 +155,66 @@ float shapeVolume(ShapeKind kind, glm::vec3 s) {
     case ShapeKind::Cylinder:
     case ShapeKind::Barrel: return pi * 0.25f * s.x * s.x * s.y;
     case ShapeKind::Rock: return makeShape(kind, s)->GetVolume();
+    case ShapeKind::Cell: break;
     }
     return 0;
 }
+
+// Notes every hard contact. The physics engine calls this from several threads at once.
+class Physics::Listener final : public ContactListener {
+public:
+    explicit Listener(const std::vector<Object>& objects) : objects_(objects) {}
+    void OnContactAdded(const Body& a, const Body& b, const ContactManifold& m, ContactSettings&) override { note(a, b, m, 0.7f); }
+    void OnContactPersisted(const Body& a, const Body& b, const ContactManifold& m, ContactSettings&) override { note(a, b, m, 1.5f); }
+    std::vector<Impact> take() {
+        std::lock_guard g(lock_);
+        // Threads finish in any order. Sorting keeps the results the same every time.
+        std::sort(list_.begin(), list_.end(), [](const Impact& x, const Impact& y) {
+            return std::tie(x.a, x.b, x.point.x, x.point.y, x.point.z) < std::tie(y.a, y.b, y.point.x, y.point.y, y.point.z);
+        });
+        return std::exchange(list_, {});
+    }
+    std::vector<Rest> takeRests() {
+        std::lock_guard g(lock_);
+        return std::exchange(rests_, {});
+    }
+
+private:
+    void note(const Body& a, const Body& b, const ContactManifold& m, float least) {
+        const RVec3 p = m.GetWorldSpaceContactPointOn1(0);
+        const Vec3 n = m.mWorldSpaceNormal;
+        if (a.IsStatic() != b.IsStatic() && std::abs(n.GetY()) > 0.5f) {
+            const ObjectId on = a.IsStatic() ? tagged(a.GetShape(), m.mSubShapeID1) : tagged(b.GetShape(), m.mSubShapeID2);
+            if (on != kNoObject && objects_[on].desc.structural) {
+                std::lock_guard g(lock_);
+                rests_.push_back({a.IsStatic() ? b.GetID() : a.GetID(), on});
+            }
+        }
+        const float speed = (a.GetPointVelocity(p) - b.GetPointVelocity(p)).Dot(n);
+        if (speed < least) return;
+        auto give = [&](const Body& k) {
+            if (!k.IsDynamic()) return 0.0f;
+            const Vec3 t = (p - k.GetCenterOfMassPosition()).Cross(n);
+            return k.GetMotionProperties()->GetInverseMass() + t.Dot(k.GetInverseInertia().Multiply3x3(t));
+        };
+        const float inv = give(a) + give(b);
+        if (inv <= 0) return;
+        Impact i{tagged(a.GetShape(), m.mSubShapeID1), tagged(b.GetShape(), m.mSubShapeID2), a.GetID(), b.GetID(), toGlm(p), toGlm(n), speed, 1 / inv,
+                 toGlm(a.GetLinearVelocity()), toGlm(b.GetLinearVelocity()), toGlm(a.GetAngularVelocity()), toGlm(b.GetAngularVelocity())};
+        std::lock_guard g(lock_);
+        list_.push_back(i);
+    }
+    std::mutex lock_;
+    std::vector<Impact> list_;
+    std::vector<Rest> rests_;
+    const std::vector<Object>& objects_;
+};
+std::vector<Physics::Rest> Physics::takeRests() { return listener_->takeRests(); }
+void Physics::discard(ObjectId id) {
+    objects_[id].alive = false;
+    limbo_.push_back(id);
+}
+std::vector<Impact> Physics::takeImpacts() { return listener_->take(); }
 
 Physics::Physics() : bpLayers_((joltInit(), layer::Count), 2), pairs_(layer::Count) {
     const BroadPhaseLayer still(0), moving(1);
@@ -112,6 +238,8 @@ Physics::Physics() : bpLayers_((joltInit(), layer::Count), 2), pairs_(layer::Cou
     ps.mNumVelocitySteps = 14;
     ps.mNumPositionSteps = 4;
     system_.SetPhysicsSettings(ps);
+    listener_ = std::make_unique<Listener>(objects_);
+    system_.SetContactListener(listener_.get());
     apply(settings_);
 }
 
@@ -125,31 +253,119 @@ Physics::~Physics() {
 ObjectId Physics::add(const ObjectDesc& d, bool spawned) {
     if (spawned && static_cast<int>(spawnOrder_.size()) >= kMaxSpawned) remove(spawnOrder_.front());
 
-    const Material& m = material(d.mat);
-    BodyCreationSettings bc(makeShape(d.shape, d.size), toJolt(d.at.pos), toJolt(d.at.rot),
-                            d.dynamic ? EMotionType::Dynamic : EMotionType::Static,
-                            d.dynamic ? layer::Moving : layer::Static);
-    bc.mFriction = m.friction * settings_.frictionScale;
-    bc.mRestitution = std::min(1.0f, m.restitution * settings_.bounceScale);
-    float mass = 0;
-    if (d.dynamic) {
-        mass = m.density * shapeVolume(d.shape, d.size) * d.fill;
-        bc.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
-        bc.mMassPropertiesOverride.mMass = mass;
-        bc.mLinearDamping = 0.02f;
-        bc.mAngularDamping = 0.05f;
-        const float smallest = std::min({d.size.x, d.size.y, d.size.z});
-        if (smallest < 0.3f) bc.mMotionQuality = EMotionQuality::LinearCast; // thin or small: no tunnelling
-    }
-    const BodyID body = bodies().CreateAndAddBody(bc, d.dynamic ? EActivation::Activate : EActivation::DontActivate);
-    if (body.IsInvalid()) return kNoObject;
+    const ObjectId id = addLoose(d, nullptr);
+    regroup({{{id}, d.dynamic}});
+    if (!objects_[id].alive) return kNoObject;
+    objects_[id].spawned = spawned;
+    if (spawned) spawnOrder_.push_back(id);
+    return id;
+}
 
+ObjectId Physics::addLoose(const ObjectDesc& d, const Object* from) {
+    const Object parent = from ? *from : Object{};           // a copy, because the list below may move
     ObjectId id;
     if (!free_.empty()) { id = free_.back(); free_.pop_back(); }
     else { id = static_cast<ObjectId>(objects_.size()); objects_.emplace_back(); }
-    objects_[id] = Object{d, body, d.at, d.at, mass, true, spawned};
-    if (spawned) spawnOrder_.push_back(id);
+    Object o;
+    o.desc = d;
+    o.prev = o.curr = d.at;
+    o.alive = true;
+    if (from) { o.body = parent.body; o.debris = true; }     // remembers the body whose speed it takes over
+    const float volume = d.shape == ShapeKind::Cell ? cellMesh(d.cell).volume * d.size.x * d.size.y * d.size.z : shapeVolume(d.shape, d.size);
+    o.mass = d.dynamic || d.structural ? material(d.mat).density * volume * d.fill : 0;
+    objects_[id] = o;
     return id;
+}
+
+std::vector<ObjectId> Physics::bodyMembers(ObjectId id) const {
+    if (id >= objects_.size() || !objects_[id].alive) return {};
+    if (!objects_[id].shared) return {id};
+    return shared_.at(objects_[id].body.GetIndexAndSequenceNumber());
+}
+
+void Physics::regroup(const std::vector<Group>& groups) {
+    BodyInterface& bi = bodies();
+    struct Motion { Vec3 v = Vec3::sZero(), w = Vec3::sZero(); RVec3 com = RVec3::sZero(); };
+    std::unordered_map<uint32_t, Motion> was;
+    std::vector<BodyID> old;
+    for (const Group& g : groups)
+        for (ObjectId id : g.members) {
+            const BodyID b = objects_[id].body;
+            if (b.IsInvalid() || was.count(b.GetIndexAndSequenceNumber()) || !bi.IsAdded(b)) continue;
+            Motion m;
+            if (bi.GetMotionType(b) == EMotionType::Dynamic) bi.GetLinearAndAngularVelocity(b, m.v, m.w);
+            m.com = bi.GetCenterOfMassPosition(b);
+            was[b.GetIndexAndSequenceNumber()] = m;
+            old.push_back(b);
+        }
+    for (BodyID b : old) {
+        if (bi.GetMotionType(b) == EMotionType::Static) bi.ActivateBodiesInAABox(bi.GetTransformedShape(b).GetWorldSpaceBounds(), {}, {});
+        shared_.erase(b.GetIndexAndSequenceNumber());
+        bi.RemoveBody(b);
+        bi.DestroyBody(b);
+    }
+    for (const Group& g : groups) {
+        if (g.members.empty()) continue;
+        const Object& first = objects_[g.members[0]];
+        const bool many = g.members.size() > 1;
+        const Transform base = many ? Transform{first.curr.pos, {1, 0, 0, 0}} : first.curr;
+        ShapeRefC shape;
+        float mass = 0, friction = 0, bounce = 0, smallest = 10;
+        StaticCompoundShapeSettings all;
+        for (ObjectId id : g.members) {
+            Object& o = objects_[id];
+            o.shared = many;
+            o.desc.dynamic = g.dynamic;
+            o.local = many ? Transform{o.curr.pos - base.pos, o.curr.rot} : Transform{};
+            const Material& m = material(o.desc.mat);
+            const float w = std::max(o.mass, 1e-4f);
+            mass += w;
+            friction += m.friction * w;
+            bounce += m.restitution * w;
+            const ShapeRefC s = shapeOf(o.desc, id);
+            const glm::vec3 e = o.desc.shape == ShapeKind::Cell ? cellExtent(o.desc.cell) * o.desc.size : o.desc.size;
+            smallest = std::min({smallest, e.x, e.y, e.z});
+            if (many) all.AddShape(toJolt(o.local.pos), toJolt(o.local.rot), s);
+            else shape = s;
+        }
+        if (many) {
+            auto r = all.Create();
+            if (r.HasError()) {                              // cannot be joined: let the parts go one by one
+                std::vector<Group> singles;
+                for (ObjectId id : g.members) singles.push_back({{id}, g.dynamic});
+                regroup(singles);
+                continue;
+            }
+            shape = r.Get();
+        }
+        BodyCreationSettings bc(shape, toJolt(base.pos), toJolt(base.rot), g.dynamic ? EMotionType::Dynamic : EMotionType::Static,
+                                g.dynamic ? layer::Moving : layer::Static);
+        bc.mFriction = friction / mass * settings_.frictionScale;
+        bc.mRestitution = std::min(1.0f, bounce / mass * settings_.bounceScale);
+        if (g.dynamic) {
+            bc.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
+            bc.mMassPropertiesOverride.mMass = mass;
+            bc.mLinearDamping = 0.02f;
+            bc.mAngularDamping = 0.05f;
+            if (!many && smallest < 0.3f && !first.debris) bc.mMotionQuality = EMotionQuality::LinearCast; // thin or small: no tunnelling
+        }
+        const BodyID body = bi.CreateAndAddBody(bc, g.dynamic ? EActivation::Activate : EActivation::DontActivate);
+        if (body.IsInvalid()) {                              // the world is full
+            for (ObjectId id : g.members) { objects_[id].alive = false; free_.push_back(id); }
+            continue;
+        }
+        if (g.dynamic) {
+            const auto m = was.find(first.body.GetIndexAndSequenceNumber());
+            if (m != was.end()) bi.SetLinearAndAngularVelocity(body, m->second.v + m->second.w.Cross(bi.GetCenterOfMassPosition(body) - m->second.com), m->second.w);
+        }
+        for (ObjectId id : g.members) objects_[id].body = body;
+        if (many) shared_[body.GetIndexAndSequenceNumber()] = g.members;
+    }
+}
+
+void Physics::reshape(ObjectId id) {
+    if (get(id) && !objects_[id].shared) regroup({{{id}, objects_[id].desc.dynamic}});
+    else if (get(id)) regroup({{bodyMembers(id), objects_[id].desc.dynamic}});
 }
 
 void Physics::remove(ObjectId id) {
@@ -162,8 +378,16 @@ void Physics::remove(ObjectId id) {
         ropes_.erase(ropes_.begin() + static_cast<long>(i));
         ropeJoints_.erase(ropeJoints_.begin() + static_cast<long>(i));
     }
-    bodies().RemoveBody(o->body);
-    bodies().DestroyBody(o->body);
+    if (o->shared) {
+        std::vector<ObjectId> rest = bodyMembers(id);
+        std::erase(rest, id);
+        const bool dynamic = o->desc.dynamic;
+        regroup({{rest, dynamic}});
+    } else {
+        bodies().RemoveBody(o->body);
+        bodies().DestroyBody(o->body);
+    }
+    o = &objects_[id];
     o->alive = false;
     if (o->spawned) std::erase(spawnOrder_, id);
     free_.push_back(id);
@@ -172,6 +396,10 @@ void Physics::remove(ObjectId id) {
 void Physics::clear() {
     for (ObjectId i = 0; i < objects_.size(); ++i) remove(i);
     objects_.clear();
+    shared_.clear();
+    limbo_.clear();
+    listener_->take();
+    listener_->takeRests();
     free_.clear();
     spawnOrder_.clear();
 }
@@ -206,6 +434,8 @@ void Physics::settle(bool asleep) {
 
 void Physics::step() {
     for (Object& o : objects_) if (o.alive) o.prev = o.curr;
+    free_.insert(free_.end(), limbo_.begin(), limbo_.end());
+    limbo_.clear();
     system_.Update(kStep, 1, temp_.get(), jobs_.get());
     BodyInterface& bi = bodies();
     moving_ = 0;
@@ -215,8 +445,9 @@ void Physics::step() {
         ++moving_;
         RVec3 p; Quat q;
         bi.GetPositionAndRotation(o.body, p, q);
-        o.curr = {toGlm(p), toGlm(q)};
-        if (o.curr.pos.y < -30.0f) remove(i); // fell out of the world
+        const Transform t{toGlm(p), toGlm(q)};
+        o.curr = o.shared ? Transform{t.pos + t.rot * o.local.pos, t.rot * o.local.rot} : t;
+        if (o.curr.pos.y < -30.0f && !o.shared && !o.pinned) remove(i); // fell out of the world
     }
 }
 
@@ -242,8 +473,8 @@ std::optional<RayHit> Physics::raycast(glm::vec3 from, glm::vec3 dir, float maxD
     RayHit h;
     h.distance = r.mFraction * maxDist;
     h.point = from + dir * h.distance;
-    for (ObjectId i = 0; i < objects_.size(); ++i)
-        if (objects_[i].alive && objects_[i].body == r.mBodyID) { h.object = i; break; }
+    BodyLockRead lock(system_.GetBodyLockInterface(), r.mBodyID);
+    if (lock.Succeeded()) h.object = tagged(lock.GetBody().GetShape(), r.mSubShapeID2);
     return h;
 }
 
