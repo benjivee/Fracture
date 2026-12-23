@@ -996,7 +996,7 @@ bool Destruction::hit(ObjectId id, glm::vec3 at, glm::vec3 dir, float energy, fl
     return used > 0;
 }
 
-void Destruction::explode(glm::vec3 at, float kg) {
+void Destruction::explode(glm::vec3 at, float kg, bool fuel) {
     const float size = std::cbrt(kg), reach = 9.0f * size;
     std::vector<std::pair<float, ObjectId>> near;
     for (ObjectId i = 0; i < physics_.objects().size(); ++i) {
@@ -1032,6 +1032,7 @@ void Destruction::explode(glm::vec3 at, float kg) {
         take(id, energy, nearestOn(*o, at), safeDir(o->curr.pos - at), std::min(14.0f, 13.0f * size / (1 + 0.6f * d * d)));
     }
     puffs_.push_back({at, {0, 1.5f, 0}, 1.6f * size, 40, MaterialId::Concrete, true});
+    if (blastsDone_.size() < 32) blastsDone_.push_back({at, kg, fuel});
     release();
     splitBodies();
 }
@@ -1062,6 +1063,33 @@ bool Destruction::cut(ObjectId id, glm::vec3 at) {
     release();
     splitBodies();
     return done;
+}
+
+// Each joint holds against a pull along it, and against one across it. A part comes off when that is not enough.
+bool Destruction::pull(ObjectId id, glm::vec3 dir, float newtons) {
+    const int p = partOf(id);
+    if (p < 0 || !parts_[size_t(p)].standing || parts_[size_t(p)].anchored) return false;
+    dir = safeDir(dir);
+    float hold = 0;
+    for (int j : parts_[size_t(p)].joints) {
+        const Joint& k = joints_[size_t(j)];
+        const float along = std::abs(glm::dot(physics_.objects()[parts_[size_t(k.a)].object].curr.rot * k.n, dir));
+        hold += (k.g.pull * along + k.g.cut * (1 - along)) * 0.35e6f * k.w * k.h / std::max(energyScale, 0.01f);
+    }
+    if (newtons < hold) return false;
+    for (std::vector<int> js = parts_[size_t(p)].joints; int j : js) breakJoint(j, false);
+    release();
+    splitBodies();
+    if (const Object* o = physics_.get(id); o && o->desc.dynamic) physics_.bodies().AddLinearVelocity(o->body, toJolt(dir * std::min(4.0f, newtons * 0.03f / std::max(o->mass, 1.0f))));
+    return true;
+}
+void Destruction::burnUp(ObjectId id) {
+    const Object* o = physics_.get(id);
+    if (!o) return;
+    puff(o->curr.pos, {0, 1, 0}, 0.3f + 0.2f * std::cbrt(solidVolume(*o)), 5, MaterialId::Steel);
+    remove(id);
+    release();
+    splitBodies();
 }
 
 void Destruction::erase(ObjectId id) {
@@ -1226,7 +1254,7 @@ void Destruction::blasts() {
         const glm::vec3 at = o->curr.pos;
         const float kg = o->desc.blast;
         remove(id);
-        explode(at, kg);
+        explode(at, kg, true);
     }
 }
 

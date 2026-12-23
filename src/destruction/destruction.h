@@ -64,8 +64,10 @@ public:
 
     // Damage. Energies are in joules, `dir` is the direction of the blow.
     bool hit(ObjectId id, glm::vec3 at, glm::vec3 dir, float energy, float push = 0);
-    void explode(glm::vec3 at, float kilograms);
+    void explode(glm::vec3 at, float kilograms, bool fuel = false);
     bool cut(ObjectId id, glm::vec3 at);                // steel: severs the nearest joint; the rest: cuts through
+    bool pull(ObjectId id, glm::vec3 dir, float newtons);  // drags at a standing part; true when it comes off
+    void burnUp(ObjectId id);                           // fire has eaten it
     void remove(ObjectId id);                           // takes one object away, building part or not
 
     void raze(int site, float share);                   // takes the top off a building and leaves this share of its height
@@ -74,6 +76,8 @@ public:
     void step();                                        // after Physics::step()
 
     std::vector<Puff> takePuffs() { return std::exchange(puffs_, {}); }
+    struct Blast { glm::vec3 at; float kg; bool fuel; };
+    std::vector<Blast> takeBlasts() { return std::exchange(blastsDone_, {}); }
     float wear(ObjectId id) const;                      // 0 = new, 1 = about to break
     int standing() const { return standing_; }
     struct Site {
@@ -182,6 +186,7 @@ private:
     size_t turn_ = 0;
     std::map<uint32_t, int> upright_;                   // big loose pieces at rest, and for how many looks
     std::vector<Puff> puffs_;
+    std::vector<Blast> blastsDone_;
     std::mt19937 rng_{7};
     bool dirty_ = false;
     int standing_ = 0, tick_ = 0;

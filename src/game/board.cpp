@@ -352,7 +352,7 @@ void App::drawBoard() {
         if (j.keep) rules += std::string("Fails when the ") + j.keep + " drops below " + std::to_string(j.keepShare) + "%. ";
         if (!rules.empty()) ImGui::TextUnformatted(rules.c_str());
         std::string tools;
-        for (int i = 0; i < static_cast<int>(Tool::Count); ++i) if (j.tools & bit(static_cast<Tool>(i))) tools += (tools.empty() ? "Tools: " : ", ") + std::string(kToolNames[i]);
+        for (int i = 0; i < static_cast<int>(Tool::Count); ++i) if (j.tools & bit(static_cast<Tool>(i))) tools += (tools.empty() ? "Tools: " : ", ") + std::string(info(static_cast<Tool>(i)).name);
         ImGui::TextColored(kQuiet, "%s", tools.c_str());
         if (contest && career_.score(j.id)) ImGui::Text("Your best: %d%s", career_.score(j.id), unit(j).c_str());
         ImGui::TextColored(kGold, "%s", best ? ("Pays " + dollars(j.pay / 4) + " again, or more for a new star").c_str() : ("Pays " + dollars(j.pay) + ", and " + dollars(j.pay / 2) + " for each extra star").c_str());

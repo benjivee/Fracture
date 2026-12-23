@@ -359,7 +359,7 @@ void Physics::regroup(const std::vector<Group>& groups) {
             if (!first.debris && !many) { bc.mNumVelocityStepsOverride = 14; bc.mNumPositionStepsOverride = 4; }   // or walls of small bricks topple
             bc.mLinearDamping = 0.02f;
             bc.mAngularDamping = first.debris || many ? 0.3f : 0.05f;           // rubble comes to rest, so it stops costing time
-            if (!many && smallest < 0.3f && !first.debris) bc.mMotionQuality = EMotionQuality::LinearCast; // thin or small: no tunnelling
+            if (!many && (first.desc.fast || (smallest < 0.3f && !first.debris))) bc.mMotionQuality = EMotionQuality::LinearCast; // thin or small: no tunnelling
         }
         const BodyID body = bi.CreateAndAddBody(bc, g.dynamic ? EActivation::Activate : EActivation::DontActivate);
         if (body.IsInvalid()) {                              // the world is full
@@ -531,6 +531,22 @@ std::optional<RayHit> Physics::raycast(glm::vec3 from, glm::vec3 dir, float maxD
     BodyLockRead lock(system_.GetBodyLockInterface(), r.mBodyID);
     if (lock.Succeeded()) h.object = tagged(lock.GetBody().GetShape(), r.mSubShapeID2);
     return h;
+}
+
+std::vector<RayHit> Physics::raycastAll(glm::vec3 from, glm::vec3 dir, float maxDist) const {
+    RRayCast ray(toJolt(from), toJolt(dir * maxDist));
+    AllHitCollisionCollector<CastRayCollector> all;
+    system_.GetNarrowPhaseQuery().CastRay(ray, RayCastSettings(), all, {}, IgnorePlayer());
+    all.Sort();
+    std::vector<RayHit> hits;
+    for (const RayCastResult& r : all.mHits) {
+        BodyLockRead lock(system_.GetBodyLockInterface(), r.mBodyID);
+        if (!lock.Succeeded()) continue;
+        const ObjectId id = tagged(lock.GetBody().GetShape(), r.mSubShapeID2);
+        if (id == kNoObject || std::any_of(hits.begin(), hits.end(), [&](const RayHit& h) { return h.object == id; })) continue;
+        hits.push_back({id, from + dir * (r.mFraction * maxDist), r.mFraction * maxDist});
+    }
+    return hits;
 }
 
 float Physics::cameraClearance(glm::vec3 from, glm::vec3 dir, float maxDist, float radius) const {

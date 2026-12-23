@@ -1,8 +1,10 @@
-# Browser build 0.6.0 test report (2026-12-23)
+# Browser build 0.7.0 test report (2026-12-23)
 
 ## Passed
-- 58 simulation tests. In 23 of them a robot player does every job and challenge with the real tools and the kit of a new player,
-  and gets three stars on each. Others check that jobs can be lost, that no job starts inside something, and the money, research and saving.
+- 64 simulation tests, 6 of them new. Every gun, bomb and power tool is used on a real building and has to do its damage: four grenades
+  break 38 of the workshop's 117 parts, four rockets 52, one timed bomb 116. The barn burns down when left alone and loses nothing when the
+  extinguisher comes in time. Brick does not burn. A robot player still wins every job and challenge with three stars.
+- `arms.mjs`: the picker and the new tools with real key presses in Chrome: guns, rockets, grenades, fire, winch, booster, air strike and laser.
 - Checks in Chrome with real key presses: opening the board, a job won with the crane, one with four charges, a challenge lost on time,
   research, leaving a job, saving and loading, and going back to free play. The older checks of the controls, tools, machines and city still pass.
 - Processor time per frame was measured in 0.5.0 with Chrome slowed down four times: about 11 ms while nothing moves, about 20 ms while
@@ -19,4 +21,6 @@
 - Repairing a tower while its rubble still slides can knock a pane out again. Keep the repair gun on it.
 - Street lights glow at night but do not light the ground.
 - Buildings have no stairs inside. The buildings beyond the walls and the crane frame cannot be broken.
-- Rebar, fire, sound and driving do not exist yet.
+- Fire burns timber only, and big explosions have a hitch: the slowest single step measured was 53 ms.
+- At most 140 parts burn at the same time.
+- Rebar, sound and driving do not exist yet.

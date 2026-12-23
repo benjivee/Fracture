@@ -2,11 +2,9 @@
 // The tools that break things: sledgehammer, explosive charges and a cutter.
 #include "destruction/destruction.h"
 #include "tools/grabber.h"
+#include "tools/toolbox.h"
 
 namespace fr {
-enum class Tool : int { Hands, Gravity, Hammer, Charges, Cutter, Repair, Scanner, Build, Count };
-constexpr const char* kToolNames[] = {"Hands", "Gravity gun", "Sledgehammer", "Charges", "Cutter", "Repair gun", "Scanner", "Builder"};
-
 class Breaker {
 public:
     static constexpr float kReach = 3.6f, kPlaceReach = 7.0f, kCutReach = 4.5f, kSwing = 0.42f, kCutTime = 0.7f;

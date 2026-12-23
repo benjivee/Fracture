@@ -10,7 +10,8 @@ const aim=async(yaw,pitch)=>{ for(let i=0;i<60;i++){ const s=await st(); const d
   await g.evaluate((x,y)=>Module.ccall('fr_look',null,['number','number'],[x,y]),-dy/0.0021,-dp/0.0021); await wait(180);} return await st(); };
 const at=async(x,y,z)=>{ const s=await st(); const dx=x-s.x,dz=z-s.z,h=Math.hypot(dx,dz); return aim(Math.atan2(-dx,-dz),Math.atan2(y-(s.y+1.62),h)); };
 const walk=async(x,z,near=1.6)=>{ await at(x,1.4,z); await g.keyboard.down('w'); await until(s=>Math.hypot(s.x-x,s.z-z)<near,15000); await g.keyboard.up('w'); await wait(500); };
-const tool=async n=>{ await press(String(n+1)); };
+const setKey=[1,1,2,4,2,6,6,6];  // the number key of each tool's set; pressing it again takes the next tool
+const tool=async n=>{ for(let i=0;i<7&&(await st()).tool!==n;i++) await press(String(setKey[n])); };
 let s;
 await go('Warehouse'); await walk(-17.1,49.8); s=await at(-17.1,1.22,49.7); await press('e'); s=await until(s=>/opening/.test(s.message)); check('E on the button opens the warehouse door',/opening/.test(s.message),s.aim,s.message);
 await wait(9000); await g.screenshot({path:'d0.png'});

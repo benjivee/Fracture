@@ -90,26 +90,34 @@ void App::drawMap() {
     d->AddText(font_, 14, {a.x + 6, y + 27}, s.worst > 0.9f ? col(kAccent) : col(kQuiet), b);
 }
 
-// Every tool in a row, with the one in hand lit up.
+// Two rows: the sets on the number keys, and above them the tools of the set in hand.
 void App::drawTools() {
     ImDrawList* d = ImGui::GetBackgroundDrawList();
     const ImVec2 sz = ImGui::GetIO().DisplaySize;
-    const int n = static_cast<int>(Tool::Count);
-    auto label = [](int i) { return std::to_string(i + 1) + "  " + kToolNames[i]; };
-    float total = 0;
-    for (int i = 0; i < n; ++i) total += font_->CalcTextSizeA(14, 9999, 0, label(i).c_str()).x + 20;
-    const float x0 = std::max(306.0f, (sz.x - total) * 0.5f);
-    if (x0 + total > sz.x - 24) return;                      // a narrow window shows only the tool in hand
-    float x = x0;
-    d->AddRectFilled({x0 - 4, sz.y - 56}, {x0 + total + 4, sz.y - 24}, col(kPanel, 0.80f), 8);
-    for (int i = 0; i < n; ++i) {
-        const std::string text = label(i);
-        const float w = font_->CalcTextSizeA(14, 9999, 0, text.c_str()).x + 20;
-        const bool on = static_cast<int>(tool_) == i, free = work_.allows(static_cast<Tool>(i));
-        if (on) d->AddRectFilled({x + 1, sz.y - 52}, {x + w - 1, sz.y - 28}, col(kAccent), 6);
-        d->AddText(font_, 14, {x + 10, sz.y - 48}, on ? col({0.08f, 0.05f, 0.03f, 1}) : col(kInk, free ? 0.75f : 0.22f), text.c_str());
-        x += w;
-    }
+    auto row = [&](float y, const std::vector<std::string>& names, int on, auto free) {
+        float total = 0;
+        for (auto& n : names) total += font_->CalcTextSizeA(14, 9999, 0, n.c_str()).x + 20;
+        const float x0 = std::max(306.0f, (sz.x - total) * 0.5f);
+        if (x0 + total > sz.x - 24) return;                  // a narrow window shows only the tool in hand
+        float x = x0;
+        d->AddRectFilled({x0 - 4, y}, {x0 + total + 4, y + 32}, col(kPanel, 0.80f), 8);
+        for (int i = 0; i < static_cast<int>(names.size()); ++i) {
+            const std::string& text = names[static_cast<size_t>(i)];
+            const float w = font_->CalcTextSizeA(14, 9999, 0, text.c_str()).x + 20;
+            if (on == i) d->AddRectFilled({x + 1, y + 4}, {x + w - 1, y + 28}, col(kAccent), 6);
+            d->AddText(font_, 14, {x + 10, y + 8}, on == i ? col({0.08f, 0.05f, 0.03f, 1}) : col(kInk, free(i) ? 0.75f : 0.22f), text.c_str());
+            x += w;
+        }
+    };
+    const auto& sets = toolSets();
+    const int s = setOf(tool_);
+    const auto& tools = sets[static_cast<size_t>(s)].tools;
+    std::vector<std::string> top, low;
+    int on = 0;
+    for (size_t i = 0; i < tools.size(); ++i) { top.push_back(info(tools[i]).name); if (tools[i] == tool_) on = static_cast<int>(i); }
+    for (size_t i = 0; i < sets.size(); ++i) low.push_back(std::to_string(i + 1) + "  " + sets[i].name);
+    row(sz.y - 92, top, on, [&](int i) { return work_.allows(tools[static_cast<size_t>(i)]); });
+    row(sz.y - 56, low, s, [&](int i) { const auto& t = sets[static_cast<size_t>(i)].tools; return std::any_of(t.begin(), t.end(), [&](Tool k) { return work_.allows(k); }); });
 }
 
 void App::drawHud(float) {
@@ -131,7 +139,7 @@ void App::drawHud(float) {
         const Object* o = physics_->get(hot ? look->object : held);
         if (o) {
             const std::string name = objectName(o->desc);
-            const float y = held == kNoObject ? mid.y + 24 : sz.y - 132;
+            const float y = held == kNoObject ? mid.y + 24 : sz.y - 156;
             const char* hint = held == kNoObject ? tool_ == Tool::Hands ? "Click or E  pick up" : tool_ == Tool::Gravity ? "Click  pull it in" : "E  pick up" : grabber_->straining() ? "Too heavy to lift cleanly   |   E  drop" : "Click  throw   |   Hold R  rotate   |   Scroll  distance   |   E  drop";
             const float wide = std::max(font_->CalcTextSizeA(19, FLT_MAX, 0, (name + "   " + mass(physics_->bodyMass(hot ? look->object : held))).c_str()).x, font_->CalcTextSizeA(15, FLT_MAX, 0, hint).x) * 0.5f + 14;
             d->AddRectFilled({mid.x - wide, y - 7}, {mid.x + wide, y + 47}, col({0.03f, 0.035f, 0.04f, 1}, 0.62f), 7);
@@ -156,31 +164,34 @@ void App::drawHud(float) {
         } else if (tool_ == Tool::Build && ghost_ && !o) note(std::string(material(ghost_->desc.mat).name) + " " + ghost_->desc.name, ghost_->problem ? ghost_->problem : ghost_->onGround ? "Click  build it, on its own footing" : "Click  build it");
         const ObjectDesc preview = describe(item_, static_cast<MaterialId>(mat_), scale_);
         const std::string sel = objectName(preview);
-        const std::string info = mass(material(preview.mat).density * shapeVolume(preview.shape, preview.size) * preview.fill);
+        const std::string weighs = mass(material(preview.mat).density * shapeVolume(preview.shape, preview.size) * preview.fill);
         const ImVec2 a(24, sz.y - 88), b(290, sz.y - 24);
         if (!work_.active()) {                               // on a job there is nothing to spawn
         d->AddRectFilled(a, b, col(kPanel, 0.80f), 8);
         d->AddRectFilled({a.x, a.y + 10}, {a.x + 3, b.y - 10}, col(kAccent), 2);
         d->AddText(font_, 18, {a.x + 18, a.y + 11}, col(kInk), sel.c_str());
-        d->AddText(font_, 14, {a.x + 18, a.y + 36}, col(kQuiet), ("Z  spawn   |   " + info).c_str());
+        d->AddText(font_, 14, {a.x + 18, a.y + 36}, col(kQuiet), ("Z  spawn   |   " + weighs).c_str());
         }
         // What the use key does now.
-        const std::string charges = "Click  place   |   R  blow up " + std::to_string(breaker_->charges().size());
-        const std::string build = "Click  build   |   R  turn   |   Q  piece";
-        const char* uses[] = {"Click  pick up, throw", grabber_->held() != kNoObject ? "Click  launch   |   E  drop" : "Click  pull in, or push away", "Click  swing", charges.c_str(), "Hold click or F  cut through", "Hold click or F  rebuild", "Point at a building", build.c_str()};
+        std::string use = info(tool_).use;
+        if (tool_ == Tool::Charges) use += " " + std::to_string(breaker_->charges().size());
+        if (tool_ == Tool::Gravity && grabber_->held() != kNoObject) use = "Click  launch   |   E  drop";
+        if (tool_ == Tool::Winch && arsenal_->first()) use = "Click  the other end";
+        else if (tool_ == Tool::Winch && !arsenal_->cables().empty()) use = arsenal_->reeling() ? "R  stop   |   X  take away" : "R  reel in   |   X  take away";
+        if (tool_ == Tool::Booster && !arsenal_->boosters().empty()) use = "Click  stick on   |   R  ignite " + std::to_string(arsenal_->boosters().size());
         const ImVec2 ta(24, a.y - 74), tb(290, a.y - 10);
         d->AddRectFilled(ta, tb, col(kPanel, 0.80f), 8);
         d->AddRectFilled({ta.x, ta.y + 10}, {ta.x + 3, tb.y - 10}, col(kInk, 0.8f), 2);
-        d->AddText(font_, 18, {ta.x + 18, ta.y + 11}, col(kInk), kToolNames[static_cast<int>(tool_)]);
+        d->AddText(font_, 18, {ta.x + 18, ta.y + 11}, col(kInk), info(tool_).name);
         d->AddText(font_, 14, {ta.x + 200, ta.y + 14}, col(kQuiet), "Q  choose");
-        d->AddText(font_, 14, {ta.x + 18, ta.y + 36}, col(kQuiet), uses[static_cast<int>(tool_)]);
+        d->AddText(font_, 14, {ta.x + 18, ta.y + 36}, col(kQuiet), use.c_str());
         if (tool_ == Tool::Cutter && breaker_->cutting() > 0) {
             d->PathArcTo(mid, 16, -1.5708f, -1.5708f + 6.2832f * breaker_->cutting(), 32);
             d->PathStroke(col(kAccent), 4.0f);
         }
         const char* keys = work_.active() ? "Q  tools, leave job\nV  camera\nT  slow motion\nHold G  start again\nTab  menu" : "Q  tools, objects, jobs\nV  camera\nT  slow motion\nHold G  rebuild\nTab  menu";
         const ImVec2 ks = font_->CalcTextSizeA(14, 9999, 0, keys);
-        const float low = sz.x > 1180 ? 24.0f : 66.0f;
+        const float low = sz.x > 1180 ? 24.0f : 102.0f;         // above the two rows of tools on a narrow window
         if (sz.x > 760) {
             d->AddRectFilled({sz.x - ks.x - 48, sz.y - low - ks.y - 16}, {sz.x - 24, sz.y - low}, col(kPanel, 0.62f), 7);
             d->AddText(font_, 14, {sz.x - ks.x - 36, sz.y - low - ks.y - 8}, col(kInk, 0.85f), keys);
@@ -207,11 +218,11 @@ void App::drawPicker() {
     const ImVec2 sz = ImGui::GetIO().DisplaySize;
     ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, sz, IM_COL32(4, 6, 9, 90));
     ImGui::SetNextWindowPos({sz.x * 0.5f, sz.y * 0.5f}, 0, {0.5f, 0.5f});
-    ImGui::SetNextWindowSize({std::min(720.0f, sz.x - 24), 0});
+    ImGui::SetNextWindowSize({std::min(960.0f, sz.x - 24), 0});
     ImGui::SetNextWindowSizeConstraints({0, 0}, {sz.x, sz.y - 16});
     ImGui::Begin("picker", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
-    const float full = ImGui::GetContentRegionAvail().x, quarter = (full - 24) / 4;
-    auto row = [&](int i) { if (i % 4) ImGui::SameLine(0, 8); };
+    const float full = ImGui::GetContentRegionAvail().x, cells = full < 800 ? 5.0f : 10.0f, quarter = (full - 8 * (cells - 1)) / cells;
+    auto row = [&](int i) { if (i % static_cast<int>(cells)) ImGui::SameLine(0, 8); };
     if (work_.active()) drawJobPicker(full);
     else {
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 13});
@@ -219,18 +230,31 @@ void App::drawPicker() {
         ImGui::PopStyleVar();
         ImGui::Dummy({0, 2});
     }
-    ImGui::TextColored(kQuiet, "TOOL");
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 12});
-    for (int i = 0; i < static_cast<int>(Tool::Count); ++i) {
-        row(i);
-        ImGui::BeginDisabled(!work_.allows(static_cast<Tool>(i)));
-        if (choice((std::to_string(i + 1) + "  " + kToolNames[i]).c_str(), tool_ == static_cast<Tool>(i), {quarter, 0})) {
-            tool_ = static_cast<Tool>(i);
-            if (tool_ != Tool::Build) setMenu(false);         // the builder still needs a piece
+    const auto& sets = toolSets();
+    const int columns = full < 800 ? 3 : static_cast<int>(sets.size());      // two rows of sets on a small window
+    const float cell = (full - 8 * static_cast<float>(columns - 1)) / static_cast<float>(columns);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {4, 8});
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8, 6});
+    const float left = ImGui::GetCursorPosX();
+    float top = ImGui::GetCursorPosY(), bottom = top;
+    for (int s = 0; s < static_cast<int>(sets.size()); ++s) {
+        if (s && s % columns == 0) top = bottom;
+        ImGui::SetCursorPos({left + static_cast<float>(s % columns) * (cell + 8), top});
+        ImGui::BeginGroup();
+        ImGui::TextColored(setOf(tool_) == s ? kAccent : kQuiet, "%d  %s", s + 1, sets[static_cast<size_t>(s)].name);
+        for (Tool t : sets[static_cast<size_t>(s)].tools) {
+            ImGui::BeginDisabled(!work_.allows(t));
+            if (choice(info(t).name, tool_ == t, {cell, 0})) {
+                take(t);
+                if (tool_ != Tool::Build) setMenu(false);     // the builder still needs a piece
+            }
+            ImGui::EndDisabled();
         }
-        ImGui::EndDisabled();
+        ImGui::EndGroup();
+        bottom = std::max(bottom, ImGui::GetCursorPosY());
     }
-    ImGui::PopStyleVar();
+    ImGui::SetCursorPos({left, bottom});
+    ImGui::PopStyleVar(2);
     if (work_.active()) {
     } else if (tool_ == Tool::Build) {
         title("PIECE TO BUILD");
@@ -295,24 +319,21 @@ void App::drawMenu() {
         if (choice("Leave this job", false, {full, 0})) leaveJob();
     } else if (page_ == Page::Tools) {
         title("TOOL IN HAND");
-        for (int i = 0; i < static_cast<int>(Tool::Count); ++i) {
-            if (i % 2) ImGui::SameLine(0, 8);
-            if (choice(kToolNames[i], tool_ == static_cast<Tool>(i), {(full - 8) / 2, 0})) tool_ = static_cast<Tool>(i);
+        for (const ToolSet& set : toolSets()) {
+            int i = 0;
+            for (Tool t : set.tools) {
+                if (i++ % 3) ImGui::SameLine(0, 8);
+                if (choice(info(t).name, tool_ == t, {(full - 16) / 3, 0})) take(t);
+            }
+            ImGui::Dummy({0, 2});
         }
-        const char* about[] = {"Picks up and throws loose objects. E does this with any tool.",
-                               "Pulls in loose things from 26 m away, even heavy ones, and launches them. With nothing in reach it pushes.",
-                               "Cracks and breaks what you hit. Three blows go through a concrete column.",
-                               "Sticks where you point. Place up to 12, stand back, then press R.",
-                               "Hold it on a part. Steel comes off at its nearest joint, everything else is cut through.",
-                               "Hold it on a damaged building, or on the ground where it stood. It rebuilds from the bottom up and props the rest meanwhile.",
-                               "Colours every part by how much of its strength is in use. Red parts are about to give way.",
-                               "Builds with real parts that carry load. Q chooses the piece and the material. X removes a part."};
         ImGui::PushTextWrapPos(full);
-        ImGui::TextColored(kQuiet, "%s", about[static_cast<int>(tool_)]);
+        ImGui::TextColored(kQuiet, "%s", info(tool_).about);
         ImGui::PopTextWrapPos();
         title("POWER");
         slider("Hammer force", &breaker_->hammerForce, 0.25f, 5.0f, "%.2f x", 1.0f);
         slider("Charge size", &breaker_->chargeSize, 0.5f, 8.0f, "%.1f kg", 2.0f);
+        slider("Guns, rockets, bombs, boosters, winches", &arsenal_->power, 0.25f, 5.0f, "%.2f x", 1.0f);
         slider("How easily things break", &destruction_->energyScale, 0.25f, 4.0f, "%.2f x", 1.0f);
         if (career_.kit().fuse) slider("Wait between charges", &fuseGap_, 0.0f, 1.5f, "%.2f s", 0.09f);
         else ImGui::TextColored(kQuiet, "A timed fuse can be researched on the job board.");
@@ -454,8 +475,8 @@ void App::drawMenu() {
         title("CONTROLS");
         const std::pair<const char*, const char*> keys[] = {
             {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"C", "Crouch"}, {"Space", "Jump"},
-            {"V", "First or third person"}, {"E", "Pick up, drop, press a button"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, and the job board"}, {"Scroll", "Next tool, or distance"},
-            {"1 to 8", "Take a tool directly"}, {"R", "Set off charges, turn a building piece"}, {"Hold R + look", "Rotate what you hold"}, {"Z", "Spawn"}, {"X", "Delete an object or a part"},
+            {"V", "First or third person"}, {"E", "Pick up, drop, press a button"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, and the job board"}, {"Scroll", "Next tool of the set, or distance"},
+            {"1 to 6", "A set of tools. Again: the next one"}, {"R", "Set off charges, boosters, winches. Turn a piece"}, {"Hold R + look", "Rotate what you hold"}, {"Z", "Spawn"}, {"X", "Delete an object or a part"},
             {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the job again"}, {"H", "Show or hide FPS"}, {"Tab, M or Esc", "Menu"}};
         for (const auto& [k, v] : keys) {
             ImGui::TextColored(kAccent, "%s", k);

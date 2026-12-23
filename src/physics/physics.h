@@ -47,6 +47,7 @@ struct ObjectDesc {
     float uvScale = 1.0f;
     bool dynamic = true;
     bool structural = false;     // part of a building: stands still until its supports fail
+    bool fast = false;           // may never pass through a wall between two steps
     bool profile = false;        // drawn as an I-beam
     float blast = 0;             // kilograms of explosive this goes off with when it is hit hard
     float light = 0;             // a lamp: glows when it is dark, while it still stands
@@ -140,6 +141,7 @@ public:
     const PhysicsSettings& settings() const { return settings_; }
 
     std::optional<RayHit> raycast(glm::vec3 from, glm::vec3 dir, float maxDist) const;
+    std::vector<RayHit> raycastAll(glm::vec3 from, glm::vec3 dir, float maxDist) const;   // everything in the way, nearest first
     float cameraClearance(glm::vec3 from, glm::vec3 dir, float maxDist, float radius) const;
 
     const std::vector<Object>& objects() const { return objects_; }

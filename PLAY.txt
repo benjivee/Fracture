@@ -1,4 +1,4 @@
-FRACTURE 0.6.0 - Contracts
+FRACTURE 0.7.0 - Arsenal
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -14,14 +14,24 @@ Click or F ......... use the tool in hand, throw what you hold
 J .................. job board (also at the top of Q)
 E .................. pick up, drop, press a green button. A two-finger click does the same.
 Q .................. choose a tool, an object, a material or a building piece on one screen
-Scroll ............. next tool. While you hold something: its distance.
-1 to 8 ............. take a tool directly
-R .................. set off your charges. With the builder: turn the piece.
+1 to 6 ............. take a set of tools: 1 move, 2 break, 3 guns, 4 explosives, 5 fire, 6 build.
+                     The same number again takes the next tool in that set.
+Scroll ............. next tool in the set. While you hold something: its distance.
+R .................. set off your charges. Winch: reel in. Booster: light them. Builder: turn the piece.
 Hold R + look ...... rotate what you hold
-Z .................. spawn           X ....... delete an object or part
+Z .................. spawn           X ....... delete an object or part. With the winch or booster: take them all off.
 V .................. first or third person
 T .................. slow motion     Hold G .. rebuild everything, or start the job again
 Tab or Esc ......... menu            H ....... show FPS
+
+THE TOOLS
+1 Move ....... hands, gravity gun, winch (click two points, R reels the cable in), booster (stick it on, R lights it)
+2 Break ...... sledgehammer, jackhammer (hold), cutter (hold), laser (hold, slices from far away)
+3 Guns ....... scattergun, rifle (goes through walls), rotary gun (hold), cannon (an iron ball)
+4 Explosives . charges (R), grenades, rocket launcher, timed bomb (runs by itself), nitro can (goes off when hit), air strike
+5 Fire ....... flamethrower (wood burns and the fire spreads), extinguisher (hold)
+6 Build ...... repair gun, scanner, builder
+Everything is open in free play, with no limit on ammunition. Jobs hand out their own tools.
 
 JOBS
 Press Q and then the big button at the top, or press J. Arrow keys choose, Enter starts.
@@ -35,6 +45,11 @@ Press Q and then the big button at the top, or press J. Arrow keys choose, Enter
 - Progress is kept in this browser only. Another computer, or clearing the browser data, starts from nothing.
 
 TRY THIS
+- Tab, World, Park: set fire to the timber barn next to it. Try to save it with the extinguisher.
+- Fix the winch to a leg of the water tower and to the ground, then press R.
+- Put four boosters under a car and press R.
+- Throw a nitro can into a shop and shoot it with the rifle.
+- Call an air strike on a tower, then press T.
 - Tab, World, Skyline tower: put charges on the ground-floor columns, step back, press R.
 - Tab, World, Petrol station: one charge on a pump sets off all four.
 - Lift a parked car with the gravity gun and throw it at a shop.
@@ -46,7 +61,7 @@ TRY THIS
 - Press the green button at the wrecking crane.
 - Take out the ground-floor walls and columns on one side. That side comes down, the rest stays.
 - Three hammer blows go through a concrete column. Steel only bends: use the cutter on its joints.
-- Tab, Tools sets the hammer force, the charge size and how easily things break.
+- Tab, Tools sets the hammer force, the power of guns and bombs, the charge size and how easily things break.
 - T for slow motion just before you press R.
 
 NOT IN THIS VERSION: no sound, no vehicles, and street lights glow but do not light the ground.

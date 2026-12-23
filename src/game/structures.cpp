@@ -116,6 +116,26 @@ void buildBrickHouse(Destruction& d, const char* name, glm::vec3 at, int longSid
         k.part("Roof deck", {(static_cast<float>(i) - static_cast<float>(longSide / 2 - 1) * 0.5f) * 2 * w, top + 0.28f + 0.025f, (static_cast<float>(j) - 1) * D / 3}, {2 * w, 0.05f, D / 3}, M::Wood);
 }
 
+// Posts, plates, boards and a boarded roof, all of it wood.
+void buildBarn(Destruction& d, glm::vec3 at) {
+    d.site("Timber barn", at);
+    Kit k{d, at};
+    constexpr float L = 8, D = 6, tall = 3, post = 0.2f, base = 0.15f, bay = L / 3;
+    const glm::vec3 red(0.42f, 0.09f, 0.05f);
+    k.ground({L + 0.8f, 0.5f, D + 0.8f});
+    for (float z : {-1.0f, 1.0f}) for (int i = 0; i < 4; ++i) k.part("Post", {(static_cast<float>(i) - 1.5f) * bay, base + tall * 0.5f, z * D * 0.5f}, {post, tall, post}, M::Wood);
+    for (float x : {-1.0f, 1.0f}) k.part("Post", {x * L * 0.5f, base + tall * 0.5f, 0}, {post, tall, post}, M::Wood);
+    for (int r = 0; r < 3; ++r) {
+        const float h = tall / 3, y = base + (static_cast<float>(r) + 0.5f) * h;
+        for (float z : {-1.0f, 1.0f}) for (int i = 0; i < 3; ++i) if (z > 0 || i != 1 || r == 2) k.painted("Boards", {(static_cast<float>(i) - 1) * bay, y, z * D * 0.5f}, {bay - post, h, 0.06f}, M::Wood, red);
+        for (float x : {-1.0f, 1.0f}) for (float z : {-1.0f, 1.0f}) k.painted("Boards", {x * L * 0.5f, y, z * D * 0.25f}, {0.06f, h, D * 0.5f - post}, M::Wood, red);
+    }
+    const float top = base + tall;
+    for (float z : {-1.0f, 1.0f}) for (int i = 0; i < 3; ++i) k.part("Beam", {(static_cast<float>(i) - 1) * bay, top + 0.11f, z * D * 0.5f}, {bay, 0.22f, post}, M::Wood);
+    for (int i = 0; i < 7; ++i) k.part("Rafter", {(static_cast<float>(i) - 3) * (L / 6 - 0.03f), top + 0.22f + 0.13f, 0}, {0.13f, 0.26f, D + 0.4f}, M::Wood);
+    for (int i = 0; i < 3; ++i) for (int j = 0; j < 4; ++j) k.part("Roof deck", {(static_cast<float>(i) - 1) * bay, top + 0.48f + 0.025f, (static_cast<float>(j) - 1.5f) * (D + 0.4f) / 4}, {bay, 0.05f, (D + 0.4f) / 4}, M::Wood);
+}
+
 void buildChimney(Destruction& d, glm::vec3 at) {
     d.site("Chimney", at);
     Kit k{d, at};

@@ -6,10 +6,12 @@
 namespace fr {
 class Effects {
 public:
-    int maxDust = 90, maxCrumbs = 220;
+    int maxDust = 90, maxFlames = 180, maxCrumbs = 220;
     void add(const Puff& p);
     void spark(glm::vec3 at);
     void flash(glm::vec3 at, float size);
+    void flame(glm::vec3 at, glm::vec3 speed, float size);
+    void smoke(glm::vec3 at, glm::vec3 speed, float size, glm::vec4 color, float life);
     void step(float dt, float gravity);
     void collect(std::vector<DrawItem>& items, std::vector<Dust>& dust, glm::vec3 camera) const;
     void clear() { smoke_.clear(); crumbs_.clear(); }

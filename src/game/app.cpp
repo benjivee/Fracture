@@ -31,6 +31,9 @@ App::App() {
     district_ = std::make_unique<District>(*physics_, *destruction_);
     builder_ = std::make_unique<Builder>(*physics_, *destruction_);
     mender_ = std::make_unique<Mender>(*physics_, *destruction_);
+    fire_ = std::make_unique<Fire>(*physics_, *destruction_);
+    arsenal_ = std::make_unique<Arsenal>(*physics_, *destruction_, *fire_);
+    for (size_t i = 0; i < toolSets().size(); ++i) lastOf_[i] = toolSets()[i].tools[0];
     reset();
     message_.clear();
     messageTime_ = 0;
@@ -79,6 +82,9 @@ void App::say(std::string text) { message_ = std::move(text); messageTime_ = 2.6
 void App::reset() {
     grabber_->forget();
     breaker_->clear();
+    arsenal_->clear();
+    fire_->clear();
+    destruction_->takeBlasts();
     effects_.clear();
     district_->build();
     const District::Place& p = district_->places()[0];
@@ -143,7 +149,7 @@ void App::onKey(const std::string& k, bool down) {
     if (k == "Tab" || k == "KeyM" || k == "Escape") next_.menu = true;
     if (k == "KeyQ") next_.picker = true;
     if (k == "KeyJ") next_.board = true;
-    if (k.size() == 6 && k.starts_with("Digit") && k[5] >= '1' && k[5] <= '8') next_.toolKey = k[5] - '1';
+    if (k.size() == 6 && k.starts_with("Digit") && k[5] >= '1' && k[5] <= '6') next_.toolKey = k[5] - '1';
     if (k == "KeyH" || k == "F3") next_.stats = true;
     if (menu_) return;
     if (k == "KeyE") next_.grab = true;
@@ -205,6 +211,23 @@ Input App::readInput(float dt) {
     return in;
 }
 
+void App::take(Tool t) {
+    tool_ = t;
+    lastOf_[static_cast<size_t>(setOf(t))] = t;
+    say(info(t).name);
+}
+bool App::takeSet(int set) {
+    const auto& tools = toolSets()[static_cast<size_t>(set)].tools;
+    const int n = static_cast<int>(tools.size());
+    int at = 0;
+    const bool here = setOf(tool_) == set;
+    for (int i = 0; i < n; ++i) if (tools[static_cast<size_t>(i)] == (here ? tool_ : lastOf_[static_cast<size_t>(set)])) at = i + here;
+    for (int i = 0; i < n; ++i)
+        if (const Tool t = tools[static_cast<size_t>((at + i) % n)]; work_.allows(t)) { take(t); return true; }
+    say(std::string("No tool from ") + toolSets()[static_cast<size_t>(set)].name + " on this job");
+    return false;
+}
+
 // F or a click, with nothing in the hands.
 void App::useTool(const Grabber::Aim& now) {
     if (!work_.allows(tool_)) { say("Not on this job. Q shows what you can use"); return; }
@@ -229,7 +252,8 @@ void App::useTool(const Grabber::Aim& now) {
         recount_ = 0;
         break;
     }
-    default: breaker_->press(tool_, now);                                 // the rest work while the key is held
+    case Tool::Hammer: case Tool::Cutter: case Tool::Repair: case Tool::Scanner: breaker_->press(tool_, now); break;
+    default: if (const std::string s = arsenal_->press(tool_, now); !s.empty()) say(s);                                 // the rest work while the key is held
     }
 }
 
@@ -238,12 +262,7 @@ void App::frame(float dt, const Input& in) {
     if (in.menu) { quick_ = false; setMenu(!menu_); }
     if (in.board && (!menu_ || board_ != Board::None)) { if (menu_) setMenu(false); else openBoard(Board::List); }
     if (in.picker && (!menu_ || quick_)) { quick_ = true; setMenu(!menu_); }
-    if (in.toolKey >= 0 && !work_.allows(static_cast<Tool>(in.toolKey))) say(std::string(kToolNames[in.toolKey]) + ": not on this job");
-    else if (in.toolKey >= 0 && (!menu_ || quick_)) {
-        tool_ = static_cast<Tool>(in.toolKey);
-        say(kToolNames[in.toolKey]);
-        if (menu_) setMenu(false);
-    }
+    if (in.toolKey >= 0 && (!menu_ || quick_) && takeSet(in.toolKey) && menu_) setMenu(false);
     if (in.stats) user_.showStats = !user_.showStats;
     if (in.reset) { if (work_.active()) startJob(*work_.job()); else reset(); }
     if (in.view) player_->toggleView();
@@ -255,11 +274,14 @@ void App::frame(float dt, const Input& in) {
     // Scrolling moves a held object nearer or further, and otherwise changes the tool. A trackpad keeps sending pushes
     // after the fingers have left it, so the tool changes at most a few times a second.
     if (in.wheel != 0 && !holding && clock_ >= nextScroll_) {
-        const int n = static_cast<int>(Tool::Count);
-        do tool_ = static_cast<Tool>((static_cast<int>(tool_) + (in.wheel < 0 ? 1 : n - 1)) % n);
-        while (!work_.allows(tool_));
+        // Through the set in hand. The number keys and Q reach the others.
+        const auto& set = toolSets()[static_cast<size_t>(setOf(tool_))].tools;
+        const int n = static_cast<int>(set.size());
+        int i = static_cast<int>(std::find(set.begin(), set.end(), tool_) - set.begin());
+        do i = (i + (in.wheel < 0 ? 1 : n - 1)) % n;
+        while (!work_.allows(set[static_cast<size_t>(i)]));
+        take(set[static_cast<size_t>(i)]);
         nextScroll_ = clock_ + 0.22f;
-        say(kToolNames[static_cast<int>(tool_)]);
     }
     if (holding && (in.wheel != 0 || in.shape != 0)) grabber_->scroll(in.wheel + static_cast<float>(in.shape));
     else if (const int next = in.shape; next != 0) {
@@ -280,8 +302,17 @@ void App::frame(float dt, const Input& in) {
     // R turns what is in hand. With nothing to turn it sets off the charges, like B.
     const bool turning = in.turn && !holding && tool_ == Tool::Build;
     if (turning) builder_->turned = !builder_->turned;
-    const bool fire = in.detonate || (in.turn && !holding && !turning && (tool_ == Tool::Charges || !breaker_->charges().empty()));
-    if (fire && breaker_->detonate() == 0) say("No charges placed. Take the charges with 4, then click to place one");
+    bool fuse = in.turn && !holding && !turning;
+    if (fuse && tool_ == Tool::Winch) {
+        fuse = false;
+        say(arsenal_->cables().empty() ? "Stretch a cable first: click two spots" : arsenal_->reel() ? "Reeling in" : "Winches stopped");
+    } else if (fuse && (tool_ == Tool::Booster || (tool_ != Tool::Charges && breaker_->charges().empty() && !arsenal_->boosters().empty()))) {
+        fuse = false;
+        const int n = arsenal_->ignite();
+        say(n ? std::to_string(n) + (n == 1 ? " booster burning" : " boosters burning") : "No booster is waiting. Click to stick one on");
+    }
+    const bool fire = in.detonate || (fuse && (tool_ == Tool::Charges || !breaker_->charges().empty()));
+    if (fire && breaker_->detonate() == 0) say("No charges placed. Take the charges with Q, then click to place one");
     if (in.grab) {
         const auto near = pick(*physics_, now, 3.4f);
         if (holding) grabber_->release();
@@ -290,7 +321,9 @@ void App::frame(float dt, const Input& in) {
     }
     if ((in.spawn || in.remove) && work_.active()) say(in.spawn ? "Nothing to spawn on a job" : "Nothing can be deleted on a job");
     else if (in.spawn && spawnAt(*physics_, item_, static_cast<MaterialId>(mat_), scale_, now.eye, now.dir, player_->yaw()) == kNoObject) say("No room for more objects");
-    if (in.remove && !work_.active()) {
+    if (in.remove && !work_.active() && tool_ == Tool::Winch && (!arsenal_->cables().empty() || arsenal_->first())) { arsenal_->dropCables(); say("Cables taken away"); }
+    else if (in.remove && !work_.active() && tool_ == Tool::Booster && !arsenal_->boosters().empty()) { arsenal_->dropBoosters(); say("Boosters taken away"); }
+    else if (in.remove && !work_.active()) {
         if (auto hit = grabber_->look(now)) { if (hit->object == grabber_->held()) grabber_->forget(); std::erase(pumps_, hit->object); destruction_->erase(hit->object); }
         else if (auto part = pick(*physics_, now, 5.5f); part && destruction_->siteOf(part->object) >= 0) { std::erase(pumps_, part->object); destruction_->erase(part->object); }
     }
@@ -305,6 +338,8 @@ void App::frame(float dt, const Input& in) {
     while (bank_ >= Physics::kStep && steps < 3) {
         player_->step(in.move);
         grabber_->step(aim(1), player_->yaw());
+        arsenal_->setAim(player_->eye(1) + player_->camera(1, 1).rot * glm::vec3(0.30f, -0.26f, -0.9f));
+        arsenal_->step(holding || menu_ ? Tool::Hands : tool_, aim(1), in.use && !menu_);
         breaker_->step(holding ? Tool::Hands : tool_, aim(1), in.use && !menu_);
         const bool mending = tool_ == Tool::Repair && !holding && in.use && !menu_;
         acted_ |= !menu_ && ((mending && mender_->beam()) || (in.use && tool_ == Tool::Cutter && breaker_->cutting() > 0));
@@ -316,6 +351,7 @@ void App::frame(float dt, const Input& in) {
         district_->step();
         physics_->step();
         destruction_->step();
+        fire_->step();
         work_.fly(*physics_);
         if (!menu_) workTime_ += Physics::kStep;
         sinceCrane_ += Physics::kStep;
@@ -332,6 +368,12 @@ void App::frame(float dt, const Input& in) {
     ghost_ = tool_ == Tool::Build && !holding && !menu_ ? builder_->ghost(aim(alpha_), static_cast<MaterialId>(mat_), player_->feet(1)) : std::nullopt;
     destruction_->maxDebris = user_.debris;
     for (const Puff& p : destruction_->takePuffs()) effects_.add(p);
+    for (const auto& b : destruction_->takeBlasts()) {
+        if (b.fuel && !work_.active()) fire_->heatAround(b.at, 3.2f, 1.6f);        // on a job only the player's own work counts
+        shake_ = std::min(1.0f, shake_ + 1.6f * std::cbrt(b.kg) / (4 + glm::distance(b.at, player_->eye(1))));
+    }
+    shake_ = std::max(0.0f, shake_ - dt * 1.8f);
+    showFire(dt);
     if (auto s = breaker_->spark(); s && dt > 0) effects_.spark(*s);
     effects_.step(dt * want.timeScale, want.gravity);
     if (dayCycle_) hour_ += dt * want.timeScale / 60.0f;                  // one game hour a minute
@@ -356,7 +398,8 @@ void App::frame(float dt, const Input& in) {
     items_.clear();
     dust_.clear();
     collect(items_, alpha_);
-    const Camera cam = player_->camera(alpha_, glm::radians(user_.fov) * 0.72f);
+    Camera cam = player_->camera(alpha_, glm::radians(user_.fov) * 0.72f);
+    if (shake_ > 0) cam.pos += cam.rot * glm::vec3(std::sin(clock_ * 71), std::sin(clock_ * 57 + 1), 0) * 0.07f * shake_ * shake_;
     effects_.collect(items_, dust_, cam.pos);
     if (!menu_ && started_) drawTool(items_, cam);
     renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_}, items_, dust_, static_cast<int>(static_cast<float>(w) * pixels), static_cast<int>(static_cast<float>(h) * pixels));
@@ -450,7 +493,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         d.bevel = o.desc.shape == ShapeKind::Box ? std::max(0.001f, std::min(m.bevel, smallest * 0.12f)) : 0;
         d.surface = o.desc.surface >= 0 ? o.desc.surface : static_cast<int>(o.desc.mat);
         if (d.surface == static_cast<int>(Surface::Brick) && smallest < 0.2f && std::string_view(o.desc.name) == "Brick" && !o.debris) d.surface = static_cast<int>(Surface::Clay);
-        d.tint = o.desc.tint;
+        d.tint = o.desc.tint * (1 - 0.88f * fire_->soot(i));
         d.metallic = d.surface == static_cast<int>(Surface::Steel) ? 1.0f : 0.0f;
         d.glass = o.desc.mat == MaterialId::Glass && o.desc.surface < 0;    // painted glass is a mirror, not a window
         if (o.desc.mat == MaterialId::Glass && !d.glass) d.roughness = 0.12f;
@@ -546,6 +589,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         d.glow = 3;
         out.push_back(d);
     }
+    drawArsenal(out);
     if (player_->bodyVisible()) drawAvatar(out, alpha);
 }
 
@@ -584,6 +628,7 @@ void App::drawTool(std::vector<DrawItem>& out, const Camera& cam) const {
         turn = glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0)) * glm::angleAxis(player_->pitch() * 0.7f, glm::vec3(1, 0, 0));
         hand = player_->feet(alpha_) + glm::vec3(0, 1.05f, 0) + turn * glm::vec3(0.30f, 0, -0.30f);
     }
+    if (handTool(out, hand, turn)) return;
     if (tool_ == Tool::Hammer) {
         const float t = 1 - breaker_->swing();                            // up and back, then down hard
         const float a = breaker_->swing() <= 0 ? 0.25f : t < 0.35f ? glm::mix(0.25f, 1.15f, t / 0.35f) : t < 0.5f ? glm::mix(1.15f, -0.85f, (t - 0.35f) / 0.15f) : glm::mix(-0.85f, 0.25f, (t - 0.5f) / 0.5f);
@@ -707,6 +752,7 @@ std::string App::state() const {
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
       << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
       << ",\"planned\":" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].planned : 0) << ",\"message\":\"" << message_ << "\",\"byGun\":" << (grabber_->held() != kNoObject && grabber_->byGun()) 
+      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
       << ",\"job\":\"" << (work_.job() ? work_.job()->id : "") << "\",\"jobState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"jobTime\":" << work_.time()
       << ",\"money\":" << career_.money << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
       << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << "}";

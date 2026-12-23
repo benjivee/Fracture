@@ -7,10 +7,12 @@
 #include "game/work.h"
 #include "render/renderer.h"
 #include "tools/breaker.h"
+#include "tools/arsenal.h"
 #include "tools/builder.h"
 #include "tools/grabber.h"
 #include "tools/mender.h"
 #include "tools/spawner.h"
+#include <array>
 #include <set>
 #include <string>
 
@@ -83,6 +85,11 @@ private:
     void drawMap();
     void drawTools();
     void useTool(const Grabber::Aim& now);
+    void take(Tool t);                           // puts a tool in the hand
+    bool takeSet(int set);                       // a number key: the set, or the next tool of the set in hand
+    void showFire(float dt);
+    void drawArsenal(std::vector<DrawItem>& out) const;
+    bool handTool(std::vector<DrawItem>& out, glm::vec3 hand, glm::quat turn) const;
     void count();
 
     UserSettings user_;
@@ -96,6 +103,10 @@ private:
     std::unique_ptr<District> district_;
     std::unique_ptr<Builder> builder_;
     std::unique_ptr<Mender> mender_;
+    std::unique_ptr<Fire> fire_;
+    std::unique_ptr<Arsenal> arsenal_;
+    std::array<Tool, 8> lastOf_{};              // the tool last used of each set
+    float shake_ = 0;
     std::optional<Builder::Ghost> ghost_;
     std::vector<int> whole_;                     // per building: parts still as they were built
     int near_ = -1, recount_ = 0;                // the building the player is at

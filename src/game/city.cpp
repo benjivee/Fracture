@@ -117,6 +117,7 @@ void District::city() {
     buildFlats(d, "Park flats", {241, 0, 50}, 5, 5, {0.20f, 0.36f, 0.40f});
     buildFlats(d, "Garden flats", {259, 0, 73}, 5, 4, {0.62f, 0.44f, 0.14f});
     buildFootbridge(d, {178, 0, 32});
+    buildBarn(d, {195.5f, 0, 66.5f});
     // The north.
     buildFlats(d, "North flats", {128, 0, -60}, 4, 5, {0.30f, 0.34f, 0.44f}, -1);
     buildShops(d, "Corner shops", {147, 0, -35}, 4, {0.80f, 0.74f, 0.70f}, -1);
@@ -152,7 +153,7 @@ void District::city() {
     for (int i = 0; i < 4; ++i) drum({256.0f + 0.8f * static_cast<float>(i), 0.452f, -50.5f}, true, {0.62f, 0.05f, 0.03f});
     for (int r = 0; r < 3; ++r) for (int i = 0; i < 3; ++i) loose(2, M::Steel, {228.0f, 0.102f + 0.203f * static_cast<float>(r), -52.0f + 0.35f * static_cast<float>(i)});
     const std::vector<Place> city{{"City gate", {100, 0.2f, 32}, -1.5708f}, {"Skyline tower", {210, 0.1f, 41}, 0.45f, 0.30f}, {"Footbridge", {192, 0.2f, 38}, 1.35f, 0.10f}, {"City square", {139, 0.1f, 46}, 3.10f, 0.08f}, {"Clock tower", {142, 0.1f, 41}, 1.92f, 0.30f},
-                                  {"Harbour tower", {238, 0.1f, 41}, -0.75f, 0.30f}, {"Park", {194, 0.1f, 67}, 0}, {"Petrol station", {250, 0.2f, -28}, -0.85f}, {"Building site", {226.5f, 0.2f, -46}, -0.70f}, {"Houses", {188, 0.2f, -31}, 0.15f}, {"Garden flats", {243, 0.1f, 62}, -2.15f, 0.12f}};
+                                  {"Harbour tower", {238, 0.1f, 41}, -0.75f, 0.30f}, {"Park", {193, 0.1f, 55}, 3.1f}, {"Petrol station", {250, 0.2f, -28}, -0.85f}, {"Building site", {226.5f, 0.2f, -46}, -0.70f}, {"Houses", {188, 0.2f, -31}, 0.15f}, {"Garden flats", {243, 0.1f, 62}, -2.15f, 0.12f}};
     places_.insert(places_.begin(), city.begin(), city.end());                             // the game starts at the first one
 }
 } // namespace fr

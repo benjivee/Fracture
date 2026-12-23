@@ -1,13 +1,19 @@
 # FRACTURE
 
 A destruction and physics sandbox that runs in the browser, written in C++ without a game engine and compiled to WebAssembly.
-This version has an industrial district and a city: 26 buildings that stand because their parts hold each other up,
+This version has an industrial district and a city: 27 buildings that stand because their parts hold each other up,
 with cars, trees and street lights between them.
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
+
+There are 23 tools: from hammer, jackhammer, cutter and laser to guns, rockets, bombs, boosters, a winch and a flamethrower. Timber burns and the fire spreads.
 
 A job board adds 18 demolition contracts and 5 challenges with stars, money, research and awards. Free play stays open next to it.
 
 ![The city](docs/pictures/city.jpg)
+
+![An air strike on the workshop](docs/pictures/strike.jpg)
+
+![The timber barn on fire](docs/pictures/fire.jpg)
 
 ![The district](docs/pictures/district.jpg)
 
@@ -42,7 +48,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/srv.mjs &
     node tests/browser/play.mjs
 
-`career.mjs` plays jobs, `city.mjs` plays through the city, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
+`arms.mjs` fires every new tool, `career.mjs` plays jobs, `city.mjs` plays through the city, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
 `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
@@ -54,9 +60,9 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/materials` | The eight materials: density, friction, bounce, strength, look |
 | `src/physics` | Physics world on Jolt: objects, ropes, fixed 60 Hz steps |
 | `src/structure` | Load solver: works out how weight travels through a building |
-| `src/destruction` | What breaks, how it breaks, and what falls |
+| `src/destruction` | What breaks, how it breaks, what falls, and fire |
 | `src/player` | Walking, jumping, crouching, both cameras |
-| `src/tools` | Hands, gravity gun, sledgehammer, charges, cutter, repair gun, builder, spawner |
+| `src/tools` | `toolbox` lists the tools and their sets, `arsenal` has guns, rockets, bombs, boosters, winch, laser and flames, `breaker` the hammer, charges and cutter |
 | `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of jobs, research and awards, `work` runs a job, `board` shows them |
 | `src/render` | WebGL 2 renderer |
 | `shaders` | Lighting, sky, generated material textures |

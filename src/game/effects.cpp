@@ -33,6 +33,16 @@ void Effects::spark(glm::vec3 at) {
         crumbs_.push_back({at, {random(-2, 2), random(0.5f, 3), random(-2, 2)}, {1, 0, 0, 0}, glm::vec3(0), random(0.010f, 0.018f), 0, random(0.2f, 0.6f), MaterialId::Steel, true});
 }
 
+void Effects::flame(glm::vec3 at, glm::vec3 speed, float size) {
+    if (static_cast<int>(smoke_.size()) > maxFlames) return;
+    smoke_.push_back({at, speed + glm::vec3(random(-0.3f, 0.3f), random(1.2f, 2.4f), random(-0.3f, 0.3f)), size * random(0.8f, 1.3f), -size * 0.6f, 0, random(0.5f, 1.0f), random(0, 6.28f), {random(5, 8), random(1.6f, 2.6f), 0.35f, 0.75f}});
+    if (random(0, 1) < 0.16f) smoke_.push_back({at + glm::vec3(0, size, 0), glm::vec3(random(-0.3f, 0.3f), random(1.5f, 2.5f), random(-0.3f, 0.3f)), size, size * 0.7f, 0, random(1.8f, 3.2f), random(0, 6.28f), {0.05f, 0.05f, 0.05f, 0.45f}});
+}
+void Effects::smoke(glm::vec3 at, glm::vec3 speed, float size, glm::vec4 color, float life) {
+    if (static_cast<int>(smoke_.size()) > maxFlames) return;
+    smoke_.push_back({at, speed, size * random(0.8f, 1.2f), size * 1.2f, 0, life * random(0.8f, 1.2f), random(0, 6.28f), color});
+}
+
 void Effects::flash(glm::vec3 at, float size) {
     for (int i = 0; i < 7; ++i)
         smoke_.push_back({at + glm::vec3(random(-1, 1), random(-0.5f, 1), random(-1, 1)) * size * 0.3f, glm::vec3(0, 1, 0), size * random(0.6f, 1.2f), size * 6, 0, random(0.12f, 0.25f), random(0, 6.28f), {14, 6.5f, 2.2f, 0.9f}});

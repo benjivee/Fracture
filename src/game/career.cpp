@@ -31,7 +31,7 @@ const std::vector<Job>& jobs() {
         {"harbour", "Harbour lights", "Ten storeys, right beside the parking garage.", false, Goal::Wreck, "Harbour tower", 70, "Parking garage", 60, kCharges, 10, 0, {X::Charges, 6}, {X::Keep, 85}, 2200, 27, {244, 0.1f, 32}},
         {"skyline", "Skyline", "The big one. Everything you have learned, in one tower.", false, Goal::Wreck, "Skyline tower", 80, nullptr, 0, kCharges, 12, 0, {X::Charges, 8}, {X::Charges, 5}, 3000, 32, {194, 0.1f, 32}},
 
-        {"sixty", "Sixty seconds", "Every tool and twelve charges. Knock out as many building parts as you can. The clock starts with your first move.", true, Goal::Count, nullptr, 60, nullptr, 0, kAll, 12, 60, {X::Score, 250}, {X::Score, 500}, 500, 1, {128, 0.1f, 32}},
+        {"sixty", "Sixty seconds", "Hammer, cutter, gravity gun and twelve charges. Knock out as many building parts as you can. The clock starts with your first move.", true, Goal::Count, nullptr, 60, nullptr, 0, kAll, 12, 60, {X::Score, 250}, {X::Score, 500}, 500, 1, {128, 0.1f, 32}},
         {"single", "Just the one", "A single charge, anywhere you like. How much can it bring down?", true, Goal::Count, nullptr, 20, nullptr, 0, kCharges, 1, 0, {X::Score, 60}, {X::Score, 100}, 500, 2, {128, 0.1f, 32}},
         {"arms", "Strong arms", "Only the hammer, for sixty seconds.", true, Goal::Count, nullptr, 15, nullptr, 0, kHammer, 0, 60, {X::Score, 40}, {X::Score, 75}, 500, 3, {188, 0.2f, -31}},
         {"throw", "Car toss", "Pick up a parked car with the gravity gun, aim up and let it fly. It is measured where it lands.", true, Goal::Throw, nullptr, 6, nullptr, 0, kGun, 0, 60, {X::Score, 10}, {X::Score, 15}, 600, 4, {198, 0.1f, 32}},
