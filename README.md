@@ -3,7 +3,8 @@
 A destruction and physics sandbox that runs in the browser, written in C++ without a game engine and compiled to WebAssembly.
 This version is Stage 1: one test yard with real physics. **Nothing breaks yet**; destruction is Stage 2.
 
-To play, and for the controls, see [PLAY.txt](PLAY.txt).
+To play, download [index.html](index.html) and open it in Chrome. It is the whole game in one file.
+Controls are in [PLAY.txt](PLAY.txt).
 
 ## Build it
 
