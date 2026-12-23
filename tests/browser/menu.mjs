@@ -13,6 +13,6 @@ await g.evaluate(()=>Module.ccall('fr_scene',null,['string'],['steel'])); await 
 await g.reload(); await ready(g); console.log('after reload msaa',(await st()).msaa);
 await g.mouse.click(700,300); await wait(1500); await g.screenshot({path:'full.png'});
 await g.keyboard.press('q',{delay:200}); await wait(1500); await g.screenshot({path:'picker.png'});
-await g.mouse.move(790,255,{steps:3}); await wait(500); await g.mouse.down(); await wait(400); await g.mouse.up(); await wait(900); c=await st(); console.log('clicked a tool in the picker: tool',c.tool,'picker',c.picker);
+await g.mouse.move(940,230,{steps:3}); await wait(500); await g.mouse.down(); await wait(400); await g.mouse.up(); await wait(900); c=await st(); console.log('clicked a tool in the picker: tool',c.tool,'picker',c.picker);
 await g.keyboard.press('8',{delay:200}); await wait(1200); await g.screenshot({path:'builder.png'});
 await b.close();

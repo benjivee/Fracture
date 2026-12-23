@@ -1,4 +1,4 @@
-FRACTURE 0.5.0 - The city
+FRACTURE 0.6.0 - Contracts
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -11,6 +11,7 @@ W A S D ............ walk            Shift ... sprint
 Space .............. jump            C ....... crouch
 Trackpad ........... look around. The arrow keys do it too.
 Click or F ......... use the tool in hand, throw what you hold
+J .................. job board (also at the top of Q)
 E .................. pick up, drop, press a green button. A two-finger click does the same.
 Q .................. choose a tool, an object, a material or a building piece on one screen
 Scroll ............. next tool. While you hold something: its distance.
@@ -19,8 +20,19 @@ R .................. set off your charges. With the builder: turn the piece.
 Hold R + look ...... rotate what you hold
 Z .................. spawn           X ....... delete an object or part
 V .................. first or third person
-T .................. slow motion     Hold G .. rebuild everything
+T .................. slow motion     Hold G .. rebuild everything, or start the job again
 Tab or Esc ......... menu            H ....... show FPS
+
+JOBS
+Press Q and then the big button at the top, or press J. Arrow keys choose, Enter starts.
+- 18 jobs and 5 challenges. Each has up to three stars. More stars open more jobs.
+- Each job says which tools and how many charges you get. The clock starts with your first move.
+- Click a charge again to take it back. The building to destroy has a red frame on the map, one to protect a blue frame.
+- Jobs pay money for research. Bigger hammers and charges count in jobs. A better cutter, repair gun and
+  gravity gun and a timed fuse work everywhere.
+- Awards count in free play too.
+- Starting a job rebuilds the city. Q, Leave this job, takes you back to free play with your own settings.
+- Progress is kept in this browser only. Another computer, or clearing the browser data, starts from nothing.
 
 TRY THIS
 - Tab, World, Skyline tower: put charges on the ground-floor columns, step back, press R.

@@ -22,10 +22,15 @@ public:
     struct Charge { ObjectId on; glm::vec3 at, normal; float kg; };   // relative to the object it sticks to
     const std::vector<Charge>& charges() const { return charges_; }
     float swing() const { return swing_ / kSwing; }              // 1 at the start of a blow, 0 at rest
-    float cutting() const { return cut_ / kCutTime; }
+    float cutting() const { return std::min(1.0f, cut_ * cutSpeed / kCutTime); }
     std::optional<glm::vec3> spark() const { return spark_; }
 
+    int placed() const { return placed_; }                       // since the last clear()
+    int waiting() const { return static_cast<int>(charges_.size() + fuse_.size()); }
     float hammerForce = 1, chargeSize = 2;                       // player settings
+    float cutSpeed = 1, fuseGap = 0.09f;                         // better with research. fuseGap: seconds from one charge to the next
+    int limit = kMaxCharges;                                     // charges that may be placed at once
+    int budget = 1 << 30;                                        // and in all, on a job
 
 private:
     Physics& physics_;
@@ -33,6 +38,7 @@ private:
     std::vector<Charge> charges_;
     std::vector<std::pair<float, Charge>> fuse_;                 // charges that go off a moment apart
     float swing_ = 0, cut_ = 0;
+    int placed_ = 0;
     bool struck_ = true;
     ObjectId cutOn_ = kNoObject;
     std::optional<glm::vec3> spark_;

@@ -281,6 +281,15 @@ int Destruction::missing(int s) const {
     return n;
 }
 
+void Destruction::raze(int s, float share) {
+    float top = 0;
+    std::vector<std::pair<float, ObjectId>> all;
+    for (const PlanPart& k : plans_) if (k.site == s && !k.anchored) { all.push_back({k.desc.at.pos.y + worldHalf(k.desc).y, k.live}); top = std::max(top, all.back().first); }
+    std::sort(all.begin(), all.end(), std::greater<>());                   // from the top down, so that nothing is left hanging
+    for (auto& [y, id] : all) if (y > top * share && physics_.get(id)) remove(id);
+    release();
+    splitBodies();
+}
 std::vector<int> Destruction::missing() const {
     std::vector<int> n(sites_.size(), 0);
     for (size_t i = 0; i < plans_.size(); ++i) n[size_t(plans_[i].site)] += !whole(static_cast<int>(i));

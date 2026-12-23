@@ -4,6 +4,7 @@
 #include "platform/input.h"
 #include "game/district.h"
 #include "game/effects.h"
+#include "game/work.h"
 #include "render/renderer.h"
 #include "tools/breaker.h"
 #include "tools/builder.h"
@@ -55,6 +56,24 @@ private:
     void say(std::string text);
     void load();
     void save() const;
+    // board.cpp: jobs, research and awards
+    enum class Board { None, List, Result };
+    enum class Tab { Jobs, Challenges, Research, Awards };
+    void startJob(const Job& j);
+    void leaveJob();                             // back to free play, with the player's own settings
+    void openBoard(Board b);
+    void workOn(float dt);                       // once a frame
+    void closeJob();
+    void watch();                                // looks for awards, a few times a second
+    void award(const char* id);
+    void keep();
+    void applyResearch();
+    const Job* nextJob() const;
+    void drawBoard();
+    void boardKey(const std::string& code);
+    void drawResult();
+    void drawJob();                              // the panel at the top of the screen
+    void drawJobPicker(float full);
     // hud.cpp
     void styleUi();
     void drawHud(float dt);
@@ -89,6 +108,24 @@ private:
     int item_ = 0, mat_ = 2;
     float scale_ = 1.0f, hour_ = 9.4f, clock_ = 0, bank_ = 0, alpha_ = 1, fps_ = 60, worst_ = 0, physMs_ = 0;
     bool dayCycle_ = false;
+
+    Career career_;
+    Work work_;
+    Career::Result result_;
+    Board board_ = Board::None;
+    Tab boardTab_ = Tab::Jobs;
+    std::string chosen_ = "first";               // the job shown on the board
+    struct Own { float hammer, charge, brittle, strength; PhysicsSettings phys; };
+    std::optional<Own> own_;                     // the free play settings, while a job uses its own
+    bool acted_ = false, kept_ = true, enter_ = false, scrollTo_ = false, sure_ = false;     // enter_: Enter was pressed on the board
+    float workTime_ = 0, sinceCrane_ = 1e9f, boardTime_ = 0;
+    float fuseGap_ = 0.09f;
+    int built_ = 0, gatehouse_ = -1, cars_ = -1, carParts_ = 0;
+    std::vector<int> lowest_;                    // per building: the fewest whole parts since the last rebuild
+    std::vector<ObjectId> pumps_;
+    std::vector<std::pair<float, int>> losses_;  // when, and how many parts were gone
+    std::vector<std::string> toasts_;            // awards to show
+    float toastTime_ = 0;
     std::string message_;
     float messageTime_ = 0;
     std::vector<DrawItem> items_;

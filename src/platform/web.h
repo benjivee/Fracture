@@ -10,7 +10,7 @@ bool mouseCaptured();
 void fullscreen(bool on);
 bool isFullscreen();
 std::string load(const char* key);       // kept in this browser only; empty when missing or refused
-void store(const char* key, const std::string& value);
+bool store(const char* key, const std::string& value);   // false when the browser refuses to keep it
 void progress(float share);              // loading bar; 1 removes it
 void fail(const std::string& message);
 }

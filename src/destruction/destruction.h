@@ -68,6 +68,7 @@ public:
     bool cut(ObjectId id, glm::vec3 at);                // steel: severs the nearest joint; the rest: cuts through
     void remove(ObjectId id);                           // takes one object away, building part or not
 
+    void raze(int site, float share);                   // takes the top off a building and leaves this share of its height
     void erase(ObjectId id);                            // the same, and repairs will not bring it back
 
     void step();                                        // after Physics::step()

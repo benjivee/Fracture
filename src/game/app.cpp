@@ -13,6 +13,7 @@ namespace fr {
 
 App::App() {
     load();
+    career_.read(web::load("fracture-career"));
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
     ImGui::GetIO().LogFilename = nullptr;
@@ -69,7 +70,7 @@ void App::save() const {
 void App::setMenu(bool open) {
     if (menu_ && !open) save();
     menu_ = open;
-    if (!open) quick_ = false;
+    if (!open) { if (board_ == Board::Result) work_.leave(); quick_ = false; board_ = Board::None; }
     releaseKeys();
     web::captureMouse(!open);
 }
@@ -84,6 +85,16 @@ void App::reset() {
     player_->teleport(p.at, p.yaw, 0.04f);
     near_ = -1;
     recount_ = 0;
+    lowest_.clear();
+    losses_.clear();
+    pumps_.clear();
+    gatehouse_ = cars_ = -1;
+    const auto& objects = physics_->objects();
+    for (ObjectId i = 0; i < objects.size(); ++i) if (objects[i].alive && std::string_view(objects[i].desc.name) == "Petrol pump") pumps_.push_back(i);
+    for (size_t i = 0; i < destruction_->sites().size(); ++i) {
+        if (destruction_->sites()[i].name == "Old gatehouse") gatehouse_ = static_cast<int>(i);
+        if (destruction_->sites()[i].name == "Cars") cars_ = static_cast<int>(i);
+    }
     say("Everything rebuilt");
 }
 
@@ -95,6 +106,7 @@ void App::count() {
     whole_.resize(sites.size());
     const std::vector<int> gone = destruction_->missing();
     for (size_t i = 0; i < sites.size(); ++i) whole_[i] = sites[i].planned - gone[i];
+    watch();
     const auto hit = pick(*physics_, aim(1), 40);
     near_ = hit ? destruction_->siteOf(hit->object) : -1;
     if (near_ < 0 && hit) near_ = destruction_->siteNear(hit->point, 3);
@@ -119,7 +131,8 @@ Grabber::Aim App::aim(float alpha) const {
 void App::releaseKeys() { down_.clear(); tapped_.clear(); }
 
 void App::onKey(const std::string& k, bool down) {
-    if (menu_ || !down) {                                                 // the menu works from the keyboard too
+    if (menu_ && board_ != Board::None && down) boardKey(k);
+    if ((menu_ && board_ == Board::None) || !down) {                                                 // the menu works from the keyboard too
         const std::pair<const char*, ImGuiKey> nav[] = {{"ArrowUp", ImGuiKey_UpArrow}, {"ArrowDown", ImGuiKey_DownArrow}, {"ArrowLeft", ImGuiKey_LeftArrow},
                                                         {"ArrowRight", ImGuiKey_RightArrow}, {"Enter", ImGuiKey_Enter}, {"Space", ImGuiKey_Space}};
         for (auto& [name, key] : nav) if (k == name) ImGui::GetIO().AddKeyEvent(key, down);
@@ -129,6 +142,7 @@ void App::onKey(const std::string& k, bool down) {
     tapped_.insert(k);                                                    // so that a tap shorter than a frame still counts
     if (k == "Tab" || k == "KeyM" || k == "Escape") next_.menu = true;
     if (k == "KeyQ") next_.picker = true;
+    if (k == "KeyJ") next_.board = true;
     if (k.size() == 6 && k.starts_with("Digit") && k[5] >= '1' && k[5] <= '8') next_.toolKey = k[5] - '1';
     if (k == "KeyH" || k == "F3") next_.stats = true;
     if (menu_) return;
@@ -177,7 +191,7 @@ Input App::readInput(float dt) {
     const float before = resetTime_;
     resetTime_ = down_.count("KeyG") ? resetTime_ + dt : 0;
     in.reset = before < kResetHold && resetTime_ >= kResetHold;
-    if (resetTime_ > 0 && resetTime_ < kResetHold) say("Keep holding G to rebuild everything");
+    if (resetTime_ > 0 && resetTime_ < kResetHold) say(work_.active() ? "Keep holding G to start the job again" : "Keep holding G to rebuild everything");
     // Arrow keys look around, for playing without a mouse. They speed up while held.
     const glm::vec2 turn(held("ArrowLeft") - held("ArrowRight"), (held("ArrowUp") - held("ArrowDown")) * 0.75f);
     turnTime_ = turn == glm::vec2(0) ? 0 : turnTime_ + dt;
@@ -193,6 +207,8 @@ Input App::readInput(float dt) {
 
 // F or a click, with nothing in the hands.
 void App::useTool(const Grabber::Aim& now) {
+    if (!work_.allows(tool_)) { say("Not on this job. Q shows what you can use"); return; }
+    acted_ = tool_ != Tool::Hands && tool_ != Tool::Scanner;
     switch (tool_) {
     case Tool::Hands: grabber_->grab(now, player_->yaw()); break;
     case Tool::Gravity:
@@ -200,13 +216,16 @@ void App::useTool(const Grabber::Aim& now) {
         break;
     case Tool::Charges:
         breaker_->press(tool_, now);
-        say(std::to_string(breaker_->charges().size()) + " of " + std::to_string(Breaker::kMaxCharges) + " charges placed.  R  sets them off");
+        acted_ = breaker_->placed() > 0;
+        if (work_.active() && breaker_->placed() >= work_.charges() && breaker_->charges().empty()) say("No charges left");
+        else say(std::to_string(breaker_->charges().size()) + (work_.active() ? " placed, " + std::to_string(work_.charges() - breaker_->placed()) + " left.  R  sets them off" : " of " + std::to_string(Breaker::kMaxCharges) + " charges placed.  R  sets them off"));
         break;
     case Tool::Build: {
         const auto g = builder_->ghost(now, static_cast<MaterialId>(mat_), player_->feet(1));
         if (!g) say("Point at the ground or at a building");
         else if (g->problem) say(g->problem);
         else if (builder_->place(*g) == kNoObject) say("No room for more objects");
+        else if (++built_ == 10) award("build");
         recount_ = 0;
         break;
     }
@@ -217,14 +236,16 @@ void App::useTool(const Grabber::Aim& now) {
 void App::frame(float dt, const Input& in) {
     clock_ += dt;
     if (in.menu) { quick_ = false; setMenu(!menu_); }
+    if (in.board && (!menu_ || board_ != Board::None)) { if (menu_) setMenu(false); else openBoard(Board::List); }
     if (in.picker && (!menu_ || quick_)) { quick_ = true; setMenu(!menu_); }
-    if (in.toolKey >= 0 && (!menu_ || quick_)) {
+    if (in.toolKey >= 0 && !work_.allows(static_cast<Tool>(in.toolKey))) say(std::string(kToolNames[in.toolKey]) + ": not on this job");
+    else if (in.toolKey >= 0 && (!menu_ || quick_)) {
         tool_ = static_cast<Tool>(in.toolKey);
         say(kToolNames[in.toolKey]);
         if (menu_) setMenu(false);
     }
     if (in.stats) user_.showStats = !user_.showStats;
-    if (in.reset) reset();
+    if (in.reset) { if (work_.active()) startJob(*work_.job()); else reset(); }
     if (in.view) player_->toggleView();
     if (in.slow) { slow_ = !slow_; say(slow_ ? "Slow motion on" : "Slow motion off"); }
 
@@ -235,7 +256,8 @@ void App::frame(float dt, const Input& in) {
     // after the fingers have left it, so the tool changes at most a few times a second.
     if (in.wheel != 0 && !holding && clock_ >= nextScroll_) {
         const int n = static_cast<int>(Tool::Count);
-        tool_ = static_cast<Tool>((static_cast<int>(tool_) + (in.wheel < 0 ? 1 : n - 1)) % n);
+        do tool_ = static_cast<Tool>((static_cast<int>(tool_) + (in.wheel < 0 ? 1 : n - 1)) % n);
+        while (!work_.allows(tool_));
         nextScroll_ = clock_ + 0.22f;
         say(kToolNames[static_cast<int>(tool_)]);
     }
@@ -252,7 +274,7 @@ void App::frame(float dt, const Input& in) {
     }
     const Grabber::Aim now = aim(alpha_);
     if (in.throwIt) {
-        if (holding) grabber_->throwObject(now.dir);
+        if (holding) { if (grabber_->byGun()) work_.threw(grabber_->held(), player_->feet(1)); grabber_->throwObject(now.dir); acted_ = true; }
         else useTool(now);
     }
     // R turns what is in hand. With nothing to turn it sets off the charges, like B.
@@ -263,12 +285,15 @@ void App::frame(float dt, const Input& in) {
     if (in.grab) {
         const auto near = pick(*physics_, now, 3.4f);
         if (holding) grabber_->release();
-        else if (near && district_->hint(near->object)) say(district_->use(near->object));
+        else if (near && district_->hint(near->object)) { if (district_->isCrane(near->object)) { sinceCrane_ = 0; acted_ = true; } say(district_->use(near->object)); }
         else grabber_->grab(now, player_->yaw());
     }
-    if (in.spawn && spawnAt(*physics_, item_, static_cast<MaterialId>(mat_), scale_, now.eye, now.dir, player_->yaw()) == kNoObject) say("No room for more objects");
-    if (in.remove) if (auto hit = grabber_->look(now)) { if (hit->object == grabber_->held()) grabber_->forget(); destruction_->erase(hit->object); }
-        else if (auto part = pick(*physics_, now, 5.5f); part && destruction_->siteOf(part->object) >= 0) destruction_->erase(part->object);
+    if ((in.spawn || in.remove) && work_.active()) say(in.spawn ? "Nothing to spawn on a job" : "Nothing can be deleted on a job");
+    else if (in.spawn && spawnAt(*physics_, item_, static_cast<MaterialId>(mat_), scale_, now.eye, now.dir, player_->yaw()) == kNoObject) say("No room for more objects");
+    if (in.remove && !work_.active()) {
+        if (auto hit = grabber_->look(now)) { if (hit->object == grabber_->held()) grabber_->forget(); std::erase(pumps_, hit->object); destruction_->erase(hit->object); }
+        else if (auto part = pick(*physics_, now, 5.5f); part && destruction_->siteOf(part->object) >= 0) { std::erase(pumps_, part->object); destruction_->erase(part->object); }
+    }
 
     // Physics runs in fixed steps. The leftover time decides how far to blend between the last two.
     PhysicsSettings want = phys_;
@@ -281,11 +306,19 @@ void App::frame(float dt, const Input& in) {
         player_->step(in.move);
         grabber_->step(aim(1), player_->yaw());
         breaker_->step(holding ? Tool::Hands : tool_, aim(1), in.use && !menu_);
-        if (mender_->step(aim(1), tool_ == Tool::Repair && !holding && in.use && !menu_) == Mender::Result::Done)
+        const bool mending = tool_ == Tool::Repair && !holding && in.use && !menu_;
+        acted_ |= !menu_ && ((mending && mender_->beam()) || (in.use && tool_ == Tool::Cutter && breaker_->cutting() > 0));
+        if (mender_->step(aim(1), mending) == Mender::Result::Done) {
+            const auto s = static_cast<size_t>(mender_->site());
+            if (s < lowest_.size()) { if (!destruction_->sites()[s].small && !(work_.job() && work_.job()->goal == Goal::Restore) && lowest_[s] * 10 < destruction_->sites()[s].planned * 6) award("whole"); lowest_[s] = destruction_->sites()[s].planned; }
             say(destruction_->sites()[static_cast<size_t>(mender_->site())].name + " is whole again");
+        }
         district_->step();
         physics_->step();
         destruction_->step();
+        work_.fly(*physics_);
+        if (!menu_) workTime_ += Physics::kStep;
+        sinceCrane_ += Physics::kStep;
         bank_ -= Physics::kStep;
         ++steps;
         if (emscripten_get_now() - t0 > 11) break;                        // a big collapse runs in slight slow motion rather than in jerks
@@ -295,6 +328,7 @@ void App::frame(float dt, const Input& in) {
     alpha_ = std::clamp(bank_ / Physics::kStep, 0.0f, 1.0f);
     player_->update(dt);
     count();
+    workOn(dt);
     ghost_ = tool_ == Tool::Build && !holding && !menu_ ? builder_->ghost(aim(alpha_), static_cast<MaterialId>(mat_), player_->feet(1)) : std::nullopt;
     destruction_->maxDebris = user_.debris;
     for (const Puff& p : destruction_->takePuffs()) effects_.add(p);
@@ -672,7 +706,10 @@ std::string App::state() const {
       << ",\"held\":" << grabber_->held() << ",\"spawned\":" << physics_->spawnedCount() << ",\"moving\":" << physics_->movingCount()
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
       << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
-      << ",\"planned\":" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].planned : 0) << ",\"message\":\"" << message_ << "\",\"byGun\":" << (grabber_->held() != kNoObject && grabber_->byGun()) << "}";
+      << ",\"planned\":" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].planned : 0) << ",\"message\":\"" << message_ << "\",\"byGun\":" << (grabber_->held() != kNoObject && grabber_->byGun()) 
+      << ",\"job\":\"" << (work_.job() ? work_.job()->id : "") << "\",\"jobState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"jobTime\":" << work_.time()
+      << ",\"money\":" << career_.money << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
+      << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << "}";
     return o.str();
 }
 
@@ -690,6 +727,9 @@ void App::scene(const std::string& name) {
     };
     auto stand = [&](glm::vec3 p, float yaw, float pitch) { player_->teleport(p, yaw, pitch); skip(8); };
     player_->setThirdPerson(false);
+    leaveJob();
+    board_ = Board::None;
+    toasts_.clear();
     reset();
     messageTime_ = 0;
     player_->teleport({-2.5f, 0.1f, 8.5f}, 2.06f, -0.06f);                // the views below are in the test yard

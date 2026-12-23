@@ -5,9 +5,13 @@ This version has an industrial district and a city: 26 buildings that stand beca
 with cars, trees and street lights between them.
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
 
+A job board adds 18 demolition contracts and 5 challenges with stars, money, research and awards. Free play stays open next to it.
+
 ![The city](docs/pictures/city.jpg)
 
 ![The district](docs/pictures/district.jpg)
+
+![The job board](docs/pictures/board.jpg)
 
 ![A building losing its front columns](docs/pictures/collapse.jpg)
 
@@ -38,7 +42,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/srv.mjs &
     node tests/browser/play.mjs
 
-`city.mjs` plays through the city, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
+`career.mjs` plays jobs, `city.mjs` plays through the city, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
 `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
@@ -53,7 +57,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/destruction` | What breaks, how it breaks, and what falls |
 | `src/player` | Walking, jumping, crouching, both cameras |
 | `src/tools` | Hands, gravity gun, sledgehammer, charges, cutter, repair gun, builder, spawner |
-| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu |
+| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of jobs, research and awards, `work` runs a job, `board` shows them |
 | `src/render` | WebGL 2 renderer |
 | `shaders` | Lighting, sky, generated material textures |
 | `tests` | Simulation tests; `tests/browser` plays the page |

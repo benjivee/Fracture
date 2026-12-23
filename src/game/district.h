@@ -15,6 +15,7 @@ public:
     void build();                                            // also the "reset everything" feature
     void step();                                             // one fixed physics step: doors, crane, belt
     const char* hint(ObjectId id) const;                     // what E does here, or null
+    bool isCrane(ObjectId id) const { return id == crane_.button; }
     std::string use(ObjectId id);                            // returns what to tell the player
     const std::vector<DrawItem>& paint() const { return paint_; }   // road markings: seen, not felt
     const std::vector<Place>& places() const { return places_; }

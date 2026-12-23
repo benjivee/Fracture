@@ -10,7 +10,7 @@ EM_JS(int, js_captured, (), { return document.pointerLockElement ? 1 : 0; });
 EM_JS(void, js_fullscreen, (int on), { Module.fullscreen(!!on); });
 EM_JS(int, js_isfull, (), { return document.fullscreenElement ? 1 : 0; });
 EM_JS(char*, js_load, (const char* k), { let v = ""; try { v = localStorage.getItem(UTF8ToString(k)) || ""; } catch (e) {} return stringToNewUTF8(v); });
-EM_JS(void, js_store, (const char* k, const char* v), { try { localStorage.setItem(UTF8ToString(k), UTF8ToString(v)); } catch (e) {} });
+EM_JS(int, js_store, (const char* k, const char* v), { try { localStorage.setItem(UTF8ToString(k), UTF8ToString(v)); return 1; } catch (e) { return 0; } });
 EM_JS(void, js_progress, (float p), { Module.progress(p); });
 EM_JS(void, js_fail, (const char* m), { Module.fail(UTF8ToString(m)); });
 
@@ -39,7 +39,7 @@ bool mouseCaptured() { return js_captured(); }
 void fullscreen(bool on) { js_fullscreen(on); }
 bool isFullscreen() { return js_isfull(); }
 std::string load(const char* key) { char* c = js_load(key); std::string s = c; std::free(c); return s; }
-void store(const char* key, const std::string& v) { js_store(key, v.c_str()); }
+bool store(const char* key, const std::string& v) { return js_store(key, v.c_str()) != 0; }
 void progress(float share) { js_progress(share); }
 void fail(const std::string& m) { js_fail(m.c_str()); }
 } // namespace fr::web

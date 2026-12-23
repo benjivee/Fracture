@@ -14,11 +14,20 @@ std::optional<RayHit> Breaker::look(Tool t, const Aim& aim) const {
 
 void Breaker::press(Tool t, const Aim& aim) {
     if (t == Tool::Hammer && swing_ <= 0) { swing_ = kSwing; struck_ = false; }
-    if (t == Tool::Charges && charges_.size() < kMaxCharges)
+    if (t == Tool::Charges)                                      // a charge that is already there comes off again
+        if (auto hit = look(t, aim))
+            for (size_t i = 0; i < charges_.size(); ++i)
+                if (const Object* o = physics_.get(charges_[i].on); o && glm::distance(o->curr.pos + o->curr.rot * charges_[i].at, hit->point) < 0.22f) {
+                    charges_.erase(charges_.begin() + static_cast<long>(i));
+                    --placed_;
+                    return;
+                }
+    if (t == Tool::Charges && static_cast<int>(charges_.size()) < limit && placed_ < budget)
         if (auto hit = look(t, aim)) {
             const Object& o = *physics_.get(hit->object);
             const glm::quat inv = glm::inverse(o.curr.rot);
             charges_.push_back({hit->object, inv * (hit->point - o.curr.pos), inv * -aim.dir, chargeSize});
+            ++placed_;
         }
 }
 
@@ -37,7 +46,7 @@ void Breaker::step(Tool t, const Aim& aim, bool held) {
     if (hit) {
         spark_ = hit->point;
         cut_ += dt;
-        if (cut_ >= kCutTime) { destruction_.cut(hit->object, hit->point); cut_ = 0; }
+        if (cut_ * cutSpeed >= kCutTime) { destruction_.cut(hit->object, hit->point); cut_ = 0; }
     }
     for (auto& [left, c] : fuse_) left -= dt;
     for (size_t i = 0; i < fuse_.size();) {
@@ -58,11 +67,11 @@ int Breaker::detonate() {
         if (!o) continue;
         c.at = o->curr.pos + o->curr.rot * (c.at + c.normal * 0.05f);   // from here on, a place in the world
         fuse_.push_back({wait, c});
-        wait += 0.09f;                                           // one after the other looks better and spreads the work
+        wait += fuseGap;                                           // one after the other looks better and spreads the work
     }
     charges_.clear();
     return n;
 }
 
-void Breaker::clear() { charges_.clear(); fuse_.clear(); swing_ = cut_ = 0; struck_ = true; cutOn_ = kNoObject; spark_.reset(); }
+void Breaker::clear() { charges_.clear(); fuse_.clear(); swing_ = cut_ = 0; placed_ = 0; struck_ = true; cutOn_ = kNoObject; spark_.reset(); }
 } // namespace fr

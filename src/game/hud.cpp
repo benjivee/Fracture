@@ -1,5 +1,6 @@
 #include "font_ttf.h"
 #include "game/app.h"
+#include "game/look.h"
 #include "platform/web.h"
 #include <algorithm>
 #include <cstdio>
@@ -7,34 +8,12 @@
 
 namespace fr {
 namespace {
-constexpr ImVec4 kInk(0.93f, 0.94f, 0.95f, 1), kQuiet(0.62f, 0.66f, 0.70f, 1), kPanel(0.055f, 0.065f, 0.078f, 0.94f), kLine(1, 1, 1, 0.09f),
-    kAccent(1.00f, 0.47f, 0.10f, 1), kField(1, 1, 1, 0.065f), kFieldHot(1, 1, 1, 0.12f);
-ImU32 col(ImVec4 c, float a = 1) { c.w *= a; return ImGui::ColorConvertFloat4ToU32(c); }
-
 std::string mass(float kg) {
     char b[48];
     if (kg >= 1000) std::snprintf(b, sizeof b, "%.2f t", kg / 1000);
     else if (kg >= 10) std::snprintf(b, sizeof b, "%.0f kg", kg);
     else std::snprintf(b, sizeof b, "%.1f kg", kg);
     return b;
-}
-void centred(ImDrawList* d, ImFont* f, float size, ImVec2 at, ImU32 c, const std::string& s) {
-    const ImVec2 t = f->CalcTextSizeA(size, 9999, 0, s.c_str());
-    d->AddText(f, size, {at.x - t.x * 0.5f + 1, at.y + 1}, IM_COL32(0, 0, 0, 150), s.c_str());
-    d->AddText(f, size, {at.x - t.x * 0.5f, at.y}, c, s.c_str());
-}
-constexpr float kGutter = 12;   // space between a page and its scroll bar
-bool choice(const char* label, bool on, ImVec2 size) {
-    ImGui::PushStyleColor(ImGuiCol_Button, on ? kAccent : kField);
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? kAccent : kFieldHot);
-    ImGui::PushStyleColor(ImGuiCol_Text, on ? ImVec4(0.08f, 0.05f, 0.03f, 1) : kInk);
-    const bool hit = ImGui::Button(label, size);
-    ImGui::PopStyleColor(3);
-    return hit;
-}
-void title(const char* s) {
-    ImGui::Dummy({0, 6});
-    ImGui::TextColored(kQuiet, "%s", s);
 }
 void slider(const char* label, float* v, float lo, float hi, const char* fmt, float standard, ImGuiSliderFlags f = 0) {
     ImGui::PushID(label);
@@ -95,7 +74,8 @@ void App::drawMap() {
         ImVec2 p = at(sites[i].lo), q = at(sites[i].hi);
         q = {std::max(q.x, p.x + 3), std::max(q.y, p.y + 3)};
         d->AddRectFilled(p, q, c, 1);
-        if (static_cast<int>(i) == near_) d->AddRect({p.x - 2, p.y - 2}, {q.x + 2, q.y + 2}, col(kAccent), 2, 0, 1.6f);
+        if (work_.active() && (work_.target(i) || work_.guarded(i))) d->AddRect({p.x - 4, p.y - 4}, {q.x + 4, q.y + 4}, work_.target(i) ? IM_COL32(255, 80, 50, 255) : IM_COL32(90, 190, 255, 255), 2, 0, 2.4f);
+        else if (static_cast<int>(i) == near_) d->AddRect({p.x - 2, p.y - 2}, {q.x + 2, q.y + 2}, col(kAccent), 2, 0, 1.6f);
     }
     const glm::vec3 v = glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0)) * glm::vec3(0, 0, -1);
     const ImVec2 me = at({here.x, here.z});
@@ -125,9 +105,9 @@ void App::drawTools() {
     for (int i = 0; i < n; ++i) {
         const std::string text = label(i);
         const float w = font_->CalcTextSizeA(14, 9999, 0, text.c_str()).x + 20;
-        const bool on = static_cast<int>(tool_) == i;
+        const bool on = static_cast<int>(tool_) == i, free = work_.allows(static_cast<Tool>(i));
         if (on) d->AddRectFilled({x + 1, sz.y - 52}, {x + w - 1, sz.y - 28}, col(kAccent), 6);
-        d->AddText(font_, 14, {x + 10, sz.y - 48}, on ? col({0.08f, 0.05f, 0.03f, 1}) : col(kInk, 0.75f), text.c_str());
+        d->AddText(font_, 14, {x + 10, sz.y - 48}, on ? col({0.08f, 0.05f, 0.03f, 1}) : col(kInk, free ? 0.75f : 0.22f), text.c_str());
         x += w;
     }
 }
@@ -178,10 +158,12 @@ void App::drawHud(float) {
         const std::string sel = objectName(preview);
         const std::string info = mass(material(preview.mat).density * shapeVolume(preview.shape, preview.size) * preview.fill);
         const ImVec2 a(24, sz.y - 88), b(290, sz.y - 24);
+        if (!work_.active()) {                               // on a job there is nothing to spawn
         d->AddRectFilled(a, b, col(kPanel, 0.80f), 8);
         d->AddRectFilled({a.x, a.y + 10}, {a.x + 3, b.y - 10}, col(kAccent), 2);
         d->AddText(font_, 18, {a.x + 18, a.y + 11}, col(kInk), sel.c_str());
         d->AddText(font_, 14, {a.x + 18, a.y + 36}, col(kQuiet), ("Z  spawn   |   " + info).c_str());
+        }
         // What the use key does now.
         const std::string charges = "Click  place   |   R  blow up " + std::to_string(breaker_->charges().size());
         const std::string build = "Click  build   |   R  turn   |   Q  piece";
@@ -196,7 +178,7 @@ void App::drawHud(float) {
             d->PathArcTo(mid, 16, -1.5708f, -1.5708f + 6.2832f * breaker_->cutting(), 32);
             d->PathStroke(col(kAccent), 4.0f);
         }
-        const char* keys = "Q  tools, objects\nV  camera\nT  slow motion\nHold G  rebuild\nTab  menu";
+        const char* keys = work_.active() ? "Q  tools, leave job\nV  camera\nT  slow motion\nHold G  start again\nTab  menu" : "Q  tools, objects, jobs\nV  camera\nT  slow motion\nHold G  rebuild\nTab  menu";
         const ImVec2 ks = font_->CalcTextSizeA(14, 9999, 0, keys);
         const float low = sz.x > 1180 ? 24.0f : 66.0f;
         if (sz.x > 760) {
@@ -205,7 +187,8 @@ void App::drawHud(float) {
         }
         drawTools();
         if (sz.x > 760 && sz.y > 420 && user_.showMap) drawMap();
-        if (slow_) centred(d, font_, 16, {mid.x, 24}, col(kAccent), "SLOW MOTION");
+        drawJob();
+        if (slow_) centred(d, font_, 16, {mid.x, work_.active() ? 146.0f : 24.0f}, col(kAccent), "SLOW MOTION");
     }
     if (user_.showStats) {
         char b[240];
@@ -229,17 +212,27 @@ void App::drawPicker() {
     ImGui::Begin("picker", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
     const float full = ImGui::GetContentRegionAvail().x, quarter = (full - 24) / 4;
     auto row = [&](int i) { if (i % 4) ImGui::SameLine(0, 8); };
+    if (work_.active()) drawJobPicker(full);
+    else {
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 13});
+        if (choice(("Jobs and challenges      " + std::to_string(career_.stars()) + " stars,  $" + std::to_string(career_.money)).c_str(), true, {full, 0})) openBoard(Board::List);
+        ImGui::PopStyleVar();
+        ImGui::Dummy({0, 2});
+    }
     ImGui::TextColored(kQuiet, "TOOL");
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 12});
     for (int i = 0; i < static_cast<int>(Tool::Count); ++i) {
         row(i);
+        ImGui::BeginDisabled(!work_.allows(static_cast<Tool>(i)));
         if (choice((std::to_string(i + 1) + "  " + kToolNames[i]).c_str(), tool_ == static_cast<Tool>(i), {quarter, 0})) {
             tool_ = static_cast<Tool>(i);
             if (tool_ != Tool::Build) setMenu(false);         // the builder still needs a piece
         }
+        ImGui::EndDisabled();
     }
     ImGui::PopStyleVar();
-    if (tool_ == Tool::Build) {
+    if (work_.active()) {
+    } else if (tool_ == Tool::Build) {
         title("PIECE TO BUILD");
         for (int i = 0; i < Builder::Count; ++i) {
             row(i);
@@ -253,8 +246,8 @@ void App::drawPicker() {
             if (choice(items[static_cast<size_t>(i)].name, item_ == i, {quarter, 0})) item_ = i;
         }
     }
-    title("MATERIAL");
-    for (int i = 0; i < kMaterialCount; ++i) {
+    if (!work_.active()) title("MATERIAL");
+    if (!work_.active()) for (int i = 0; i < kMaterialCount; ++i) {
         row(i);
         if (choice(material(static_cast<MaterialId>(i)).name, mat_ == i, {quarter, 0})) mat_ = i;
     }
@@ -264,6 +257,8 @@ void App::drawPicker() {
 }
 
 void App::drawMenu() {
+    if (board_ == Board::List) { drawBoard(); return; }
+    if (board_ == Board::Result) { drawResult(); return; }
     if (quick_) { drawPicker(); return; }
     const ImVec2 sz = ImGui::GetIO().DisplaySize;
     ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, sz, IM_COL32(4, 6, 9, 90));
@@ -288,10 +283,17 @@ void App::drawMenu() {
     ImGui::PopStyleVar();
     ImGui::Dummy({0, 2});
     ImGui::Separator();
-    ImGui::BeginChild("page", {0, -64});
+    ImGui::BeginChild("page", {0, -112});
     const float full = ImGui::GetContentRegionAvail().x - kGutter;
 
-    if (page_ == Page::Tools) {
+    if (work_.active() && page_ != Page::Graphics && page_ != Page::Controls) {
+        title("ON A JOB");
+        ImGui::PushTextWrapPos(full);
+        ImGui::Text("You are working on \"%s\". Tool power, spawning, gravity and travel belong to free play, and come back when the job is over.", work_.job()->name);
+        ImGui::PopTextWrapPos();
+        ImGui::Dummy({0, 6});
+        if (choice("Leave this job", false, {full, 0})) leaveJob();
+    } else if (page_ == Page::Tools) {
         title("TOOL IN HAND");
         for (int i = 0; i < static_cast<int>(Tool::Count); ++i) {
             if (i % 2) ImGui::SameLine(0, 8);
@@ -312,6 +314,8 @@ void App::drawMenu() {
         slider("Hammer force", &breaker_->hammerForce, 0.25f, 5.0f, "%.2f x", 1.0f);
         slider("Charge size", &breaker_->chargeSize, 0.5f, 8.0f, "%.1f kg", 2.0f);
         slider("How easily things break", &destruction_->energyScale, 0.25f, 4.0f, "%.2f x", 1.0f);
+        if (career_.kit().fuse) slider("Wait between charges", &fuseGap_, 0.0f, 1.5f, "%.2f s", 0.09f);
+        else ImGui::TextColored(kQuiet, "A timed fuse can be researched on the job board.");
         title("BUILDER");
         for (int i = 0; i < Builder::Count; ++i) {
             if (i) ImGui::SameLine(0, 8);
@@ -439,7 +443,7 @@ void App::drawMenu() {
             ImGui::TextColored(kQuiet, "%d of %d whole", whole_[i], sites[i].planned);
             ImGui::SameLine(full - 90);
             ImGui::BeginDisabled(whole_[i] == sites[i].planned);
-            if (choice("Rebuild", false, {90, 0})) { destruction_->rebuild(static_cast<int>(i)); recount_ = 0; }
+            if (choice("Rebuild", false, {90, 0})) { destruction_->rebuild(static_cast<int>(i)); recount_ = 0; if (i < lowest_.size()) lowest_[i] = sites[i].planned; losses_.clear(); }
             ImGui::EndDisabled();
             ImGui::PopID();
         }
@@ -450,9 +454,9 @@ void App::drawMenu() {
         title("CONTROLS");
         const std::pair<const char*, const char*> keys[] = {
             {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"C", "Crouch"}, {"Space", "Jump"},
-            {"V", "First or third person"}, {"E", "Pick up, drop, press a button"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Choose tool, object and material"}, {"Scroll", "Next tool, or distance"},
+            {"V", "First or third person"}, {"E", "Pick up, drop, press a button"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, and the job board"}, {"Scroll", "Next tool, or distance"},
             {"1 to 8", "Take a tool directly"}, {"R", "Set off charges, turn a building piece"}, {"Hold R + look", "Rotate what you hold"}, {"Z", "Spawn"}, {"X", "Delete an object or a part"},
-            {"T", "Slow motion"}, {"Hold G", "Rebuild everything"}, {"H", "Show or hide FPS"}, {"Tab, M or Esc", "Menu"}};
+            {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the job again"}, {"H", "Show or hide FPS"}, {"Tab, M or Esc", "Menu"}};
         for (const auto& [k, v] : keys) {
             ImGui::TextColored(kAccent, "%s", k);
             ImGui::SameLine(170);
@@ -464,6 +468,7 @@ void App::drawMenu() {
     }
     ImGui::EndChild();
     ImGui::Dummy({0, 2});
+    if (choice("Jobs, challenges, research and awards", false, {ImGui::GetContentRegionAvail().x, 0})) openBoard(Board::List);
     const float half = (ImGui::GetContentRegionAvail().x - 8) / 2;
     if (choice("Continue", true, {half, 0})) setMenu(false);
     ImGui::SameLine(0, 8);

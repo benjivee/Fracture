@@ -1,4 +1,5 @@
 #include "tools/mender.h"
+#include <algorithm>
 
 namespace fr {
 Mender::Result Mender::step(const Aim& aim, bool held) {
@@ -8,7 +9,7 @@ Mender::Result Mender::step(const Aim& aim, bool held) {
     if (!hit) return Result::Idle;
     beam_ = hit->point;
     if (--wait_ > 0) return Result::Working;
-    wait_ = 5;                                               // twelve parts a second
+    wait_ = std::max(1, static_cast<int>(5 / speed + 0.5f));                                               // twelve parts a second
     Object& o = *physics_.get(hit->object);
     int s = destruction_.siteOf(hit->object);
     if (s < 0 && o.desc.dynamic && (o.damage > 0 || o.desc.bend != glm::vec2(0))) {       // a loose object of its own

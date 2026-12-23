@@ -52,7 +52,7 @@ void Grabber::letGo() {
 void Grabber::throwObject(const glm::vec3& dir) {
     Object* o = physics_.get(held_);
     if (!o) { forget(); return; }
-    const float mass = physics_.bodyMass(held_), speed = gun_ ? std::min(kGunSpeed, kGunImpulse / mass) : std::min(kMaxThrowSpeed, kThrowImpulse * strength / mass);
+    const float mass = physics_.bodyMass(held_), speed = gun_ ? std::min(kGunSpeed, kGunImpulse / mass) * gunPower : std::min(kMaxThrowSpeed, kThrowImpulse * strength / mass);
     physics_.bodies().AddLinearVelocity(o->body, toJolt(dir * speed));
     release();
 }
