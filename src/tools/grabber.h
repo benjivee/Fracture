@@ -1,0 +1,39 @@
+#pragma once
+// The object grabber: picks up, holds, rotates and throws real physics objects.
+// It pulls with a limited force, so heavy things lag behind and very heavy ones will not lift.
+#include "player/player.h"
+
+namespace fr {
+class Grabber {
+public:
+    static constexpr float kReach = 4.5f;
+    static constexpr float kBaseForce = 1600.0f;      // newtons at strength 1, lifts about 160 kg
+    static constexpr float kThrowImpulse = 420.0f;    // newton seconds at strength 1
+    static constexpr float kMaxThrowSpeed = 16.0f;
+
+    explicit Grabber(Physics& p) : physics_(p) {}
+
+    struct Aim { glm::vec3 origin, dir, eye; };
+    std::optional<RayHit> look(const Aim& aim) const;  // what the player could pick up
+    bool grab(const Aim& aim, float yaw);
+    void release();
+    void throwObject(const glm::vec3& dir);
+    void rotate(float yaw, float pitch, const glm::quat& camera);
+    void scroll(float amount);
+    void step(const Aim& aim, float yaw);              // one fixed physics step
+    void forget() { held_ = kNoObject; leaving_ = kNoObject; }
+
+    ObjectId held() const { return held_; }
+    bool straining() const { return straining_; }
+    float strength = 1.0f;
+
+private:
+    void letGo();
+    Physics& physics_;
+    ObjectId held_ = kNoObject, leaving_ = kNoObject;
+    glm::quat offset_{1, 0, 0, 0};                     // orientation relative to the player's heading
+    float distance_ = 2.5f;
+    int leavingSteps_ = 0, stuckSteps_ = 0;
+    bool straining_ = false;
+};
+} // namespace fr
