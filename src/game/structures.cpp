@@ -1,43 +1,10 @@
+#include "game/kit.h"
 #include "game/structures.h"
 #include <algorithm>
 
 namespace fr {
 namespace {
 using M = MaterialId;
-struct Kit {
-    Destruction& d;
-    glm::vec3 c;
-    static ObjectDesc desc(const char* name, glm::vec3 at, glm::vec3 size, M m) {
-        ObjectDesc o;
-        o.name = name;
-        o.size = size;
-        o.mat = m;
-        o.at.pos = at;
-        return o;
-    }
-    ObjectId add(const ObjectDesc& o, bool anchored = false) {
-        const ObjectId id = d.part(o, anchored);
-        d.joinTouching(id);
-        return id;
-    }
-    ObjectId part(const char* name, glm::vec3 at, glm::vec3 size, M m) { return add(desc(name, c + at, size, m)); }
-    ObjectId ground(glm::vec3 size) { return add(desc("Foundation", c + glm::vec3(0, 0.15f - size.y * 0.5f, 0), size, M::Concrete), true); }
-    ObjectId bar(const char* name, glm::vec3 at, glm::vec3 size, glm::vec3 paint) {
-        ObjectDesc o = desc(name, c + at, size, M::Steel);
-        o.fill = 0.25f;
-        o.profile = true;
-        o.surface = static_cast<int>(Surface::PaintedSmooth);
-        o.tint = paint;
-        return add(o);
-    }
-    ObjectId sheet(const char* name, glm::vec3 at, glm::vec3 size, glm::vec3 paint) {
-        ObjectDesc o = desc(name, c + at, size, M::Steel);
-        o.fill = 0.045f;                                     // thin ribbed metal
-        o.surface = static_cast<int>(Surface::PaintedMetal);
-        o.tint = paint;
-        return add(o);
-    }
-};
 } // namespace
 
 void buildFactory(Destruction& d, glm::vec3 at) {
@@ -114,9 +81,9 @@ WarehouseDoor buildWarehouse(Destruction& d, glm::vec3 at) {
     return out;
 }
 
-void buildBrickHouse(Destruction& d, const char* name, glm::vec3 at, int longSide, int shortSide) {
+void buildBrickHouse(Destruction& d, const char* name, glm::vec3 at, int longSide, int shortSide, float front, glm::vec3 brick) {
     d.site(name, at);
-    Kit k{d, at};
+    Kit k{d, at, front, brick};
     constexpr float w = 1.25f, h = 0.80f, t = 0.22f, base = 0.15f;
     constexpr int rows = 4;
     const float L = static_cast<float>(longSide) * w, D = static_cast<float>(shortSide) * w + 2 * t, z0 = D * 0.5f - t * 0.5f;
@@ -127,13 +94,13 @@ void buildBrickHouse(Destruction& d, const char* name, glm::vec3 at, int longSid
         for (float side : {-1.0f, 1.0f})
             for (int i = 0; i < longSide; ++i) {
                 const float x = (static_cast<float>(i) - static_cast<float>(longSide - 1) * 0.5f) * w;
-                const bool front = side < 0;
-                if (front && (i == door || i == door + 1) && r < rows - 1) continue;
-                if (front && r == rows - 1 && i >= door - 1 && i <= door + 2) {           // a concrete beam over the opening
+                const bool street = side < 0;
+                if (street && (i == door || i == door + 1) && r < rows - 1) continue;
+                if (street && r == rows - 1 && i >= door - 1 && i <= door + 2) {           // a concrete beam over the opening
                     if (i == door - 1) k.part("Lintel", {x + 1.5f * w, y, side * z0}, {4 * w, h, t}, M::Concrete);
                     continue;
                 }
-                const bool window = r == 1 && (front ? i % 3 == 0 : i % 2 == 1);
+                const bool window = r == 1 && (street ? i % 3 == 0 : i % 2 == 1);
                 k.part(window ? "Window" : "Brickwork", {x, y, side * z0}, {w, h, window ? 0.03f : t}, window ? M::Glass : M::Brick);
             }
         for (float side : {-1.0f, 1.0f})

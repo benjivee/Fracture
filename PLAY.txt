@@ -1,4 +1,4 @@
-FRACTURE 0.4.0 - Stage 3: the Industrial District
+FRACTURE 0.5.0 - The city
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -23,6 +23,10 @@ T .................. slow motion     Hold G .. rebuild everything
 Tab or Esc ......... menu            H ....... show FPS
 
 TRY THIS
+- Tab, World, Skyline tower: put charges on the ground-floor columns, step back, press R.
+- Tab, World, Petrol station: one charge on a pump sets off all four.
+- Lift a parked car with the gravity gun and throw it at a shop.
+- Climb the footbridge over the main street for the view.
 - Tab, World takes you straight to any building, or rebuilds just one of them.
 - Shoot a red fuel drum at the factory with the gravity gun.
 - Hold F or click with the repair gun on a ruin and watch it go back up.
@@ -34,4 +38,5 @@ TRY THIS
 - T for slow motion just before you press R.
 
 NOT IN THIS VERSION: no sound, no vehicles, and street lights glow but do not light the ground.
-The works outside the wall are scenery.
+Parked cars are things to break, not to drive. The buildings outside the walls are scenery.
+There are no stairs inside the buildings.

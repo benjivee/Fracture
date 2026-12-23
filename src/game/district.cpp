@@ -1,4 +1,5 @@
 #include "game/district.h"
+#include "game/city_buildings.h"
 #include "game/structures.h"
 #include "game/yard.h"
 #include "tools/spawner.h"
@@ -62,6 +63,7 @@ void District::build() {
     buildChimney(destruction_, {15, 0, 58});
     buildWaterTower(destruction_, {55, 0, -20});
     buildBrickHouse(destruction_, "Old gatehouse", kCrane, 4, 2);
+    city();
     destruction_.settle();
 
     // The warehouse door runs along the outside of the wall.
@@ -74,8 +76,8 @@ void District::build() {
     goods();
     physics_.settle();
     physics_.system().OptimizeBroadPhase();
-    places_ = {{"Street corner", {29, 0.2f, 38.6f}, -0.70f}, {"Test yard", {-2.5f, 0.1f, 8.5f}, 2.06f}, {"Warehouse", {-17, 0.1f, 41}, 2.75f}, {"Workshop", {5, 0.1f, 39.5f}, 3.0f},
-               {"Chimney", {22, 0.1f, 46}, 2.6f}, {"Factory", {45, 0.1f, 19}, -0.68f}, {"Water tower", {46, 0.1f, -10}, -0.75f}, {"Wrecking crane", {55, 0.1f, 46.5f}, -2.35f}};
+    places_.insert(places_.end(), {{"Street corner", {29, 0.2f, 38.6f}, -0.70f}, {"Test yard", {-2.5f, 0.1f, 8.5f}, 2.06f}, {"Warehouse", {-17, 0.1f, 41}, 2.75f}, {"Workshop", {5, 0.1f, 39.5f}, 3.0f},
+               {"Chimney", {22, 0.1f, 46}, 2.6f}, {"Factory", {45, 0.1f, 19}, -0.68f}, {"Water tower", {46, 0.1f, -10}, -0.75f}, {"Wrecking crane", {55, 0.1f, 46.5f}, -2.35f}});
 }
 
 void District::ground() {
@@ -83,7 +85,7 @@ void District::ground() {
         return fixed("Ground", {(x0 + x1) * 0.5f, top - 0.5f, (z0 + z1) * 0.5f}, {x1 - x0, 1, z1 - z0}, m, surface, tint);
     };
     const glm::vec3 road(0.62f), lot(0.92f), slab(0.78f, 0.77f, 0.74f), walk(1.05f);
-    const float x0 = kLo.x, x1 = kHi.x, z0 = kLo.y, z1 = kHi.y;
+    const float x0 = kDistrictLo.x, x1 = kDistrictHi.x, z0 = kDistrictLo.y, z1 = kDistrictHi.y;
     tile(x0, x1, 28, 36, 0, M::Concrete, kAsphalt, road);
     tile(32, 40, z0, 28, 0, M::Concrete, kAsphalt, road);
     tile(32, 40, 36, z1, 0, M::Concrete, kAsphalt, road);
@@ -97,17 +99,18 @@ void District::ground() {
     for (auto [a, b] : {std::pair{z0, 26.0f}, {38.0f, z1}}) { tile(30, 32, a, b, 0.12f, M::Concrete, -1, walk); tile(40, 42, a, b, 0.12f, M::Concrete, -1, walk); }
 }
 
+void District::line(glm::vec3 at, glm::vec3 size, glm::vec3 tint) {
+    DrawItem d;
+    d.pos = at;
+    d.size = size;
+    d.surface = kSmooth;
+    d.tint = tint;
+    paint_.push_back(d);
+}
+
 void District::streets() {
-    auto line = [&](glm::vec3 at, glm::vec3 size, glm::vec3 tint = glm::vec3(0.80f)) {
-        DrawItem d;
-        d.pos = at;
-        d.size = size;
-        d.surface = kSmooth;
-        d.tint = tint;
-        paint_.push_back(d);
-    };
-    for (float x = kLo.x + 3; x < kHi.x; x += 6) if (x < 28 || x > 44) line({x, 0.012f, 32}, {2.6f, 0.03f, 0.14f});
-    for (float z = kLo.y + 3; z < kHi.y; z += 6) if (z < 24 || z > 40) line({36, 0.012f, z}, {0.14f, 0.03f, 2.6f});
+    for (float x = kDistrictLo.x + 3; x < kDistrictHi.x; x += 6) if (x < 28 || x > 44) line({x, 0.012f, 32}, {2.6f, 0.03f, 0.14f});
+    for (float z = kDistrictLo.y + 3; z < kDistrictHi.y; z += 6) if (z < 24 || z > 40) line({36, 0.012f, z}, {0.14f, 0.03f, 2.6f});
     for (int i = 0; i < 7; ++i) {                            // crossings
         const float t = -3.0f + static_cast<float>(i);
         line({29.6f, 0.012f, 32 + t}, {2.4f, 0.03f, 0.5f});
@@ -117,51 +120,49 @@ void District::streets() {
     }
     for (int i = 0; i < 7; ++i) line({44 + 2.6f * static_cast<float>(i), 0.012f, 22}, {0.10f, 0.03f, 4.6f});       // parking bays by the factory
     // Street lights.
-    auto lamp = [&](float x, float z, glm::vec3 arm) {
-        const glm::vec3 grey(0.30f, 0.32f, 0.34f);
-        fixed("Street light", {x, 3.1f, z}, {0.14f, 6.2f, 0.14f}, M::Steel, kSmooth, grey);
-        fixed("Street light", glm::vec3(x, 6.2f, z) + arm * 0.8f, glm::vec3(0.10f) + glm::abs(arm) * 1.5f, M::Steel, kSmooth, grey);
-        DrawItem d;
-        d.pos = glm::vec3(x, 6.12f, z) + arm * 1.45f;
-        d.size = glm::vec3(0.22f, 0.08f, 0.22f) + glm::abs(arm) * 0.35f;
-        d.surface = static_cast<int>(Surface::Plastic);
-        d.tint = {1.0f, 0.86f, 0.62f};
-        d.glow = 1;                                          // the game turns it up when the sun is low
-        paint_.push_back(d);
-    };
-    for (float x = -34; x < kHi.x; x += 21) if (x < 28 || x > 44) { lamp(x, 27, {0, 0, 1}); lamp(x + 10, 37, {0, 0, -1}); }
+    destruction_.site("Street lights", {36, 0, 32}, true);
+    auto lamp = [&](float x, float z, glm::vec3 arm) { addStreetLight(destruction_, {x, 0, z}, arm); };
+    for (float x = -34; x < kDistrictHi.x; x += 21) if (x < 28 || x > 44) { lamp(x, 27, {0, 0, 1}); lamp(x + 10, 37, {0, 0, -1}); }
     for (float z : {-28.0f, -8.0f, 12.0f, 50.0f, 68.0f}) { lamp(31, z, {1, 0, 0}); lamp(41, z + 8, {-1, 0, 0}); }
+}
+
+void District::hall(glm::vec3 at, glm::vec3 size, glm::vec3 tint) {
+    fixed("Works", at + glm::vec3(0, size.y * 0.5f, 0), size, M::Steel, kPainted, tint);
+    fixed("Works", at + glm::vec3(0, size.y + 0.4f, 0), {size.x + 0.8f, 0.8f, size.z + 0.8f}, M::Concrete, -1, glm::vec3(0.6f));
+    const int bands = std::max(2, static_cast<int>(size.y / 6));
+    for (int i = 0; i < bands; ++i) {                        // dark bands of windows on every side
+        DrawItem d;
+        d.pos = at + glm::vec3(0, size.y * (static_cast<float>(i) + 0.75f) / (static_cast<float>(bands) + 0.35f), 0);
+        d.size = {size.x + 0.12f, 1.3f, size.z + 0.12f};
+        d.surface = kSmooth;
+        d.tint = {0.05f, 0.07f, 0.09f};
+        d.roughness = 0.35f;
+        paint_.push_back(d);
+    }
 }
 
 void District::surroundings() {
     // The wall around the district.
-    const float x0 = kLo.x, x1 = kHi.x, z0 = kLo.y, z1 = kHi.y;
+    const float x0 = kDistrictLo.x, x1 = kDistrictHi.x, z0 = kDistrictLo.y, z1 = kDistrictHi.y;
     for (float z : {z0, z1}) for (float x = x0 + 5; x < x1; x += 10) {
         fixed("District wall", {x, 1.6f, z}, {9.7f, 3.2f, 0.25f}, M::Concrete, -1, glm::vec3(0.9f));
         fixed("District wall", {x + 5, 1.75f, z}, {0.45f, 3.5f, 0.45f}, M::Concrete, -1, glm::vec3(0.78f));
     }
     for (float x : {x0, x1}) for (float z = z0 + 4.75f; z < z1; z += 9.5f) {
+        if (x == x1 && z > 22 && z < 42) continue;           // the gate to the city
         fixed("District wall", {x, 1.6f, z}, {0.25f, 3.2f, 9.2f}, M::Concrete, -1, glm::vec3(0.9f));
         fixed("District wall", {x, 1.75f, z + 4.75f}, {0.45f, 3.5f, 0.45f}, M::Concrete, -1, glm::vec3(0.78f));
     }
+    for (float z : {23.6f, 40.4f}) fixed("District wall", {x1, 1.6f, z}, {0.25f, 3.2f, 4.4f}, M::Concrete, -1, glm::vec3(0.9f));
+    for (float z : {25.7f, 38.3f}) fixed("Gate post", {x1, 2.3f, z}, {0.7f, 4.6f, 0.7f}, M::Concrete, kHazard);
     // Works beyond the wall. They close the view and cannot be reached or broken.
-    struct Hall { float x, z, w, h, d; glm::vec3 tint; };
-    const Hall halls[] = {{-20, -58, 44, 13, 22, {0.52f, 0.56f, 0.58f}}, {32, -64, 30, 19, 20, {0.60f, 0.42f, 0.32f}}, {78, -60, 40, 11, 24, {0.40f, 0.50f, 0.54f}},
-                          {-68, 4, 24, 15, 46, {0.58f, 0.55f, 0.48f}}, {-66, 60, 20, 10, 40, {0.45f, 0.50f, 0.52f}}, {120, 0, 24, 17, 50, {0.50f, 0.54f, 0.58f}},
-                          {118, 62, 22, 12, 36, {0.62f, 0.50f, 0.38f}}, {-12, 100, 50, 12, 22, {0.50f, 0.46f, 0.42f}}, {54, 104, 44, 16, 24, {0.44f, 0.52f, 0.56f}}};
-    for (const Hall& h : halls) {
-        fixed("Works", {h.x, h.h * 0.5f, h.z}, {h.w, h.h, h.d}, M::Steel, kPainted, h.tint);
-        fixed("Works", {h.x, h.h + 0.4f, h.z}, {h.w + 0.8f, 0.8f, h.d + 0.8f}, M::Concrete, -1, glm::vec3(0.6f));
-        for (int i = 0; i < 2; ++i) {                        // a dark band of windows on every side
-            DrawItem d;
-            d.pos = {h.x, h.h * (0.42f + 0.34f * static_cast<float>(i)), h.z};
-            d.size = {h.w + 0.12f, 1.3f, h.d + 0.12f};
-            d.surface = kSmooth;
-            d.tint = {0.05f, 0.07f, 0.09f};
-            d.roughness = 0.35f;
-            paint_.push_back(d);
-        }
-    }
+    hall({-20, 0, -58}, {44, 13, 22}, {0.52f, 0.56f, 0.58f});
+    hall({32, 0, -64}, {30, 19, 20}, {0.60f, 0.42f, 0.32f});
+    hall({72, 0, -60}, {34, 11, 24}, {0.40f, 0.50f, 0.54f});
+    hall({-68, 0, 4}, {24, 15, 46}, {0.58f, 0.55f, 0.48f});
+    hall({-66, 0, 60}, {20, 10, 40}, {0.45f, 0.50f, 0.52f});
+    hall({-12, 0, 100}, {50, 12, 22}, {0.50f, 0.46f, 0.42f});
+    hall({54, 0, 104}, {44, 16, 24}, {0.44f, 0.52f, 0.56f});
     auto stack = [&](float x, float z, float height, float wide) {
         ObjectDesc d;
         d.name = "Works";
@@ -178,7 +179,6 @@ void District::surroundings() {
     };
     stack(8, -62, 46, 4.0f);
     stack(16, -60, 38, 3.4f);
-    stack(112, 34, 42, 4.0f);
 }
 
 ObjectId District::control(glm::vec3 at) {
@@ -314,7 +314,17 @@ void District::goods() {
     struct Box { glm::vec3 at; float yaw; glm::vec3 tint; };
     const Box boxes[] = {{{84, 1.3f, 60}, 0, {0.10f, 0.28f, 0.45f}}, {{84, 1.3f, 63.2f}, 0, {0.62f, 0.18f, 0.08f}}, {{85, 3.9f, 61.6f}, 0.06f, {0.16f, 0.36f, 0.22f}}, {{84, 1.3f, 70}, 0, {0.70f, 0.50f, 0.10f}},
                          {{20, 1.3f, 70}, 0, {0.45f, 0.10f, 0.08f}}, {{6, 1.3f, 71}, 0.03f, {0.20f, 0.30f, 0.42f}}, {{88, 1.3f, -28}, 0, {0.55f, 0.30f, 0.08f}}, {{88, 1.3f, -24.6f}, 0, {0.14f, 0.30f, 0.32f}}};
-    for (const Box& b : boxes) fixed("Container", b.at, {12.2f, 2.6f, 2.44f}, M::Steel, kPainted, b.tint, glm::angleAxis(b.yaw, glm::vec3(0, 1, 0)));
+    for (const Box& b : boxes) {
+        ObjectDesc d;
+        d.name = "Container";
+        d.size = {12.2f, 2.598f, 2.44f};
+        d.mat = M::Steel;
+        d.fill = 0.006f;                                     // empty, 3.6 tonnes
+        d.surface = kPainted;
+        d.tint = b.tint;
+        d.at = {b.at, glm::angleAxis(b.yaw, glm::vec3(0, 1, 0))};
+        physics_.add(d);
+    }
 }
 
 const char* District::hint(ObjectId id) const {

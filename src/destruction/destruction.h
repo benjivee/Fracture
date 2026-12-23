@@ -6,6 +6,7 @@
 #include "structure/frame.h"
 #include <Jolt/Physics/Constraints/PointConstraint.h>
 #include <deque>
+#include <map>
 #include <random>
 #include <string>
 
@@ -22,6 +23,8 @@ namespace grip {
 constexpr Grip Cast{1.6f, 30, 3, 2.5f, 12000};                          // concrete to concrete, with steel bars inside
 constexpr Grip Bolted{25, 200, 10, 2.5f, 90000, 0.5f, true};           // steel beam to column
 constexpr Grip Seat{0.015f, 30, 0.6f, 0.1f, 2500, 0.6f};              // floor resting on a beam
+constexpr Grip Studs{0.40f, 30, 1.0f, 1.0f, 4000, 0.5f};             // concrete floor poured onto a steel beam, with studs in it
+constexpr Grip Seam{0.08f, 30, 0.20f, 0.25f, 800, 0.01f};             // two floor slabs side by side, with filler between them
 constexpr Grip Mortar{0.35f, 10, 0.5f, 0.7f, 900, 0.5f};             // brick to brick
 constexpr Grip Tie{0.25f, 10, 0.4f, 0.5f, 700, 0.004f};              // wall to frame: steadies it, carries little
 constexpr Grip Nailed{1.6f, 12, 1.8f, 6, 2600, 0.6f};                // timber to timber, or timber to a wall
@@ -42,11 +45,11 @@ public:
 
     // Building
     void clear();                                       // forgets everything; call before Physics::clear()
-    int site(std::string name, glm::vec3 centre);       // starts a new building. Every building balances its own loads
+    int site(std::string name, glm::vec3 centre, bool small = false);   // starts a new building. Every building balances its own loads
     ObjectId part(ObjectDesc d, bool anchored = false);
     bool join(ObjectId a, ObjectId b, const Grip& g, float reach = 0.03f);   // where two boxes touch
-    int joinTouching(ObjectId id);                      // fixes a part to every standing part it touches; returns how many
-    void settle();                                      // balances the loads without breaking anything
+    int joinTouching(ObjectId id, bool sameSite = false);   // fixes a part to every standing part it touches; returns how many
+    void settle();                                      // lets go of what stands on nothing, such as cars, and balances the loads without breaking anything
     // Adds a part during play. It must touch something that stands, or the ground.
     ObjectId build(const ObjectDesc& d, bool onGround);
     bool fits(const ObjectDesc& d) const;               // no standing part is in the way
@@ -55,6 +58,7 @@ public:
     bool repair(int site, glm::vec3 at, float reach);
     void rebuild(int site) { for (int i = 0; i < 4000 && repair(site, sites_[size_t(site)].centre, 1000); ++i) {} }
     int missing(int site) const;                        // parts that are not as they were built
+    std::vector<int> missing() const;                   // the same for every building at once
     int siteOf(ObjectId id) const;                      // also finds the building a fallen piece came from
     int siteNear(glm::vec3 at, float reach) const;
 
@@ -75,6 +79,7 @@ public:
         std::string name;
         glm::vec3 centre{0};
         glm::vec2 lo{1e9f}, hi{-1e9f};                  // footprint, for the map
+        bool small = false;                             // street furniture and cars: not a building to list or to mark on the map
         int planned = 0, standing = 0;                  // parts as built, and parts holding now
         float worst = 0;                                // load of the hardest working part
         int hold = 0;                                   // steps during which repair props keep it from giving way
@@ -154,6 +159,7 @@ private:
     void buildFrame(Site& s, int index);
     void hinges();
     void tidy();
+    void topple();                                      // big pieces that landed upright do not stay up
     void blasts();
     float jointUse(const Joint& j, const FrameJoint& f) const;
     void puff(glm::vec3 at, glm::vec3 speed, float size, int count, MaterialId m) { if (puffs_.size() < 400) puffs_.push_back({at, speed, size, count, m}); }
@@ -173,6 +179,7 @@ private:
     std::vector<PlanJoint> planJoints_;
     std::vector<std::pair<int, ObjectId>> fuses_;       // drums about to go off, and the steps left
     size_t turn_ = 0;
+    std::map<uint32_t, int> upright_;                   // big loose pieces at rest, and for how many looks
     std::vector<Puff> puffs_;
     std::mt19937 rng_{7};
     bool dirty_ = false;

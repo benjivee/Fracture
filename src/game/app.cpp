@@ -93,11 +93,13 @@ void App::count() {
     recount_ = 20;
     const auto& sites = destruction_->sites();
     whole_.resize(sites.size());
-    for (size_t i = 0; i < sites.size(); ++i) whole_[i] = sites[i].planned - destruction_->missing(static_cast<int>(i));
+    const std::vector<int> gone = destruction_->missing();
+    for (size_t i = 0; i < sites.size(); ++i) whole_[i] = sites[i].planned - gone[i];
     const auto hit = pick(*physics_, aim(1), 40);
     near_ = hit ? destruction_->siteOf(hit->object) : -1;
     if (near_ < 0 && hit) near_ = destruction_->siteNear(hit->point, 3);
     if (near_ < 0) near_ = destruction_->siteNear(player_->feet(1), 9);
+    if (near_ >= 0 && sites[static_cast<size_t>(near_)].small) near_ = -1;
 }
 
 glm::vec3 App::sunDirection() const {
@@ -381,10 +383,21 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
     const bool scan = tool_ == Tool::Scanner && held == kNoObject;
     const float night = glm::smoothstep(0.10f, -0.02f, sunDirection().y);
     const glm::vec3 from = player_->eye(alpha);
+    const Camera cam = player_->camera(alpha, 1.2f);
+    const glm::vec3 forward = cam.forward;
+    const ImVec2 screen = ImGui::GetIO().DisplaySize;
+    const float wide = std::tan(glm::radians(user_.fov) * 0.5f), side = wide * std::max(1.0f, screen.x / std::max(1.0f, screen.y));
+    const float corner = 0.96f / std::sqrt(1 + wide * wide + side * side);             // cosine of the angle to the corners of the picture
+    constexpr float kFarAway = 100;                                                    // beyond the reach of the shadows
     const auto& objs = physics_->objects();
     for (ObjectId i = 0; i < objs.size(); ++i) {
         const Object& o = objs[i];
         if (!o.alive) continue;
+        // Far things matter only when they are in view and big enough to see. Nearer ones may still throw a shadow into it.
+        if (const glm::vec3 v = o.curr.pos - cam.pos; glm::dot(v, v) > kFarAway * kFarAway) {
+            const float dist = glm::length(v), reach = std::max({o.desc.size.x, o.desc.size.y, o.desc.size.z});
+            if (reach * 900 < dist || glm::dot(v, forward) < dist * corner - reach) continue;
+        }
         const Material& m = material(o.desc.mat);
         DrawItem d;
         d.mesh = meshFor(o.desc.shape);
@@ -405,13 +418,15 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         if (d.surface == static_cast<int>(Surface::Brick) && smallest < 0.2f && std::string_view(o.desc.name) == "Brick" && !o.debris) d.surface = static_cast<int>(Surface::Clay);
         d.tint = o.desc.tint;
         d.metallic = d.surface == static_cast<int>(Surface::Steel) ? 1.0f : 0.0f;
-        d.glass = o.desc.mat == MaterialId::Glass;
+        d.glass = o.desc.mat == MaterialId::Glass && o.desc.surface < 0;    // painted glass is a mirror, not a window
+        if (o.desc.mat == MaterialId::Glass && !d.glass) d.roughness = 0.12f;
         // Whole eighths keep board edges lined up; the pattern still differs from object to object.
         d.offset = o.desc.dynamic ? static_cast<float>((i * 7u) % 16u) / 16.0f : 0;
         if (!o.desc.dynamic) d.offset = static_cast<float>((i * 5u) % 4u) * 0.25f;
         if (o.desc.surface == static_cast<int>(Surface::Asphalt) || o.desc.surface == static_cast<int>(Surface::Dirt)) d.offset = 0;
         if (o.desc.dynamic && d.surface == static_cast<int>(Surface::Clay)) d.tint *= 0.82f + 0.045f * static_cast<float>((i * 13u) % 8u);
         if (o.desc.dynamic && d.surface == static_cast<int>(Surface::Wood)) d.tint *= 0.86f + 0.035f * static_cast<float>((i * 11u) % 8u);
+        if (o.desc.light > 0 && !o.desc.dynamic) d.glow = o.desc.light * night * 14;
         if (look && look->object == i) d.glow = 0.55f;
         if (press && press->object == i && district_->hint(i)) d.glow = 1.2f;
         if (scan && destruction_->isStanding(i)) {                        // green carries little, red is about to give way
@@ -678,7 +693,7 @@ void App::scene(const std::string& name) {
     reset();
     messageTime_ = 0;
     player_->teleport({-2.5f, 0.1f, 8.5f}, 2.06f, -0.06f);                // the views below are in the test yard
-    for (const auto& p : district_->places()) if (name == p.name || name == std::string("scan ") + p.name) { stand(p.at, p.yaw, 0.08f); if (name != p.name) tool_ = Tool::Scanner; }
+    for (const auto& p : district_->places()) if (name == p.name || name == std::string("scan ") + p.name) { stand(p.at, p.yaw, p.pitch + 0.04f); if (name != p.name) tool_ = Tool::Scanner; }
     if (name == "third") { player_->setThirdPerson(true); MoveInput m; m.move = {0.3f, 1}; skip(40, m); }
     if (name == "materials") stand({0, 0.05f, -0.8f}, 0, -0.18f);
     if (name == "steel") stand({-6, 0.05f, -1.5f}, 0.62f, -0.02f);

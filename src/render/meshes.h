@@ -3,7 +3,7 @@
 #include <vector>
 
 namespace fr {
-enum class MeshId : int { Box, SoftBox, Sphere, Cylinder, Barrel, Rock, Count };
+enum class MeshId : int { Box, SoftBox, FlatBox, Sphere, Cylinder, Barrel, Rock, Count };
 struct Vertex { glm::vec3 pos, nrm; };
 struct MeshRange { uint32_t firstIndex = 0, indexCount = 0; int32_t vertexOffset = 0; };
 struct MeshData {

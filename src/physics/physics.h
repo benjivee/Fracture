@@ -49,6 +49,7 @@ struct ObjectDesc {
     bool structural = false;     // part of a building: stands still until its supports fail
     bool profile = false;        // drawn as an I-beam
     float blast = 0;             // kilograms of explosive this goes off with when it is hit hard
+    float light = 0;             // a lamp: glows when it is dark, while it still stands
     glm::vec3 belt{0};           // speed of a moving surface, metres a second
     int cell = -1;               // ShapeKind::Cell: which cut piece this is
     glm::vec2 bend{0};           // steel bars: how far they are bent, radians, toward their two thin sides

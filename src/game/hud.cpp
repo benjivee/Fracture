@@ -76,18 +76,20 @@ void App::styleUi() {
     c[ImGuiCol_SliderGrab] = c[ImGuiCol_SliderGrabActive] = c[ImGuiCol_CheckMark] = kAccent;
 }
 
-// The district seen from above, and the state of the building the player is at.
+// What lies around the player, seen from above, and the state of the building the player is at.
 void App::drawMap() {
     ImDrawList* d = ImGui::GetBackgroundDrawList();
-    const glm::vec2 lo = District::kLo, hi = District::kHi;
-    const float scale = 1.25f, wide = (hi.x - lo.x) * scale, tall = (hi.y - lo.y) * scale;
+    const glm::vec3 here = player_->feet(alpha_);
+    constexpr glm::vec2 view(70, 56);                        // metres to each side
+    const glm::vec2 mid = glm::clamp(glm::vec2(here.x, here.z), District::kLo + view, District::kHi - view), lo = mid - view, hi = mid + view;
+    const float scale = 1.3f, wide = (hi.x - lo.x) * scale, tall = (hi.y - lo.y) * scale;
     const ImVec2 a(24, 20);
     auto at = [&](glm::vec2 p) { return ImVec2(a.x + (std::clamp(p.x, lo.x, hi.x) - lo.x) * scale, a.y + (std::clamp(p.y, lo.y, hi.y) - lo.y) * scale); };
     d->AddRectFilled({a.x - 6, a.y - 6}, {a.x + wide + 6, a.y + tall + 6}, col(kPanel, 0.72f), 8);
-    for (const auto& r : district_->roads()) d->AddRectFilled(at(r.lo), at(r.hi), IM_COL32(255, 255, 255, 34));
+    for (const auto& r : district_->roads()) if (r.lo.x < hi.x && r.hi.x > lo.x && r.lo.y < hi.y && r.hi.y > lo.y) d->AddRectFilled(at(r.lo), at(r.hi), IM_COL32(255, 255, 255, 34));
     const auto& sites = destruction_->sites();
     for (size_t i = 0; i < sites.size() && i < whole_.size(); ++i) {
-        if (!sites[i].planned) continue;
+        if (!sites[i].planned || sites[i].small || sites[i].lo.x > hi.x || sites[i].hi.x < lo.x || sites[i].lo.y > hi.y || sites[i].hi.y < lo.y) continue;
         const float left = static_cast<float>(whole_[i]) / static_cast<float>(sites[i].planned);
         const ImU32 c = left > 0.985f ? IM_COL32(205, 214, 222, 235) : left > 0.5f ? IM_COL32(255, 176, 60, 240) : IM_COL32(225, 62, 36, 240);
         ImVec2 p = at(sites[i].lo), q = at(sites[i].hi);
@@ -95,8 +97,8 @@ void App::drawMap() {
         d->AddRectFilled(p, q, c, 1);
         if (static_cast<int>(i) == near_) d->AddRect({p.x - 2, p.y - 2}, {q.x + 2, q.y + 2}, col(kAccent), 2, 0, 1.6f);
     }
-    const glm::vec3 f = player_->feet(alpha_), v = glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0)) * glm::vec3(0, 0, -1);
-    const ImVec2 me = at({f.x, f.z});
+    const glm::vec3 v = glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0)) * glm::vec3(0, 0, -1);
+    const ImVec2 me = at({here.x, here.z});
     d->AddTriangleFilled({me.x + v.x * 8, me.y + v.z * 8}, {me.x - v.x * 4 - v.z * 5, me.y - v.z * 4 + v.x * 5}, {me.x - v.x * 4 + v.z * 5, me.y - v.z * 4 - v.x * 5}, col(kAccent));
     if (near_ < 0 || static_cast<size_t>(near_) >= whole_.size()) return;
     const auto& s = sites[static_cast<size_t>(near_)];
@@ -273,7 +275,7 @@ void App::drawMenu() {
     ImGui::PopFont();
     ImGui::SameLine();
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 13);
-    ImGui::TextColored(kQuiet, "%s  Industrial District", FRACTURE_VERSION);
+    ImGui::TextColored(kQuiet, "%s  District and city", FRACTURE_VERSION);
     ImGui::Dummy({0, 2});
 
     const std::pair<Page, const char*> pages[] = {{Page::Tools, "Tools"}, {Page::Spawn, "Spawn"}, {Page::Physics, "Physics"}, {Page::Graphics, "Graphics"}, {Page::World, "World"}, {Page::Controls, "Controls"}};
@@ -422,14 +424,14 @@ void App::drawMenu() {
             if (i % 2) ImGui::SameLine(0, 8);
             if (choice(places[i].name, false, {(full - 8) / 2, 0})) {
                 grabber_->release();
-                player_->teleport(places[i].at, places[i].yaw, 0.04f);
+                player_->teleport(places[i].at, places[i].yaw, places[i].pitch);
                 setMenu(false);
             }
         }
         title("BUILDINGS");
         const auto& sites = destruction_->sites();
         for (size_t i = 0; i < sites.size() && i < whole_.size(); ++i) {
-            if (!sites[i].planned) continue;
+            if (!sites[i].planned || sites[i].small) continue;
             ImGui::PushID(static_cast<int>(i));
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(sites[i].name.c_str());

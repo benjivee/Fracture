@@ -28,7 +28,7 @@ SOFTWARE.
 <head>
 <meta charset="utf-8">
 <title>FRACTURE</title>
-<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Walk an industrial district and bring down a factory, a warehouse, a chimney, a water tower and more with a sledgehammer, explosives, a cutter, a gravity gun or a wrecking crane: each collapses according to the supports that are left. Repair them, scan them, or build your own. Pick up, throw and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Realistic daylight look, played with a keyboard and trackpad.">
+<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Walk a city and an industrial district and bring down glass towers, flats, shops, a city hall, a factory, a chimney and more, blow up cars and petrol pumps, with a sledgehammer, explosives, a cutter, a gravity gun or a wrecking crane: each collapses according to the supports that are left. Repair them, scan them, or build your own. Pick up, throw and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Realistic daylight look, played with a keyboard and trackpad.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -145,7 +145,7 @@ var Module = (() => {
       if (p < 1) return;
       ready = true;
       $('bar').hidden = true;
-      note.textContent = 'An industrial district made of parts that hold each other up. Knock them out, blow them up or cut them, then rebuild it.';
+      note.textContent = 'A city and an industrial district made of parts that hold each other up. Knock them out, blow them up or cut them, then rebuild it.';
       go.disabled = false; go.textContent = 'Play';
     },
     print: t => console.log(t), printErr: t => console.warn(t),

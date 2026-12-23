@@ -95,6 +95,7 @@ TEST_CASE("losing one side's ground columns brings that side down") {
     s.report("+x ground columns gone");
     CHECK_FALSE(s.d.isStanding(s.b.floors[0][1][0]));
     CHECK_FALSE(s.d.isStanding(s.b.floors[1][1][1]));
+    s.run(20);                                       // stacks that stood up on their own have crumbled by now
     CHECK(s.p.movingCount() < 30);
 }
 TEST_CASE("explosives, and an exact rebuild afterwards") {

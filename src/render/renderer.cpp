@@ -383,8 +383,8 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     for (auto& p : planes) p /= glm::length(glm::vec3(p));
     static std::vector<GpuInstance> out;
     out.clear();
-    auto write = [&](const DrawItem& d) {
-        out.push_back({{d.rot.x, d.rot.y, d.rot.z, d.rot.w}, {d.pos, d.bevel}, {d.size, d.surface}, {d.tint, d.metallic}, {d.roughness, d.offset, d.glow, d.wear}});
+    auto write = [&](const DrawItem& d, bool flat = false) {
+        out.push_back({{d.rot.x, d.rot.y, d.rot.z, d.rot.w}, {d.pos, flat ? 0.0f : d.bevel}, {d.size, d.surface}, {d.tint, d.metallic}, {d.roughness, d.offset, d.glow, d.wear}});
     };
     auto visible = [&](const DrawItem& d) {
         const float r = glm::length(d.size) * 0.5f;
@@ -413,12 +413,23 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     for (int stage = 0; stage <= kCascades; ++stage) {
         const bool picture = stage == kCascades;
         if (!picture && !fresh[stage]) continue;
+        // Boxes, nearly everything here, lose their rounded edges in shadows and where those would be thinner than a pixel.
+        // In the picture the nearest come first, so that the graphics chip does not work on what they hide.
+        static std::vector<std::pair<float, const DrawItem*>> list;
         for (size_t m = 0; m < byMesh.size(); ++m) {
-            const int first = static_cast<int>(out.size());
-            for (const DrawItem* d : byMesh[m]) if (out.size() < kMaxItems && (picture ? visible(*d) && seen(*d) : shades(*d, stage))) write(*d);
-            const int count = static_cast<int>(out.size()) - first;
-            if (count) (picture ? solid : casters[stage]).push_back({m, first, count});
-            if (picture) stats_.drawn += count;
+            list.clear();
+            for (const DrawItem* d : byMesh[m]) if (picture ? visible(*d) && seen(*d) : shades(*d, stage)) list.push_back({picture ? glm::distance(d->pos, v.camPos) - glm::length(d->size) * 0.5f : 0.0f, d});
+            if (picture) std::sort(list.begin(), list.end(), [](auto& a, auto& b) { return a.first < b.first; });
+            for (int far = 0; far < 2; ++far) {
+                const int first = static_cast<int>(out.size());
+                for (auto& [near, d] : list) {
+                    const bool flat = m == static_cast<size_t>(MeshId::Box) && (!picture || d->bevel * focal * static_cast<float>(rh_) * 0.5f < 0.7f * near);
+                    if (flat == (far == 1) && out.size() < kMaxItems) write(*d, flat);
+                }
+                const int count = static_cast<int>(out.size()) - first;
+                if (count) (picture ? solid : casters[stage]).push_back({far ? static_cast<size_t>(MeshId::FlatBox) : m, first, count});
+                if (picture) stats_.drawn += count;
+            }
         }
     }
     std::sort(clear.begin(), clear.end(), [&](auto* a, auto* b) { return glm::distance(a->pos, v.camPos) > glm::distance(b->pos, v.camPos); });

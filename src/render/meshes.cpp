@@ -137,6 +137,20 @@ MeshData buildMeshes() {
                 for (uint32_t i = 1; i + 1 < face.size(); ++i) ix.insert(ix.end(), {at, at + i, at + i + 1});
             }
         });
+    b.shape(MeshId::FlatBox, [](auto& v, auto& ix) {             // for boxes too far away to see their rounded edges
+        for (int axis = 0; axis < 3; ++axis) for (float side : {-0.5f, 0.5f}) {
+            const uint32_t at = static_cast<uint32_t>(v.size());
+            for (auto [p, q] : {std::pair{-0.5f, -0.5f}, {0.5f, -0.5f}, {0.5f, 0.5f}, {-0.5f, 0.5f}}) {
+                Vertex c{glm::vec3(0), glm::vec3(0)};
+                c.pos[axis] = side;
+                c.pos[(axis + 1) % 3] = p;
+                c.pos[(axis + 2) % 3] = q;
+                c.nrm[axis] = side * 2;
+                v.push_back(c);
+            }
+            ix.insert(ix.end(), {at, at + 1, at + 2, at, at + 2, at + 3});
+        }
+    });
     // Added last and directly, because their corner vertices overlap until the shader spreads them.
     for (auto [id, steps] : {std::pair{MeshId::Box, 2}, std::pair{MeshId::SoftBox, 6}}) {
         std::vector<Vertex> v;

@@ -1,6 +1,6 @@
 #pragma once
-// The Industrial District, first region of The Expanse: streets, buildings, machines you can use and loose goods.
-// The Stage 1 and 2 test yard is one of its blocks.
+// The world: the Industrial District with its streets, buildings, machines you can use and loose goods, and the city
+// that joins it in the east (city.cpp). The Stage 1 and 2 test yard is one of the blocks of the district.
 #include "game/building.h"
 #include "render/item.h"
 #include <string>
@@ -8,7 +8,7 @@
 namespace fr {
 class District {
 public:
-    struct Place { const char* name; glm::vec3 at; float yaw; };
+    struct Place { const char* name; glm::vec3 at; float yaw; float pitch = 0.04f; };
     struct Road { glm::vec2 lo, hi; };                      // roads, for the map
     District(Physics& p, Destruction& d) : physics_(p), destruction_(d) {}
 
@@ -20,9 +20,13 @@ public:
     const std::vector<Place>& places() const { return places_; }
     const std::vector<Road>& roads() const { return roads_; }
     Building office;
-    static constexpr glm::vec2 kLo{-44, -36}, kHi{96, 78};
+    static constexpr glm::vec2 kLo{-44, -80}, kHi{284, 94};                 // the whole map
+    static constexpr glm::vec2 kDistrictLo{-44, -36}, kDistrictHi{96, 78};
 
 private:
+    void city();                                             // city.cpp, like the two below
+    void cityGround();
+    void cityStreets();
     void ground();
     void streets();
     void surroundings();
@@ -31,6 +35,8 @@ private:
     ObjectId fixed(const char* name, glm::vec3 at, glm::vec3 size, MaterialId m, int surface = -1, glm::vec3 tint = glm::vec3(1), glm::quat rot = {1, 0, 0, 0});
     ObjectId loose(int item, MaterialId m, glm::vec3 at, float yaw = 0, float scale = 1);
     ObjectId drum(glm::vec3 at, bool fuel, glm::vec3 tint);
+    void line(glm::vec3 at, glm::vec3 size, glm::vec3 tint = glm::vec3(0.80f));   // paint on the road
+    void hall(glm::vec3 at, glm::vec3 size, glm::vec3 tint);   // scenery beyond the wall
     void pallet(glm::vec3 at, int kind);
     ObjectId control(glm::vec3 at);
 

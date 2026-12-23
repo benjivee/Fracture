@@ -234,7 +234,7 @@ Physics::Physics() : bpLayers_((joltInit(), layer::Count), 2), pairs_(layer::Cou
     bpFilter_ = std::make_unique<ObjectVsBroadPhaseLayerFilterTable>(bpLayers_, 2, pairs_, layer::Count);
     temp_ = std::make_unique<TempAllocatorImpl>(48 * 1024 * 1024);
     jobs_ = std::make_unique<JobSystemSingleThreaded>(cMaxPhysicsJobs);   // web pages like this one get a single thread
-    system_.Init(9000, 0, 24000, 12000, bpLayers_, *bpFilter_, pairs_);
+    system_.Init(12000, 0, 24000, 12000, bpLayers_, *bpFilter_, pairs_);
     JPH::PhysicsSettings ps = system_.GetPhysicsSettings();
     ps.mPenetrationSlop = 0.004f;
     ps.mSpeculativeContactDistance = 0.01f;
