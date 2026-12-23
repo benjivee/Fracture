@@ -7,20 +7,21 @@ const st=async()=>JSON.parse(await f.evaluate(()=>Module.ccall('fr_state','strin
 const press=async(k,ms=120)=>{ await g.keyboard.down(k); await wait(ms); await g.keyboard.up(k); await wait(200); };
 const until=async(c,ms)=>{ for(let t=0;t<ms;t+=300){ if(c(await st())) return true; await wait(300);} return false; };
 await g.mouse.click(200,100); await wait(500);
-let a=await st(); ok('building stands at the start',a.standing===241&&a.tool===1,JSON.stringify([a.standing,a.load,a.tool]));
+const yard=async()=>{ await f.evaluate(()=>{Module.ccall('fr_scene',null,['string'],['yard']);Module.ccall('fr_unfreeze',null,[],[]);}); await wait(600); }; await yard(); const all=(await st()).standing;
+let a=await st(); ok('building stands at the start',a.standing===all&&a.tool===2,JSON.stringify([a.standing,a.load,a.tool]));
 await g.keyboard.down('w'); await until(s=>s.x<-7.9,15000); await g.keyboard.up('w'); await wait(500);
 let c=await st(); console.log('aims at',c.aim,c.far); for(let i=0;i<20&&!((await st()).aim==='Brickwork'&&(await st()).far<3.4);i++) await press('ArrowDown',60); c=await st(); console.log('aims at',c.aim,c.far);
-await g.screenshot({path:'t0.png'}); for(let i=0;i<8&&(await st()).standing===241;i++){ await press('f'); await wait(900); }
-c=await st(); ok('hammer breaks a part',c.standing!==241,c.standing); a=c;
-await press('z'); ok('Z next tool',(await st()).tool===2);
+await g.screenshot({path:'t0.png'}); for(let i=0;i<8&&(await st()).standing===all;i++){ await press('f'); await wait(900); }
+c=await st(); ok('hammer breaks a part',c.standing!==all,c.standing); a=c;
+await press('4'); ok('4 = charges',(await st()).tool===3);
 await press('f'); await press('ArrowDown',100); await press('f'); c=await st(); console.log('aims at',c.aim,c.far); ok('F places charges',c.charges===2,c.charges);
-await press('b'); await until(s=>s.standing<a.standing-20,6000); c=await st(); ok('B blows them up',c.charges===0&&c.standing<a.standing-20,JSON.stringify([c.charges,c.standing,c.moving]));
+await press('r'); await until(s=>s.standing<a.standing-20,6000); c=await st(); ok('R blows them up',c.charges===0&&c.standing<a.standing-20,JSON.stringify([c.charges,c.standing,c.moving]));
 await wait(1500); await g.screenshot({path:'t1.png'});
-await press('g'); await wait(500); c=await st(); ok('G rebuilds the building',c.standing===241&&c.charges===0,JSON.stringify([c.standing,c.load]));
-await press('z'); ok('cutter',(await st()).tool===3);
+await press('g',2500); await wait(800); c=await st(); ok('G rebuilds the building',c.standing===all&&c.charges===0,JSON.stringify([c.standing,c.load]));
+await yard(); await press('5'); ok('cutter',(await st()).tool===4);
 await g.keyboard.down('w'); await until(s=>s.x<-7.4,15000); await g.keyboard.up('w'); await wait(300);
-await g.keyboard.down('f'); await until(s=>s.standing!==241,6000); await g.keyboard.up('f'); c=await st(); ok('holding F cuts',c.standing!==241,c.standing);
-await press('z'); ok('back to hands',(await st()).tool===0);
-await press('v'); await press('z'); await wait(500); await g.screenshot({path:'t2.png'});
+await g.keyboard.down('f'); await until(s=>s.standing!==all,6000); await g.keyboard.up('f'); c=await st(); ok('holding F cuts',c.standing!==all,c.standing);
+await press('6'); ok('repair gun',(await st()).tool===5);
+await press('v'); await press('7'); await wait(500); await g.screenshot({path:'t2.png'});
 await press('m'); await wait(500); await g.screenshot({path:'t3.png'});
 console.log(bad,'failed'); await b.close();

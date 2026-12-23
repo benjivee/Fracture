@@ -1,19 +1,18 @@
-# Browser build 0.3.0 test report (2026-12-23)
+# Browser build 0.4.0 test report (2026-12-23)
 
 ## Passed
-- 26 simulation tests. The building stands still for ten minutes with 35% of its strength in use, and the ground
-  carries its weight within 1%. Losing one beam changes nothing. Losing one corner column changes nothing either, because the
-  floor still has three good corners. Losing two neighbouring ground columns and the ground walls on that side drops that side only. Losing all three
-  columns of one side brings that side down. A rebuild is exactly the same as the first building.
-- 31 checks in Chrome with real key presses and pointer movement, inside a sandboxed frame that forbids all network requests.
-  They cover walking, looking, both cameras, spawning, picking up, throwing, the menu, all three breaking tools and the rebuild.
-- Processor time per frame with Chrome slowed down four times and a tiny picture: about 9 ms while nothing moves, 25 ms while one side
-  collapses, 30 to 40 ms after 6 kg of explosives. To keep the picture smooth, time runs slower during the biggest collapses.
+- 30 simulation tests. All seven buildings stand still. Factory, warehouse, workshop, chimney and water tower each come down when
+  their base is blown out, and the repair gun brings back every part. The crane breaks the gatehouse, the belt carries its load, the door opens, and
+  eight fuel drums set each other off.
+- 47 checks in Chrome with real key presses: walking, looking, both cameras, spawning, throwing, the menu, and every tool and machine, the quick picker on Q and the keys around W A S D.
+- Processor time per frame with Chrome slowed down four times and a tiny picture: about 5.5 ms while nothing moves (9 ms in 0.3.0),
+  5 to 18 ms while one side of the office collapses, 22 to 30 ms after 6 kg of explosives.
 
 ## Not tested
 - A real Chromebook or any real graphics chip. This machine draws in software, so its frame rate says nothing about yours.
 
 ## Known limits
 - At most 300 loose pieces are kept on Low. Older small rubble disappears first.
-- Walls break into clumps of bricks, not single bricks.
+- Street lights glow at night but do not light the ground.
+- The works outside the wall, the containers and the crane frame cannot be broken.
 - Rebar, fire and sound do not exist yet.

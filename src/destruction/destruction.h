@@ -7,6 +7,7 @@
 #include <Jolt/Physics/Constraints/PointConstraint.h>
 #include <deque>
 #include <random>
+#include <string>
 
 namespace fr {
 
@@ -23,8 +24,12 @@ constexpr Grip Bolted{25, 200, 10, 2.5f, 90000, 0.5f, true};           // steel 
 constexpr Grip Seat{0.015f, 30, 0.6f, 0.1f, 2500, 0.6f};              // floor resting on a beam
 constexpr Grip Mortar{0.35f, 10, 0.5f, 0.7f, 900, 0.5f};             // brick to brick
 constexpr Grip Tie{0.25f, 10, 0.4f, 0.5f, 700, 0.004f};              // wall to frame: steadies it, carries little
+constexpr Grip Nailed{1.6f, 12, 1.8f, 6, 2600, 0.6f};                // timber to timber, or timber to a wall
+constexpr Grip Screwed{1.2f, 20, 1.2f, 2.0f, 350, 0.02f};            // sheet metal on its frame
 constexpr Grip Putty{0.4f, 10, 0.4f, 0.6f, 150, 0.01f};              // glass in its frame
 }
+
+Grip gripFor(const ObjectDesc& a, const ObjectDesc& b, int above);   // the usual way to fix two such parts; above: 1 = a lies on b, -1 = b on a, 0 = side by side
 
 struct Puff { glm::vec3 at, speed; float size; int count; MaterialId mat; bool blast = false; };   // dust and crumbs, for drawing
 
@@ -37,9 +42,21 @@ public:
 
     // Building
     void clear();                                       // forgets everything; call before Physics::clear()
+    int site(std::string name, glm::vec3 centre);       // starts a new building. Every building balances its own loads
     ObjectId part(ObjectDesc d, bool anchored = false);
     bool join(ObjectId a, ObjectId b, const Grip& g, float reach = 0.03f);   // where two boxes touch
+    int joinTouching(ObjectId id);                      // fixes a part to every standing part it touches; returns how many
     void settle();                                      // balances the loads without breaking anything
+    // Adds a part during play. It must touch something that stands, or the ground.
+    ObjectId build(const ObjectDesc& d, bool onGround);
+    bool fits(const ObjectDesc& d) const;               // no standing part is in the way
+    bool touches(const ObjectDesc& d) const;
+    // Restores one missing or damaged thing of a building, nearest first. False when nothing is left to do.
+    bool repair(int site, glm::vec3 at, float reach);
+    void rebuild(int site) { for (int i = 0; i < 4000 && repair(site, sites_[size_t(site)].centre, 1000); ++i) {} }
+    int missing(int site) const;                        // parts that are not as they were built
+    int siteOf(ObjectId id) const;                      // also finds the building a fallen piece came from
+    int siteNear(glm::vec3 at, float reach) const;
 
     // Damage. Energies are in joules, `dir` is the direction of the blow.
     bool hit(ObjectId id, glm::vec3 at, glm::vec3 dir, float energy, float push = 0);
@@ -47,16 +64,32 @@ public:
     bool cut(ObjectId id, glm::vec3 at);                // steel: severs the nearest joint; the rest: cuts through
     void remove(ObjectId id);                           // takes one object away, building part or not
 
+    void erase(ObjectId id);                            // the same, and repairs will not bring it back
+
     void step();                                        // after Physics::step()
 
     std::vector<Puff> takePuffs() { return std::exchange(puffs_, {}); }
     float wear(ObjectId id) const;                      // 0 = new, 1 = about to break
     int standing() const { return standing_; }
+    struct Site {
+        std::string name;
+        glm::vec3 centre{0};
+        glm::vec2 lo{1e9f}, hi{-1e9f};                  // footprint, for the map
+        int planned = 0, standing = 0;                  // parts as built, and parts holding now
+        float worst = 0;                                // load of the hardest working part
+        int hold = 0;                                   // steps during which repair props keep it from giving way
+        bool changed = false, balanced = true;
+        Frame frame;
+        std::vector<int> frameParts, frameJoints;
+    };
+    const std::vector<Site>& sites() const { return sites_; }
+    float load(ObjectId id) const { const int p = partOf(id); return p >= 0 ? parts_[size_t(p)].use : 0; }   // share of its strength in use
+    int links(ObjectId id) const { const int p = partOf(id); return p >= 0 ? static_cast<int>(parts_[size_t(p)].joints.size()) : 0; }
     int joined() const;
-    float worstLoad() const { return worst_; }          // 1 = a joint is about to fail
-    glm::dvec3 groundReaction() const { return frame_.groundReaction(); }
+    float worstLoad() const;                            // of all buildings; 1 = a joint is about to fail
+    glm::dvec3 groundReaction() const;
     double standingWeight() const;
-    bool busy() const { return !balanced_ || changed_; }
+    bool busy() const;
     bool isStanding(ObjectId id) const { const int p = partOf(id); return p >= 0 && parts_[size_t(p)].standing; }
     float energyScale = 1;                              // player setting: how easily things break
 
@@ -66,6 +99,8 @@ private:
         bool anchored = false, standing = true;
         std::vector<int> joints;
         float extra = 0;                                // weight of rubble lying on it, newtons
+        float use = 0;
+        int site = 0, plan = -1;                        // the building, and the original part it is or was cut from
     };
     struct Joint {
         int a = -1, b = -1;
@@ -74,7 +109,10 @@ private:
         Grip g{};
         float modulus = 30;
         bool alive = false;
+        int plan = -1;
     };
+    struct PlanPart { ObjectDesc desc; bool anchored; int site; ObjectId live; std::vector<int> joints; };   // how it was built
+    struct PlanJoint { int a, b; Grip g; float reach; int live; };
     struct Hinge {
         ObjectId a, b;
         glm::vec3 atA, atB;                             // in each object's own frame
@@ -90,7 +128,11 @@ private:
     };
 
     int partOf(ObjectId id) const { return id < partOf_.size() ? partOf_[id] : -1; }
-    int newPart(ObjectId id, bool standing);
+    int newPart(ObjectId id, bool standing, int site, int plan);
+    void touch(int part) { sites_[size_t(parts_[size_t(part)].site)].changed = true; }
+    bool whole(int plan) const;
+    void clearSpace(const ObjectDesc& d);
+    void merge(int into, int from);
     void dropPart(int p);
     int newJoint(Joint j);
     void breakJoint(int j, bool overload);
@@ -108,10 +150,11 @@ private:
     void splitBodies();
     void rubble();
     void loads();
-    bool judge(bool breakThings);
-    void buildFrame();
+    bool judge(Site& s, bool breakThings);
+    void buildFrame(Site& s, int index);
     void hinges();
     void tidy();
+    void blasts();
     float jointUse(const Joint& j, const FrameJoint& f) const;
     void puff(glm::vec3 at, glm::vec3 speed, float size, int count, MaterialId m) { if (puffs_.size() < 400) puffs_.push_back({at, speed, size, count, m}); }
     float random() { return static_cast<float>(rng_()) / 4294967296.0f; }
@@ -125,12 +168,15 @@ private:
     std::vector<Hinge> hinges_;
     std::deque<ObjectId> debris_;
     std::vector<std::pair<JPH::BodyID, std::vector<ObjectId>>> resting_;
-    Frame frame_;
-    std::vector<int> frameParts_, frameJoints_;
+    std::vector<Site> sites_{1};
+    std::vector<PlanPart> plans_;
+    std::vector<PlanJoint> planJoints_;
+    std::vector<std::pair<int, ObjectId>> fuses_;       // drums about to go off, and the steps left
+    size_t turn_ = 0;
     std::vector<Puff> puffs_;
     std::mt19937 rng_{7};
-    bool changed_ = false, dirty_ = false, balanced_ = true;
+    bool dirty_ = false;
     int standing_ = 0, tick_ = 0;
-    float worst_ = 0, gravity_ = 9.81f;
+    float gravity_ = 9.81f;
 };
 } // namespace fr

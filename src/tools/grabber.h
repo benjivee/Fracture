@@ -17,8 +17,12 @@ public:
 
     explicit Grabber(Physics& p) : physics_(p) {}
 
-    std::optional<RayHit> look(const Aim& aim) const;  // what the player could pick up
-    bool grab(const Aim& aim, float yaw);
+    // The gravity gun is the same grabber with a long reach and far more force.
+    static constexpr float kGunReach = 26, kGunForce = 60000, kGunImpulse = 16000, kGunSpeed = 30;
+
+    std::optional<RayHit> look(const Aim& aim, float reach = kReach) const;  // what the player could pick up
+    bool grab(const Aim& aim, float yaw, bool gun = false);
+    int pulse(const Aim& aim);                         // pushes away everything loose in front; returns how many
     void release();
     void throwObject(const glm::vec3& dir);
     void rotate(float yaw, float pitch, const glm::quat& camera);
@@ -28,6 +32,7 @@ public:
 
     ObjectId held() const { return held_; }
     bool straining() const { return straining_; }
+    bool byGun() const { return gun_; }
     float strength = 1.0f;
 
 private:
@@ -37,6 +42,6 @@ private:
     glm::quat offset_{1, 0, 0, 0};                     // orientation relative to the player's heading
     float distance_ = 2.5f;
     int leavingSteps_ = 0, stuckSteps_ = 0;
-    bool straining_ = false;
+    bool straining_ = false, gun_ = false;
 };
 } // namespace fr

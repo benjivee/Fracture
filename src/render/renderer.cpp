@@ -367,6 +367,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
             lc.y = std::floor(lc.y / texel) * texel;
             cascade_[c] = glm::ortho(lc.x - radius, lc.x + radius, lc.y - radius, lc.y + radius, -lc.z - radius - 80.0f, -lc.z + radius + 10.0f) * lv;
             cascadeTexel_[c] = texel;
+            cascadeRadius_[c] = radius;
         }
         g.shadow[c] = cascade_[c];
         g.splits[c] = ends[c];
@@ -390,28 +391,41 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         for (const auto& p : planes) if (glm::dot(glm::vec3(p), d.pos) + p.w < -r) return false;
         return true;
     };
+    // Too small to cover a pixel.
+    auto seen = [&](const DrawItem& d) { return glm::length(d.size) * focal * static_cast<float>(rh_) * 0.5f > 0.9f * glm::distance(d.pos, v.camPos); };
+    // Does it throw a shadow into this map? Anything on the way to the sun counts.
+    auto shades = [&](const DrawItem& d, int c) {
+        const glm::vec4 q = cascade_[c] * glm::vec4(d.pos, 1);
+        const float size = glm::length(d.size), edge = 1 + size * 0.5f / cascadeRadius_[c];
+        return std::abs(q.x) < edge && std::abs(q.y) < edge && q.z < edge && size > cascadeTexel_[c] * 1.2f;
+    };
     static std::vector<std::vector<const DrawItem*>> byMesh;
     byMesh.resize(ranges_.size());
     for (auto& l : byMesh) l.clear();
     auto shape = [](const DrawItem& d) { return d.cell >= 0 ? static_cast<size_t>(MeshId::Count) + static_cast<size_t>(d.cell) : static_cast<size_t>(d.mesh); };
-    std::vector<Batch> casters, solid, glass;
+    std::vector<Batch> casters[kCascades], solid, glass;
     std::vector<const DrawItem*> clear;
     stats_ = {0, static_cast<int>(items.size())};
     for (const DrawItem& d : items) {
         if (!d.glass) byMesh[shape(d)].push_back(&d);
-        else if (visible(d)) clear.push_back(&d);
+        else if (visible(d) && seen(d)) clear.push_back(&d);
     }
-    for (int stage = 0; stage < 2; ++stage)
+    for (int stage = 0; stage <= kCascades; ++stage) {
+        const bool picture = stage == kCascades;
+        if (!picture && !fresh[stage]) continue;
         for (size_t m = 0; m < byMesh.size(); ++m) {
             const int first = static_cast<int>(out.size());
-            for (const DrawItem* d : byMesh[m]) if (out.size() < kMaxItems && (stage == 0 || visible(*d))) write(*d);
+            for (const DrawItem* d : byMesh[m]) if (out.size() < kMaxItems && (picture ? visible(*d) && seen(*d) : shades(*d, stage))) write(*d);
             const int count = static_cast<int>(out.size()) - first;
-            if (count) (stage ? solid : casters).push_back({m, first, count});
-            if (stage) stats_.drawn += count;
+            if (count) (picture ? solid : casters[stage]).push_back({m, first, count});
+            if (picture) stats_.drawn += count;
         }
+    }
     std::sort(clear.begin(), clear.end(), [&](auto* a, auto* b) { return glm::distance(a->pos, v.camPos) > glm::distance(b->pos, v.camPos); });
     for (const DrawItem* d : clear) {
-        glass.push_back({shape(*d), static_cast<int>(out.size()), 1});
+        const int at = static_cast<int>(out.size());
+        if (!glass.empty() && glass.back().mesh == shape(*d)) ++glass.back().count;
+        else glass.push_back({shape(*d), at, 1});
         write(*d);
         ++stats_.drawn;
     }
@@ -444,7 +458,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         use(pDepth_, {c, 0, 0, 0});
         glBindVertexArray(meshVao_);
         glBindBuffer(GL_ARRAY_BUFFER, instances_);
-        if (v.sunDir.y > -0.05f) drawBatches(casters);
+        if (v.sunDir.y > -0.05f) drawBatches(casters[c]);
     }
     glEnable(GL_CULL_FACE);
     if (set_.ambientOcclusion) {
@@ -520,6 +534,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     }
     bind(Src, GL_TEXTURE_2D, noise_);
     pass(pFinal_, 0, width, height);
+    glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(Scratch));       // the interface may bind its own textures here
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     ++frame_;
 }

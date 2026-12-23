@@ -3,7 +3,7 @@
 
 namespace fr {
 std::optional<RayHit> Breaker::look(Tool t, const Aim& aim) const {
-    if (t == Tool::Hands) return std::nullopt;
+    if (t != Tool::Hammer && t != Tool::Charges && t != Tool::Cutter) return std::nullopt;
     auto hit = pick(physics_, aim, t == Tool::Hammer ? kReach : t == Tool::Charges ? kPlaceReach : kCutReach);
     if (hit && t == Tool::Cutter) {
         const ObjectDesc& d = physics_.objects()[hit->object].desc;

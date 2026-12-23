@@ -1,31 +1,37 @@
-FRACTURE 0.3.0 - Stage 2: a building that collapses
+FRACTURE 0.4.0 - Stage 3: the Industrial District
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
 Or open the file index.html in Chrome. It is the whole game and also works without internet.
 
-If it runs slowly: M, Graphics, Low, and move Sharpness down. Full screen is in the menu.
+If it runs slowly: Tab, Graphics, Low, and move Sharpness down. Full screen is in the menu.
 
-CONTROLS (everything works without a mouse)
+CONTROLS (left hand on W A S D, right hand on the trackpad)
 W A S D ............ walk            Shift ... sprint
-Trackpad ........... look around     Arrow keys  look around
 Space .............. jump            C ....... crouch
-V .................. first or third person
-E or right click ... pick up, drop
-F or click ......... use the tool in hand, throw what you hold
-Z .................. next tool: hands, sledgehammer, charges, cutter
-B .................. set off the charges you placed
+Trackpad ........... look around. The arrow keys do it too.
+Click or F ......... use the tool in hand, throw what you hold
+E .................. pick up, drop, press a green button. A two-finger click does the same.
+Q .................. choose a tool, an object, a material or a building piece on one screen
+Scroll ............. next tool. While you hold something: its distance.
+1 to 8 ............. take a tool directly
+R .................. set off your charges. With the builder: turn the piece.
 Hold R + look ...... rotate what you hold
-[ ] or scroll ...... distance of what you hold, or choose a shape
-1 to 8 ............. choose a material
-Q .................. spawn           X ....... delete
-T .................. slow motion     G ....... reset the yard
-H .................. show FPS        M, Tab or Esc  menu
+Z .................. spawn           X ....... delete an object or part
+V .................. first or third person
+T .................. slow motion     Hold G .. rebuild everything
+Tab or Esc ......... menu            H ....... show FPS
 
 TRY THIS
+- Tab, World takes you straight to any building, or rebuilds just one of them.
+- Shoot a red fuel drum at the factory with the gravity gun.
+- Hold F or click with the repair gun on a ruin and watch it go back up.
+- Look at a building with the scanner, knock out a column, and see where the load goes.
+- Press the green button at the wrecking crane.
 - Take out the ground-floor walls and columns on one side. That side comes down, the rest stays.
 - Three hammer blows go through a concrete column. Steel only bends: use the cutter on its joints.
-- M, Tools sets the hammer force, the charge size and how easily things break.
-- T for slow motion just before you press B.
+- Tab, Tools sets the hammer force, the charge size and how easily things break.
+- T for slow motion just before you press R.
 
-NOT IN THIS VERSION: no sound, and only this one building.
+NOT IN THIS VERSION: no sound, no vehicles, and street lights glow but do not light the ground.
+The works outside the wall are scenery.

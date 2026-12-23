@@ -27,6 +27,9 @@ App::App() {
     destruction_ = std::make_unique<Destruction>(*physics_);
     grabber_ = std::make_unique<Grabber>(*physics_);
     breaker_ = std::make_unique<Breaker>(*physics_, *destruction_);
+    district_ = std::make_unique<District>(*physics_, *destruction_);
+    builder_ = std::make_unique<Builder>(*physics_, *destruction_);
+    mender_ = std::make_unique<Mender>(*physics_, *destruction_);
     reset();
     message_.clear();
     messageTime_ = 0;
@@ -50,6 +53,7 @@ void App::load() {
         else if (key == "fov") user_.fov = std::clamp(v, 55.0f, 110.0f);
         else if (key == "sensitivity") user_.sensitivity = std::clamp(v, 0.1f, 4.0f);
         else if (key == "show_stats") user_.showStats = v > 0;
+        else if (key == "show_map") user_.showMap = v > 0;
         else if (key == "invert_y") user_.invertY = v > 0;
     }
 }
@@ -58,13 +62,14 @@ void App::save() const {
     const GraphicsSettings& g = user_.gfx;
     f << "msaa " << g.msaa << "\nshadow_size " << g.shadowSize << "\nambient_occlusion " << g.ambientOcclusion << "\nfine " << g.fine << "\nbloom " << g.bloom
       << "\nrender_scale " << g.renderScale << "\nbrightness " << g.brightness << "\nauto_scale " << user_.autoScale << "\ndebris " << user_.debris << "\nfov " << user_.fov
-      << "\nsensitivity " << user_.sensitivity << "\nshow_stats " << user_.showStats << "\ninvert_y " << user_.invertY << "\n";
+      << "\nsensitivity " << user_.sensitivity << "\nshow_stats " << user_.showStats << "\nshow_map " << user_.showMap << "\ninvert_y " << user_.invertY << "\n";
     web::store("fracture-settings", f.str());
 }
 
 void App::setMenu(bool open) {
     if (menu_ && !open) save();
     menu_ = open;
+    if (!open) quick_ = false;
     releaseKeys();
     web::captureMouse(!open);
 }
@@ -74,12 +79,25 @@ void App::reset() {
     grabber_->forget();
     breaker_->clear();
     effects_.clear();
-    destruction_->clear();
-    const YardInfo y = buildYard(*physics_);
-    building_ = buildTwoStorey(*destruction_, y.building);
-    physics_->system().OptimizeBroadPhase();
-    player_->teleport(y.start, y.startYaw, -0.06f);
-    say("Yard reset");
+    district_->build();
+    const District::Place& p = district_->places()[0];
+    player_->teleport(p.at, p.yaw, 0.04f);
+    near_ = -1;
+    recount_ = 0;
+    say("Everything rebuilt");
+}
+
+// Counts what is left of each building, and finds the one the player is at. A few times a second is enough.
+void App::count() {
+    if (--recount_ > 0) return;
+    recount_ = 20;
+    const auto& sites = destruction_->sites();
+    whole_.resize(sites.size());
+    for (size_t i = 0; i < sites.size(); ++i) whole_[i] = sites[i].planned - destruction_->missing(static_cast<int>(i));
+    const auto hit = pick(*physics_, aim(1), 40);
+    near_ = hit ? destruction_->siteOf(hit->object) : -1;
+    if (near_ < 0 && hit) near_ = destruction_->siteNear(hit->point, 3);
+    if (near_ < 0) near_ = destruction_->siteNear(player_->feet(1), 9);
 }
 
 glm::vec3 App::sunDirection() const {
@@ -108,20 +126,20 @@ void App::onKey(const std::string& k, bool down) {
     if (!down_.insert(k).second) return;                                  // already down: the keyboard is repeating
     tapped_.insert(k);                                                    // so that a tap shorter than a frame still counts
     if (k == "Tab" || k == "KeyM" || k == "Escape") next_.menu = true;
+    if (k == "KeyQ") next_.picker = true;
+    if (k.size() == 6 && k.starts_with("Digit") && k[5] >= '1' && k[5] <= '8') next_.toolKey = k[5] - '1';
     if (k == "KeyH" || k == "F3") next_.stats = true;
     if (menu_) return;
-    if (k == "KeyG") next_.reset = true;
     if (k == "KeyE") next_.grab = true;
     if (k == "KeyF") next_.throwIt = true;
-    if (k == "KeyZ") next_.nextTool = true;
+    if (k == "KeyR") next_.turn = true;
     if (k == "KeyB") next_.detonate = true;
     if (k == "KeyV") next_.view = true;
-    if (k == "KeyQ") next_.spawn = true;
+    if (k == "KeyZ") next_.spawn = true;
     if (k == "KeyX") next_.remove = true;
     if (k == "KeyT") next_.slow = true;
     if (k == "BracketLeft") next_.shape -= 1;
     if (k == "BracketRight") next_.shape += 1;
-    if (k.size() == 6 && k.starts_with("Digit") && k[5] >= '1' && k[5] <= '8') next_.materialKey = k[5] - '1';
 }
 void App::onLook(float dx, float dy) {
     if (!menu_) next_.look += glm::vec2(-dx, (user_.invertY ? 1.0f : -1.0f) * dy) * 0.0021f * user_.sensitivity;
@@ -153,6 +171,11 @@ Input App::readInput(float dt) {
     in.move.jump = on("Space");
     in.rotateHeld = on("KeyR");
     in.use = on("KeyF") || on("Mouse");
+    // G sits next to F, so rebuilding everything takes a long press.
+    const float before = resetTime_;
+    resetTime_ = down_.count("KeyG") ? resetTime_ + dt : 0;
+    in.reset = before < kResetHold && resetTime_ >= kResetHold;
+    if (resetTime_ > 0 && resetTime_ < kResetHold) say("Keep holding G to rebuild everything");
     // Arrow keys look around, for playing without a mouse. They speed up while held.
     const glm::vec2 turn(held("ArrowLeft") - held("ArrowRight"), (held("ArrowUp") - held("ArrowDown")) * 0.75f);
     turnTime_ = turn == glm::vec2(0) ? 0 : turnTime_ + dt;
@@ -166,24 +189,60 @@ Input App::readInput(float dt) {
     return in;
 }
 
+// F or a click, with nothing in the hands.
+void App::useTool(const Grabber::Aim& now) {
+    switch (tool_) {
+    case Tool::Hands: grabber_->grab(now, player_->yaw()); break;
+    case Tool::Gravity:
+        if (!grabber_->grab(now, player_->yaw(), true)) if (const int n = grabber_->pulse(now)) say("Pushed " + std::to_string(n) + (n == 1 ? " object" : " objects"));
+        break;
+    case Tool::Charges:
+        breaker_->press(tool_, now);
+        say(std::to_string(breaker_->charges().size()) + " of " + std::to_string(Breaker::kMaxCharges) + " charges placed.  R  sets them off");
+        break;
+    case Tool::Build: {
+        const auto g = builder_->ghost(now, static_cast<MaterialId>(mat_), player_->feet(1));
+        if (!g) say("Point at the ground or at a building");
+        else if (g->problem) say(g->problem);
+        else if (builder_->place(*g) == kNoObject) say("No room for more objects");
+        recount_ = 0;
+        break;
+    }
+    default: breaker_->press(tool_, now);                                 // the rest work while the key is held
+    }
+}
+
 void App::frame(float dt, const Input& in) {
     clock_ += dt;
-    if (in.menu) setMenu(!menu_);
+    if (in.menu) { quick_ = false; setMenu(!menu_); }
+    if (in.picker && (!menu_ || quick_)) { quick_ = true; setMenu(!menu_); }
+    if (in.toolKey >= 0 && (!menu_ || quick_)) {
+        tool_ = static_cast<Tool>(in.toolKey);
+        say(kToolNames[in.toolKey]);
+        if (menu_) setMenu(false);
+    }
     if (in.stats) user_.showStats = !user_.showStats;
     if (in.reset) reset();
     if (in.view) player_->toggleView();
     if (in.slow) { slow_ = !slow_; say(slow_ ? "Slow motion on" : "Slow motion off"); }
-    if (in.materialKey >= 0) { mat_ = in.materialKey; say(objectName(describe(item_, static_cast<MaterialId>(mat_), scale_))); }
 
     const bool holding = grabber_->held() != kNoObject;
     if (in.rotateHeld && holding) grabber_->rotate(in.look.x * 1.6f, in.look.y * 1.6f, glm::inverse(glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0))) * player_->camera(1, 1).rot);
     else player_->look(in.look.x, in.look.y);
-    // [ and ] go back and forward. Scrolling up moves up the list, or pushes a held object away.
-    const float push = in.wheel + static_cast<float>(in.shape);
-    const int next = in.shape - static_cast<int>(in.wheel);
-    if (push != 0 || next != 0) {
-        if (holding) grabber_->scroll(push);
-        else {
+    // Scrolling moves a held object nearer or further, and otherwise changes the tool. A trackpad keeps sending pushes
+    // after the fingers have left it, so the tool changes at most a few times a second.
+    if (in.wheel != 0 && !holding && clock_ >= nextScroll_) {
+        const int n = static_cast<int>(Tool::Count);
+        tool_ = static_cast<Tool>((static_cast<int>(tool_) + (in.wheel < 0 ? 1 : n - 1)) % n);
+        nextScroll_ = clock_ + 0.22f;
+        say(kToolNames[static_cast<int>(tool_)]);
+    }
+    if (holding && (in.wheel != 0 || in.shape != 0)) grabber_->scroll(in.wheel + static_cast<float>(in.shape));
+    else if (const int next = in.shape; next != 0) {
+        if (tool_ == Tool::Build) {
+            builder_->piece = ((builder_->piece + next) % Builder::Count + Builder::Count) % Builder::Count;
+            say(std::string(material(static_cast<MaterialId>(mat_)).name) + " " + Builder::kNames[builder_->piece]);
+        } else {
             const int n = static_cast<int>(spawnCatalogue().size());
             item_ = ((item_ + next) % n + n) % n;
             say(objectName(describe(item_, static_cast<MaterialId>(mat_), scale_)));
@@ -192,20 +251,22 @@ void App::frame(float dt, const Input& in) {
     const Grabber::Aim now = aim(alpha_);
     if (in.throwIt) {
         if (holding) grabber_->throwObject(now.dir);
-        else if (tool_ == Tool::Hands) grabber_->grab(now, player_->yaw());
-        else {
-            breaker_->press(tool_, now);
-            if (tool_ == Tool::Charges) say(std::to_string(breaker_->charges().size()) + " of " + std::to_string(Breaker::kMaxCharges) + " charges placed.  B  sets them off");
-        }
+        else useTool(now);
     }
-    if (in.nextTool) { tool_ = static_cast<Tool>((static_cast<int>(tool_) + 1) % static_cast<int>(Tool::Count)); say(kToolNames[static_cast<int>(tool_)]); }
-    if (in.detonate && breaker_->detonate() == 0) say("No charges placed. Press Z for the charges, then F to place one");
+    // R turns what is in hand. With nothing to turn it sets off the charges, like B.
+    const bool turning = in.turn && !holding && tool_ == Tool::Build;
+    if (turning) builder_->turned = !builder_->turned;
+    const bool fire = in.detonate || (in.turn && !holding && !turning && (tool_ == Tool::Charges || !breaker_->charges().empty()));
+    if (fire && breaker_->detonate() == 0) say("No charges placed. Take the charges with 4, then click to place one");
     if (in.grab) {
+        const auto near = pick(*physics_, now, 3.4f);
         if (holding) grabber_->release();
+        else if (near && district_->hint(near->object)) say(district_->use(near->object));
         else grabber_->grab(now, player_->yaw());
     }
     if (in.spawn && spawnAt(*physics_, item_, static_cast<MaterialId>(mat_), scale_, now.eye, now.dir, player_->yaw()) == kNoObject) say("No room for more objects");
-    if (in.remove) if (auto hit = grabber_->look(now)) { if (hit->object == grabber_->held()) grabber_->forget(); destruction_->remove(hit->object); }
+    if (in.remove) if (auto hit = grabber_->look(now)) { if (hit->object == grabber_->held()) grabber_->forget(); destruction_->erase(hit->object); }
+        else if (auto part = pick(*physics_, now, 5.5f); part && destruction_->siteOf(part->object) >= 0) destruction_->erase(part->object);
 
     // Physics runs in fixed steps. The leftover time decides how far to blend between the last two.
     PhysicsSettings want = phys_;
@@ -218,6 +279,9 @@ void App::frame(float dt, const Input& in) {
         player_->step(in.move);
         grabber_->step(aim(1), player_->yaw());
         breaker_->step(holding ? Tool::Hands : tool_, aim(1), in.use && !menu_);
+        if (mender_->step(aim(1), tool_ == Tool::Repair && !holding && in.use && !menu_) == Mender::Result::Done)
+            say(destruction_->sites()[static_cast<size_t>(mender_->site())].name + " is whole again");
+        district_->step();
         physics_->step();
         destruction_->step();
         bank_ -= Physics::kStep;
@@ -228,6 +292,8 @@ void App::frame(float dt, const Input& in) {
     if (steps) physMs_ += (static_cast<float>(emscripten_get_now() - t0) - physMs_) * 0.1f;
     alpha_ = std::clamp(bank_ / Physics::kStep, 0.0f, 1.0f);
     player_->update(dt);
+    count();
+    ghost_ = tool_ == Tool::Build && !holding && !menu_ ? builder_->ghost(aim(alpha_), static_cast<MaterialId>(mat_), player_->feet(1)) : std::nullopt;
     destruction_->maxDebris = user_.debris;
     for (const Puff& p : destruction_->takePuffs()) effects_.add(p);
     if (auto s = breaker_->spark(); s && dt > 0) effects_.spark(*s);
@@ -310,7 +376,11 @@ static MeshId meshFor(ShapeKind k) {
 
 void App::collect(std::vector<DrawItem>& out, float alpha) const {
     const ObjectId held = grabber_->held();
-    const auto look = held == kNoObject && !menu_ ? grabber_->look(aim(alpha)) : std::nullopt;
+    const auto look = held == kNoObject && !menu_ ? grabber_->look(aim(alpha), tool_ == Tool::Gravity ? Grabber::kGunReach : Grabber::kReach) : std::nullopt;
+    const auto press = held == kNoObject && !menu_ ? pick(*physics_, aim(alpha), 3.4f) : std::nullopt;
+    const bool scan = tool_ == Tool::Scanner && held == kNoObject;
+    const float night = glm::smoothstep(0.10f, -0.02f, sunDirection().y);
+    const glm::vec3 from = player_->eye(alpha);
     const auto& objs = physics_->objects();
     for (ObjectId i = 0; i < objs.size(); ++i) {
         const Object& o = objs[i];
@@ -343,9 +413,19 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         if (o.desc.dynamic && d.surface == static_cast<int>(Surface::Clay)) d.tint *= 0.82f + 0.045f * static_cast<float>((i * 13u) % 8u);
         if (o.desc.dynamic && d.surface == static_cast<int>(Surface::Wood)) d.tint *= 0.86f + 0.035f * static_cast<float>((i * 11u) % 8u);
         if (look && look->object == i) d.glow = 0.55f;
+        if (press && press->object == i && district_->hint(i)) d.glow = 1.2f;
+        if (scan && destruction_->isStanding(i)) {                        // green carries little, red is about to give way
+            const float u = std::min(destruction_->load(i), 1.0f);
+            d.tint = glm::mix(glm::mix(glm::vec3(0.04f, 0.42f, 0.16f), glm::vec3(0.85f, 0.62f, 0.04f), std::min(1.0f, u * 2.2f)), glm::vec3(0.90f, 0.05f, 0.03f), glm::smoothstep(0.45f, 0.95f, u));
+            d.surface = static_cast<int>(Surface::PaintedSmooth);
+            d.metallic = 0;
+            d.glass = false;
+            d.glow = 0.5f;
+        }
         if (o.desc.shape == ShapeKind::Box && (o.desc.profile || o.desc.bend != glm::vec2(0))) {
             // Steel sections: a web between two flanges, in short straight pieces where the bar is bent.
             const std::vector<BarPiece> straight{{{}, o.desc.size}};
+            if (o.desc.bend == glm::vec2(0) && glm::distance(d.pos, from) > 55) { out.push_back(d); continue; }   // too far away to see its shape
             for (const BarPiece& b : o.desc.bend == glm::vec2(0) ? straight : barPieces(o.desc.size, o.desc.bend)) {
                 DrawItem p = d;
                 p.pos = d.pos + d.rot * b.at.pos;
@@ -406,6 +486,17 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         c.tint = glm::vec3(0.4f);
         out.push_back(c);
     }
+    for (DrawItem d : district_->paint()) { d.glow *= night * 14; out.push_back(d); }
+    if (ghost_) {
+        DrawItem d;
+        d.pos = ghost_->desc.at.pos;
+        d.size = ghost_->desc.size + glm::vec3(0.01f);
+        d.surface = static_cast<int>(Surface::PaintedSmooth);
+        d.tint = ghost_->problem ? glm::vec3(1.0f, 0.10f, 0.04f) : glm::vec3(0.15f, 0.85f, 0.35f);
+        d.glass = true;
+        d.glow = 3;
+        out.push_back(d);
+    }
     if (player_->bodyVisible()) drawAvatar(out, alpha);
 }
 
@@ -450,6 +541,27 @@ void App::drawTool(std::vector<DrawItem>& out, const Camera& cam) const {
         const glm::quat q = turn * glm::angleAxis(0.30f, glm::vec3(0, 0, 1)) * glm::angleAxis(a - 0.35f, glm::vec3(1, 0, 0));
         box(hand + q * glm::vec3(0, 0.16f, 0), q, {0.032f, 0.66f, 0.038f}, 0.012f, {0.9f, 0.75f, 0.55f}, Surface::Wood);
         box(hand + q * glm::vec3(0, 0.49f, 0), q, {0.075f, 0.080f, 0.20f}, 0.014f, glm::vec3(0.45f), Surface::Steel, 1);
+    } else if (tool_ == Tool::Gravity || tool_ == Tool::Repair) {
+        const bool fix = tool_ == Tool::Repair;
+        const glm::vec3 light = fix ? glm::vec3(0.15f, 1.0f, 0.45f) : glm::vec3(0.15f, 0.55f, 1.0f);
+        box(hand, turn, {0.085f, 0.11f, 0.34f}, 0.025f, fix ? glm::vec3(0.80f, 0.80f, 0.76f) : glm::vec3(0.10f, 0.12f, 0.16f), Surface::Plastic);
+        box(hand + turn * glm::vec3(0, -0.10f, 0.06f), turn * glm::angleAxis(0.3f, glm::vec3(1, 0, 0)), {0.045f, 0.14f, 0.055f}, 0.018f, glm::vec3(0.05f), Surface::Plastic);
+        for (float a : {0.0f, 2.094f, 4.189f}) box(hand + turn * glm::vec3(std::sin(a) * 0.05f, std::cos(a) * 0.05f, -0.22f), turn, {0.018f, 0.018f, 0.14f}, 0.008f, glm::vec3(0.5f), Surface::Steel, 1);
+        box(hand + turn * glm::vec3(0, 0, -0.19f), turn, glm::vec3(0.055f), 0.027f, light, Surface::Plastic);
+        out.back().glow = 12;
+        if (const auto to = mender_->beam(); fix && to) {
+            const glm::vec3 a = hand + turn * glm::vec3(0, 0, -0.30f), d = *to - a;
+            box((a + *to) * 0.5f, glm::rotation(glm::vec3(0, 0, 1), glm::normalize(d)), {0.012f, 0.012f, glm::length(d)}, 0.005f, light, Surface::Plastic);
+            out.back().glow = 30;
+        }
+    } else if (tool_ == Tool::Scanner) {
+        const glm::quat q = turn * glm::angleAxis(-0.35f, glm::vec3(1, 0, 0));
+        box(hand + turn * glm::vec3(-0.06f, 0.06f, 0), q, {0.24f, 0.17f, 0.03f}, 0.012f, {0.08f, 0.09f, 0.10f}, Surface::Plastic);
+        box(hand + turn * glm::vec3(-0.06f, 0.06f, 0) + q * glm::vec3(0, 0, 0.012f), q, {0.21f, 0.14f, 0.012f}, 0.004f, {0.10f, 0.55f, 0.30f}, Surface::Plastic);
+        out.back().glow = 2.5f;
+    } else if (tool_ == Tool::Build) {
+        box(hand + turn * glm::vec3(-0.05f, 0.05f, 0), turn * glm::angleAxis(-0.5f, glm::vec3(1, 0, 0)), {0.26f, 0.19f, 0.012f}, 0.004f, {0.05f, 0.20f, 0.42f}, Surface::PaintedSmooth);
+        box(hand + turn * glm::vec3(0.02f, 0.09f, -0.03f), turn * glm::angleAxis(0.7f, glm::vec3(0, 0, 1)), {0.012f, 0.15f, 0.012f}, 0.005f, {0.95f, 0.62f, 0.05f}, Surface::Plastic);
     } else if (tool_ == Tool::Charges) charge(hand + turn * glm::vec3(-0.03f, 0.06f, 0), turn * glm::angleAxis(0.5f, glm::vec3(0, 1, 0)), breaker_->chargeSize);
     else {
         box(hand, turn, {0.075f, 0.10f, 0.26f}, 0.02f, {0.85f, 0.42f, 0.04f}, Surface::Plastic);
@@ -541,10 +653,11 @@ std::string App::state() const {
     std::ostringstream o;
     const auto hit = pick(*physics_, aim(1), 8);
     o << "{\"aim\":\"" << (hit ? physics_->objects()[hit->object].desc.name : "") << "\",\"far\":" << (hit ? glm::distance(hit->point, player_->eye(1)) : 0.0f) << ",\"x\":" << f.x << ",\"y\":" << f.y << ",\"z\":" << f.z << ",\"yaw\":" << player_->yaw() << ",\"pitch\":" << player_->pitch()
-      << ",\"third\":" << player_->thirdPerson() << ",\"menu\":" << menu_ << ",\"page\":" << static_cast<int>(page_) << ",\"slow\":" << slow_
+      << ",\"third\":" << player_->thirdPerson() << ",\"menu\":" << menu_ << ",\"picker\":" << quick_ << ",\"page\":" << static_cast<int>(page_) << ",\"slow\":" << slow_
       << ",\"held\":" << grabber_->held() << ",\"spawned\":" << physics_->spawnedCount() << ",\"moving\":" << physics_->movingCount()
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
-      << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << "}";
+      << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
+      << ",\"planned\":" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].planned : 0) << ",\"message\":\"" << message_ << "\",\"byGun\":" << (grabber_->held() != kNoObject && grabber_->byGun()) << "}";
     return o.str();
 }
 
@@ -553,16 +666,19 @@ void App::scene(const std::string& name) {
     frozen_ = false;
     started_ = true;
     autoShare_ = 1;
-    menu_ = false;
+    menu_ = quick_ = false;
     messageTime_ = 0;
     hour_ = 9.4f;
+    tool_ = Tool::Hammer;
     auto skip = [&](int n, const MoveInput& m = {}) {
-        for (int i = 0; i < n; ++i) { player_->step(m); grabber_->step(aim(1), player_->yaw()); physics_->step(); destruction_->step(); for (const Puff& p : destruction_->takePuffs()) effects_.add(p); effects_.step(Physics::kStep, 9.81f); player_->update(Physics::kStep); }
+        for (int i = 0; i < n; ++i) { player_->step(m); grabber_->step(aim(1), player_->yaw()); district_->step(); physics_->step(); destruction_->step(); for (const Puff& p : destruction_->takePuffs()) effects_.add(p); effects_.step(Physics::kStep, 9.81f); player_->update(Physics::kStep); }
     };
     auto stand = [&](glm::vec3 p, float yaw, float pitch) { player_->teleport(p, yaw, pitch); skip(8); };
     player_->setThirdPerson(false);
     reset();
     messageTime_ = 0;
+    player_->teleport({-2.5f, 0.1f, 8.5f}, 2.06f, -0.06f);                // the views below are in the test yard
+    for (const auto& p : district_->places()) if (name == p.name || name == std::string("scan ") + p.name) { stand(p.at, p.yaw, 0.08f); if (name != p.name) tool_ = Tool::Scanner; }
     if (name == "third") { player_->setThirdPerson(true); MoveInput m; m.move = {0.3f, 1}; skip(40, m); }
     if (name == "materials") stand({0, 0.05f, -0.8f}, 0, -0.18f);
     if (name == "steel") stand({-6, 0.05f, -1.5f}, 0.62f, -0.02f);
@@ -589,8 +705,8 @@ void App::scene(const std::string& name) {
     }
     if (name == "cracks") {
         stand({-7.6f, 0.05f, 11.2f}, 1.5707963f, 0);
-        destruction_->hit(building_.columns[0][2][0], {-9.8f, 1.5f, 11}, {-1, 0, 0}, 5200, 1);
-        for (ObjectId i : building_.bricks) physics_->get(i)->damage = 400;
+        destruction_->hit(district_->office.columns[0][2][0], {-9.8f, 1.5f, 11}, {-1, 0, 0}, 5200, 1);
+        for (ObjectId i : district_->office.bricks) physics_->get(i)->damage = 400;
         skip(60);
     }
     if (name.starts_with("charges")) {
@@ -601,7 +717,7 @@ void App::scene(const std::string& name) {
     }
     if (name == "lean") {                                                 // the front columns are gone
         stand({1, 0.05f, 6.0f}, 2.12f, 0.12f);
-        for (int k = 0; k < 3; ++k) destruction_->remove(building_.columns[0][2][k]);
+        for (int k = 0; k < 3; ++k) destruction_->remove(district_->office.columns[0][2][k]);
         skip(48);
     }
     if (name == "evening") { hour_ = 18.1f; stand({-3, 0.05f, 16}, -0.35f, -0.03f); }

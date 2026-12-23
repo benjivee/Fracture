@@ -4,8 +4,8 @@
 #include "tools/grabber.h"
 
 namespace fr {
-enum class Tool : int { Hands, Hammer, Charges, Cutter, Count };
-constexpr const char* kToolNames[] = {"Hands", "Sledgehammer", "Charges", "Cutter"};
+enum class Tool : int { Hands, Gravity, Hammer, Charges, Cutter, Repair, Scanner, Build, Count };
+constexpr const char* kToolNames[] = {"Hands", "Gravity gun", "Sledgehammer", "Charges", "Cutter", "Repair gun", "Scanner", "Builder"};
 
 class Breaker {
 public:

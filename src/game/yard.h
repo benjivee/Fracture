@@ -8,5 +8,5 @@ struct YardInfo {
     float startYaw = 2.06f;
     glm::vec3 building{-14, 0, 15};
 };
-YardInfo buildYard(Physics& p);
+YardInfo buildYard(Physics& p, bool inDistrict = false);    // in the district it has gates, and no ground of its own
 } // namespace fr

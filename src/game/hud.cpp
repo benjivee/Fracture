@@ -76,6 +76,60 @@ void App::styleUi() {
     c[ImGuiCol_SliderGrab] = c[ImGuiCol_SliderGrabActive] = c[ImGuiCol_CheckMark] = kAccent;
 }
 
+// The district seen from above, and the state of the building the player is at.
+void App::drawMap() {
+    ImDrawList* d = ImGui::GetBackgroundDrawList();
+    const glm::vec2 lo = District::kLo, hi = District::kHi;
+    const float scale = 1.25f, wide = (hi.x - lo.x) * scale, tall = (hi.y - lo.y) * scale;
+    const ImVec2 a(24, 20);
+    auto at = [&](glm::vec2 p) { return ImVec2(a.x + (std::clamp(p.x, lo.x, hi.x) - lo.x) * scale, a.y + (std::clamp(p.y, lo.y, hi.y) - lo.y) * scale); };
+    d->AddRectFilled({a.x - 6, a.y - 6}, {a.x + wide + 6, a.y + tall + 6}, col(kPanel, 0.72f), 8);
+    for (const auto& r : district_->roads()) d->AddRectFilled(at(r.lo), at(r.hi), IM_COL32(255, 255, 255, 34));
+    const auto& sites = destruction_->sites();
+    for (size_t i = 0; i < sites.size() && i < whole_.size(); ++i) {
+        if (!sites[i].planned) continue;
+        const float left = static_cast<float>(whole_[i]) / static_cast<float>(sites[i].planned);
+        const ImU32 c = left > 0.985f ? IM_COL32(205, 214, 222, 235) : left > 0.5f ? IM_COL32(255, 176, 60, 240) : IM_COL32(225, 62, 36, 240);
+        ImVec2 p = at(sites[i].lo), q = at(sites[i].hi);
+        q = {std::max(q.x, p.x + 3), std::max(q.y, p.y + 3)};
+        d->AddRectFilled(p, q, c, 1);
+        if (static_cast<int>(i) == near_) d->AddRect({p.x - 2, p.y - 2}, {q.x + 2, q.y + 2}, col(kAccent), 2, 0, 1.6f);
+    }
+    const glm::vec3 f = player_->feet(alpha_), v = glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0)) * glm::vec3(0, 0, -1);
+    const ImVec2 me = at({f.x, f.z});
+    d->AddTriangleFilled({me.x + v.x * 8, me.y + v.z * 8}, {me.x - v.x * 4 - v.z * 5, me.y - v.z * 4 + v.x * 5}, {me.x - v.x * 4 + v.z * 5, me.y - v.z * 4 - v.x * 5}, col(kAccent));
+    if (near_ < 0 || static_cast<size_t>(near_) >= whole_.size()) return;
+    const auto& s = sites[static_cast<size_t>(near_)];
+    char b[120];
+    std::snprintf(b, sizeof b, "%d of %d parts whole   |   load %d%%", whole_[static_cast<size_t>(near_)], s.planned, std::min(999, static_cast<int>(s.worst * 100)));
+    const float y = a.y + tall + 14;
+    d->AddRectFilled({a.x - 6, y}, {a.x + std::max(wide, font_->CalcTextSizeA(14, 9999, 0, b).x + 16) + 6, y + 50}, col(kPanel, 0.72f), 8);
+    d->AddText(font_, 17, {a.x + 6, y + 6}, col(kInk), s.name.c_str());
+    d->AddText(font_, 14, {a.x + 6, y + 27}, s.worst > 0.9f ? col(kAccent) : col(kQuiet), b);
+}
+
+// Every tool in a row, with the one in hand lit up.
+void App::drawTools() {
+    ImDrawList* d = ImGui::GetBackgroundDrawList();
+    const ImVec2 sz = ImGui::GetIO().DisplaySize;
+    const int n = static_cast<int>(Tool::Count);
+    auto label = [](int i) { return std::to_string(i + 1) + "  " + kToolNames[i]; };
+    float total = 0;
+    for (int i = 0; i < n; ++i) total += font_->CalcTextSizeA(14, 9999, 0, label(i).c_str()).x + 20;
+    const float x0 = std::max(306.0f, (sz.x - total) * 0.5f);
+    if (x0 + total > sz.x - 24) return;                      // a narrow window shows only the tool in hand
+    float x = x0;
+    d->AddRectFilled({x0 - 4, sz.y - 56}, {x0 + total + 4, sz.y - 24}, col(kPanel, 0.80f), 8);
+    for (int i = 0; i < n; ++i) {
+        const std::string text = label(i);
+        const float w = font_->CalcTextSizeA(14, 9999, 0, text.c_str()).x + 20;
+        const bool on = static_cast<int>(tool_) == i;
+        if (on) d->AddRectFilled({x + 1, sz.y - 52}, {x + w - 1, sz.y - 28}, col(kAccent), 6);
+        d->AddText(font_, 14, {x + 10, sz.y - 48}, on ? col({0.08f, 0.05f, 0.03f, 1}) : col(kInk, 0.75f), text.c_str());
+        x += w;
+    }
+}
+
 void App::drawHud(float) {
     ImDrawList* d = ImGui::GetBackgroundDrawList();
     const ImVec2 sz = ImGui::GetIO().DisplaySize, mid(sz.x * 0.5f, sz.y * 0.5f);
@@ -83,7 +137,9 @@ void App::drawHud(float) {
 
     if (!menu_) {
         const ObjectId held = grabber_->held();
-        const auto look = held == kNoObject ? grabber_->look(aim(alpha_)) : std::nullopt;
+        const auto look = held == kNoObject ? grabber_->look(aim(alpha_), tool_ == Tool::Gravity ? Grabber::kGunReach : Grabber::kReach) : std::nullopt;
+        const auto near = held == kNoObject ? pick(*physics_, aim(alpha_), 3.4f) : std::nullopt;
+        const char* press = near ? district_->hint(near->object) : nullptr;
         const bool hot = look.has_value();
         if (held == kNoObject) {
             d->AddCircleFilled(mid, hot ? 4.0f : 2.6f, col({0, 0, 0, 1}, 0.45f), 20);
@@ -94,13 +150,28 @@ void App::drawHud(float) {
         if (o) {
             const std::string name = objectName(o->desc);
             const float y = held == kNoObject ? mid.y + 24 : sz.y - 132;
-            const bool hands = tool_ == Tool::Hands;
-            const char* hint = held == kNoObject ? hands ? "E or F  pick up" : "E  pick up" : grabber_->straining() ? "Too heavy to lift cleanly   |   E  drop" : "F  throw   |   Hold R  rotate   |   [ ]  distance   |   E  drop";
-            const float wide = std::max(font_->CalcTextSizeA(19, FLT_MAX, 0, (name + "   " + mass(o->mass)).c_str()).x, font_->CalcTextSizeA(15, FLT_MAX, 0, hint).x) * 0.5f + 14;
+            const char* hint = held == kNoObject ? tool_ == Tool::Hands ? "Click or E  pick up" : tool_ == Tool::Gravity ? "Click  pull it in" : "E  pick up" : grabber_->straining() ? "Too heavy to lift cleanly   |   E  drop" : "Click  throw   |   Hold R  rotate   |   Scroll  distance   |   E  drop";
+            const float wide = std::max(font_->CalcTextSizeA(19, FLT_MAX, 0, (name + "   " + mass(physics_->bodyMass(hot ? look->object : held))).c_str()).x, font_->CalcTextSizeA(15, FLT_MAX, 0, hint).x) * 0.5f + 14;
             d->AddRectFilled({mid.x - wide, y - 7}, {mid.x + wide, y + 47}, col({0.03f, 0.035f, 0.04f, 1}, 0.62f), 7);
-            centred(d, font_, 19, {mid.x, y}, col(kInk), name + "   " + mass(o->mass));
+            centred(d, font_, 19, {mid.x, y}, col(kInk), name + "   " + mass(physics_->bodyMass(hot ? look->object : held)));
             centred(d, font_, 15, {mid.x, y + 24}, held != kNoObject && grabber_->straining() ? col(kAccent) : col(kQuiet), hint);
         }
+        auto note = [&](const std::string& top, const std::string& under) {
+            const float wide = std::max(font_->CalcTextSizeA(18, FLT_MAX, 0, top.c_str()).x, font_->CalcTextSizeA(15, FLT_MAX, 0, under.c_str()).x) * 0.5f + 14;
+            d->AddRectFilled({mid.x - wide, mid.y + 17}, {mid.x + wide, mid.y + (under.empty() ? 47 : 71)}, col({0.03f, 0.035f, 0.04f, 1}, 0.62f), 7);
+            centred(d, font_, 18, {mid.x, mid.y + 24}, col(kInk), top);
+            if (!under.empty()) centred(d, font_, 15, {mid.x, mid.y + 48}, col(kQuiet), under);
+        };
+        if (press) note(press, "");
+        else if (tool_ == Tool::Scanner && !o) {
+            if (const auto part = pick(*physics_, aim(alpha_), 60); part && destruction_->isStanding(part->object)) {
+                const Object& q = physics_->objects()[part->object];
+                char b[140];
+                std::snprintf(b, sizeof b, "%d%% of its strength in use   |   %d%% damaged   |   %d joints", std::min(999, static_cast<int>(destruction_->load(part->object) * 100)),
+                              static_cast<int>(destruction_->wear(part->object) * 100), destruction_->links(part->object));
+                note(objectName(q.desc) + "   " + mass(q.mass), b);
+            }
+        } else if (tool_ == Tool::Build && ghost_ && !o) note(std::string(material(ghost_->desc.mat).name) + " " + ghost_->desc.name, ghost_->problem ? ghost_->problem : ghost_->onGround ? "Click  build it, on its own footing" : "Click  build it");
         const ObjectDesc preview = describe(item_, static_cast<MaterialId>(mat_), scale_);
         const std::string sel = objectName(preview);
         const std::string info = mass(material(preview.mat).density * shapeVolume(preview.shape, preview.size) * preview.fill);
@@ -108,32 +179,37 @@ void App::drawHud(float) {
         d->AddRectFilled(a, b, col(kPanel, 0.80f), 8);
         d->AddRectFilled({a.x, a.y + 10}, {a.x + 3, b.y - 10}, col(kAccent), 2);
         d->AddText(font_, 18, {a.x + 18, a.y + 11}, col(kInk), sel.c_str());
-        d->AddText(font_, 14, {a.x + 18, a.y + 36}, col(kQuiet), ("Q  spawn   |   " + info).c_str());
+        d->AddText(font_, 14, {a.x + 18, a.y + 36}, col(kQuiet), ("Z  spawn   |   " + info).c_str());
         // What the use key does now.
-        const std::string charges = "F  place   |   B  blow up (" + std::to_string(breaker_->charges().size()) + " placed)";
-        const char* uses[] = {"F  pick up, throw", "F  swing", charges.c_str(), "Hold F  cut through"};
+        const std::string charges = "Click  place   |   R  blow up " + std::to_string(breaker_->charges().size());
+        const std::string build = "Click  build   |   R  turn   |   Q  piece";
+        const char* uses[] = {"Click  pick up, throw", grabber_->held() != kNoObject ? "Click  launch   |   E  drop" : "Click  pull in, or push away", "Click  swing", charges.c_str(), "Hold click or F  cut through", "Hold click or F  rebuild", "Point at a building", build.c_str()};
         const ImVec2 ta(24, a.y - 74), tb(290, a.y - 10);
         d->AddRectFilled(ta, tb, col(kPanel, 0.80f), 8);
         d->AddRectFilled({ta.x, ta.y + 10}, {ta.x + 3, tb.y - 10}, col(kInk, 0.8f), 2);
         d->AddText(font_, 18, {ta.x + 18, ta.y + 11}, col(kInk), kToolNames[static_cast<int>(tool_)]);
-        d->AddText(font_, 14, {ta.x + 200, ta.y + 14}, col(kQuiet), "Z  next");
+        d->AddText(font_, 14, {ta.x + 200, ta.y + 14}, col(kQuiet), "Q  choose");
         d->AddText(font_, 14, {ta.x + 18, ta.y + 36}, col(kQuiet), uses[static_cast<int>(tool_)]);
         if (tool_ == Tool::Cutter && breaker_->cutting() > 0) {
             d->PathArcTo(mid, 16, -1.5708f, -1.5708f + 6.2832f * breaker_->cutting(), 32);
             d->PathStroke(col(kAccent), 4.0f);
         }
-        const char* keys = "M  menu     V  camera     G  reset     T  slow motion";
+        const char* keys = "Q  tools, objects\nV  camera\nT  slow motion\nHold G  rebuild\nTab  menu";
         const ImVec2 ks = font_->CalcTextSizeA(14, 9999, 0, keys);
-        d->AddRectFilled({sz.x - ks.x - 52, sz.y - 54}, {sz.x - 24, sz.y - 24}, col(kPanel, 0.62f), 7);
-        d->AddText(font_, 14, {sz.x - ks.x - 38, sz.y - 47}, col(kInk, 0.85f), keys);
+        const float low = sz.x > 1180 ? 24.0f : 66.0f;
+        if (sz.x > 760) {
+            d->AddRectFilled({sz.x - ks.x - 48, sz.y - low - ks.y - 16}, {sz.x - 24, sz.y - low}, col(kPanel, 0.62f), 7);
+            d->AddText(font_, 14, {sz.x - ks.x - 36, sz.y - low - ks.y - 8}, col(kInk, 0.85f), keys);
+        }
+        drawTools();
+        if (sz.x > 760 && sz.y > 420 && user_.showMap) drawMap();
         if (slow_) centred(d, font_, 16, {mid.x, 24}, col(kAccent), "SLOW MOTION");
     }
     if (user_.showStats) {
         char b[240];
         const FrameStats st = renderer_->stats();
-        std::snprintf(b, sizeof b, "%.0f FPS\n%.1f ms slowest frame\n%.2f ms physics\n%d moving, %d spawned\n%d of %d drawn\nBuilding: %d parts stand, %d%% of strength used", static_cast<double>(fps_), static_cast<double>(worst_),
-                      static_cast<double>(physMs_), physics_->movingCount(), physics_->spawnedCount(), st.drawn, st.total,
-                      std::max(0, destruction_->standing() - 1), std::min(999, static_cast<int>(destruction_->worstLoad() * 100)));
+        std::snprintf(b, sizeof b, "%.0f FPS\n%.1f ms slowest frame\n%.2f ms physics\n%d moving, %d spawned\n%d of %d drawn", static_cast<double>(fps_), static_cast<double>(worst_),
+                      static_cast<double>(physMs_), physics_->movingCount(), physics_->spawnedCount(), st.drawn, st.total);
         const ImVec2 t = font_->CalcTextSizeA(14, 9999, 0, b);
         d->AddRectFilled({sz.x - t.x - 48, 20}, {sz.x - 20, 34 + t.y}, col(kPanel, 0.62f), 7);
         d->AddText(font_, 14, {sz.x - t.x - 34, 27}, col(kInk, 0.92f), b);
@@ -141,7 +217,52 @@ void App::drawHud(float) {
     if (messageTime_ > 0 && !message_.empty()) centred(d, font_, line, {mid.x, sz.y * 0.80f}, col(kInk, std::min(1.0f, messageTime_ * 2)), message_);
 }
 
+// The quick picker, on Q: everything that is chosen often, on one screen and one click away.
+void App::drawPicker() {
+    const ImVec2 sz = ImGui::GetIO().DisplaySize;
+    ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, sz, IM_COL32(4, 6, 9, 90));
+    ImGui::SetNextWindowPos({sz.x * 0.5f, sz.y * 0.5f}, 0, {0.5f, 0.5f});
+    ImGui::SetNextWindowSize({std::min(720.0f, sz.x - 24), 0});
+    ImGui::SetNextWindowSizeConstraints({0, 0}, {sz.x, sz.y - 16});
+    ImGui::Begin("picker", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
+    const float full = ImGui::GetContentRegionAvail().x, quarter = (full - 24) / 4;
+    auto row = [&](int i) { if (i % 4) ImGui::SameLine(0, 8); };
+    ImGui::TextColored(kQuiet, "TOOL");
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 12});
+    for (int i = 0; i < static_cast<int>(Tool::Count); ++i) {
+        row(i);
+        if (choice((std::to_string(i + 1) + "  " + kToolNames[i]).c_str(), tool_ == static_cast<Tool>(i), {quarter, 0})) {
+            tool_ = static_cast<Tool>(i);
+            if (tool_ != Tool::Build) setMenu(false);         // the builder still needs a piece
+        }
+    }
+    ImGui::PopStyleVar();
+    if (tool_ == Tool::Build) {
+        title("PIECE TO BUILD");
+        for (int i = 0; i < Builder::Count; ++i) {
+            row(i);
+            if (choice(Builder::kNames[i], builder_->piece == i, {quarter, 0})) builder_->piece = i;
+        }
+    } else {
+        title("OBJECT TO SPAWN");
+        const auto items = spawnCatalogue();
+        for (int i = 0; i < static_cast<int>(items.size()); ++i) {
+            row(i);
+            if (choice(items[static_cast<size_t>(i)].name, item_ == i, {quarter, 0})) item_ = i;
+        }
+    }
+    title("MATERIAL");
+    for (int i = 0; i < kMaterialCount; ++i) {
+        row(i);
+        if (choice(material(static_cast<MaterialId>(i)).name, mat_ == i, {quarter, 0})) mat_ = i;
+    }
+    ImGui::Dummy({0, 4});
+    if (choice("Done   (Q)", true, {full, 0})) setMenu(false);
+    ImGui::End();
+}
+
 void App::drawMenu() {
+    if (quick_) { drawPicker(); return; }
     const ImVec2 sz = ImGui::GetIO().DisplaySize;
     ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, sz, IM_COL32(4, 6, 9, 90));
     ImGui::SetNextWindowPos({12, 12});
@@ -152,7 +273,7 @@ void App::drawMenu() {
     ImGui::PopFont();
     ImGui::SameLine();
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 13);
-    ImGui::TextColored(kQuiet, "%s  Stage 2 test yard", FRACTURE_VERSION);
+    ImGui::TextColored(kQuiet, "%s  Industrial District", FRACTURE_VERSION);
     ImGui::Dummy({0, 2});
 
     const std::pair<Page, const char*> pages[] = {{Page::Tools, "Tools"}, {Page::Spawn, "Spawn"}, {Page::Physics, "Physics"}, {Page::Graphics, "Graphics"}, {Page::World, "World"}, {Page::Controls, "Controls"}};
@@ -175,9 +296,13 @@ void App::drawMenu() {
             if (choice(kToolNames[i], tool_ == static_cast<Tool>(i), {(full - 8) / 2, 0})) tool_ = static_cast<Tool>(i);
         }
         const char* about[] = {"Picks up and throws loose objects. E does this with any tool.",
+                               "Pulls in loose things from 26 m away, even heavy ones, and launches them. With nothing in reach it pushes.",
                                "Cracks and breaks what you hit. Three blows go through a concrete column.",
-                               "Sticks where you point. Place up to 12, stand back, then press B.",
-                               "Hold it on a part. Steel comes off at its nearest joint, everything else is cut through."};
+                               "Sticks where you point. Place up to 12, stand back, then press R.",
+                               "Hold it on a part. Steel comes off at its nearest joint, everything else is cut through.",
+                               "Hold it on a damaged building, or on the ground where it stood. It rebuilds from the bottom up and props the rest meanwhile.",
+                               "Colours every part by how much of its strength is in use. Red parts are about to give way.",
+                               "Builds with real parts that carry load. Q chooses the piece and the material. X removes a part."};
         ImGui::PushTextWrapPos(full);
         ImGui::TextColored(kQuiet, "%s", about[static_cast<int>(tool_)]);
         ImGui::PopTextWrapPos();
@@ -185,13 +310,11 @@ void App::drawMenu() {
         slider("Hammer force", &breaker_->hammerForce, 0.25f, 5.0f, "%.2f x", 1.0f);
         slider("Charge size", &breaker_->chargeSize, 0.5f, 8.0f, "%.1f kg", 2.0f);
         slider("How easily things break", &destruction_->energyScale, 0.25f, 4.0f, "%.2f x", 1.0f);
-        title("BUILDING");
-        ImGui::Text("%d of 240 parts standing", std::max(0, destruction_->standing() - 1));
-        ImGui::PushTextWrapPos(full);
-        ImGui::TextColored(kQuiet, "The hardest working joint uses %d%% of its strength. At 100%% it gives way.", std::min(999, static_cast<int>(destruction_->worstLoad() * 100)));
-        ImGui::PopTextWrapPos();
-        ImGui::Dummy({0, 4});
-        if (choice("Rebuild everything", false, {full, 0})) reset();
+        title("BUILDER");
+        for (int i = 0; i < Builder::Count; ++i) {
+            if (i) ImGui::SameLine(0, 8);
+            if (choice(Builder::kNames[i], builder_->piece == i, {(full - 24) / 4, 0})) { builder_->piece = i; tool_ = Tool::Build; }
+        }
     } else if (page_ == Page::Spawn) {
         title("SHAPE");
         const auto items = spawnCatalogue();
@@ -270,6 +393,7 @@ void App::drawMenu() {
         ImGui::SameLine(full * 0.5f);
         bool fs = web::isFullscreen();
         if (ImGui::Checkbox("Full screen", &fs)) web::fullscreen(fs);
+        ImGui::Checkbox("Show the map", &user_.showMap);
         ImGui::Checkbox("Keep it smooth: lower the sharpness when it is slow", &user_.autoScale);
         slider("Sharpness", &g.renderScale, 0.4f, 1.0f, "%.2f x", 0.8f);
         float pieces = static_cast<float>(user_.debris);
@@ -292,16 +416,41 @@ void App::drawMenu() {
             if (choice(times[i].first, std::abs(hour_ - times[i].second) < 0.02f, {w, 0})) hour_ = times[i].second;
         }
         ImGui::Checkbox("Day passes, one hour a minute", &dayCycle_);
-        title("ENVIRONMENT");
-        if (choice("Reset the yard", false, {full, 0})) reset();
-        ImGui::TextColored(kQuiet, "Puts every object back and removes what you spawned.");
+        title("TRAVEL");
+        const auto& places = district_->places();
+        for (size_t i = 0; i < places.size(); ++i) {
+            if (i % 2) ImGui::SameLine(0, 8);
+            if (choice(places[i].name, false, {(full - 8) / 2, 0})) {
+                grabber_->release();
+                player_->teleport(places[i].at, places[i].yaw, 0.04f);
+                setMenu(false);
+            }
+        }
+        title("BUILDINGS");
+        const auto& sites = destruction_->sites();
+        for (size_t i = 0; i < sites.size() && i < whole_.size(); ++i) {
+            if (!sites[i].planned) continue;
+            ImGui::PushID(static_cast<int>(i));
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(sites[i].name.c_str());
+            ImGui::SameLine(150);
+            ImGui::TextColored(kQuiet, "%d of %d whole", whole_[i], sites[i].planned);
+            ImGui::SameLine(full - 90);
+            ImGui::BeginDisabled(whole_[i] == sites[i].planned);
+            if (choice("Rebuild", false, {90, 0})) { destruction_->rebuild(static_cast<int>(i)); recount_ = 0; }
+            ImGui::EndDisabled();
+            ImGui::PopID();
+        }
+        ImGui::Dummy({0, 4});
+        if (choice("Rebuild everything", false, {full, 0})) reset();
+        ImGui::TextColored(kQuiet, "Puts every object back and removes what you added.");
     } else {
         title("CONTROLS");
         const std::pair<const char*, const char*> keys[] = {
             {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"C", "Crouch"}, {"Space", "Jump"},
-            {"V", "First or third person"}, {"E", "Pick up, drop"}, {"Z", "Next tool"}, {"F or click", "Use the tool, throw"}, {"B", "Set off the charges"}, {"Hold R + look", "Rotate what you hold"},
-            {"[ ] or scroll", "Distance, or choose shape"}, {"1 to 8", "Choose material"}, {"Q", "Spawn"}, {"X", "Delete object"},
-            {"T", "Slow motion"}, {"G", "Reset the yard"}, {"H", "Show or hide FPS"}, {"M, Tab or Esc", "Menu"}};
+            {"V", "First or third person"}, {"E", "Pick up, drop, press a button"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Choose tool, object and material"}, {"Scroll", "Next tool, or distance"},
+            {"1 to 8", "Take a tool directly"}, {"R", "Set off charges, turn a building piece"}, {"Hold R + look", "Rotate what you hold"}, {"Z", "Spawn"}, {"X", "Delete an object or a part"},
+            {"T", "Slow motion"}, {"Hold G", "Rebuild everything"}, {"H", "Show or hide FPS"}, {"Tab, M or Esc", "Menu"}};
         for (const auto& [k, v] : keys) {
             ImGui::TextColored(kAccent, "%s", k);
             ImGui::SameLine(170);

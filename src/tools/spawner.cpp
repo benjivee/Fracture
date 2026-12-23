@@ -18,7 +18,7 @@ std::span<const SpawnItem> spawnCatalogue() { return kItems; }
 
 std::string objectName(const ObjectDesc& d) {
     const std::string mat = material(d.mat).name;
-    if (mat == d.name || std::string(d.name).find(' ') != std::string::npos) return d.name;
+    if (std::string(d.name).starts_with(mat) || std::string(d.name).find(' ') != std::string::npos) return d.name;
     return mat + " " + d.name;
 }
 

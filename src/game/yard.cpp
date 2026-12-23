@@ -31,26 +31,28 @@ constexpr int kPainted = static_cast<int>(Surface::PaintedMetal), kHazard = stat
 constexpr int kSmooth = static_cast<int>(Surface::PaintedSmooth);
 } // namespace
 
-YardInfo buildYard(Physics& p) {
+YardInfo buildYard(Physics& p, bool inDistrict) {
     p.clear();
     Builder b{p};
     using M = MaterialId;
 
     // Ground: compacted dirt with an asphalt pad in the middle.
     b.fixed({0, -0.55f, 0}, {400, 1, 400}, M::Stone, kDirt);
-    b.fixed({0, -0.50f, 0}, {52, 1, 44}, M::Concrete, kAsphalt);
+    if (!inDistrict) b.fixed({0, -0.50f, 0}, {52, 1, 44}, M::Concrete, kAsphalt);
 
     // Perimeter walls with pillars.
     for (float side : {-1.0f, 1.0f}) {
         for (int i = 0; i < 13; ++i) {
             const float t = (static_cast<float>(i) - 6.0f) * 4.0f;
-            b.fixed({t, 1.4f, side * 24.0f}, {3.92f, 2.8f, 0.22f}, M::Concrete);
-            b.fixed({t + 2.0f, 1.5f, side * 24.0f}, {0.36f, 3.0f, 0.40f}, M::Concrete, -1, glm::vec3(0.82f));
+            const bool gate = inDistrict && side > 0 && (i == 9 || i == 10);
+            if (!gate) b.fixed({t, 1.4f, side * 24.0f}, {3.92f, 2.8f, 0.22f}, M::Concrete);
+            if (!gate || i == 10) b.fixed({t + 2.0f, 1.5f, side * 24.0f}, {0.36f, 3.0f, 0.40f}, M::Concrete, -1, glm::vec3(0.82f));
         }
         for (int i = 0; i < 11; ++i) {
             const float t = (static_cast<float>(i) - 5.0f) * 4.0f;
-            b.fixed({side * 28.0f, 1.4f, t}, {0.22f, 2.8f, 3.92f}, M::Concrete);
-            b.fixed({side * 28.0f, 1.5f, t + 2.0f}, {0.40f, 3.0f, 0.36f}, M::Concrete, -1, glm::vec3(0.82f));
+            const bool gate = inDistrict && side > 0 && (i == 5 || i == 6);
+            if (!gate) b.fixed({side * 28.0f, 1.4f, t}, {0.22f, 2.8f, 3.92f}, M::Concrete);
+            if (!gate || i == 6) b.fixed({side * 28.0f, 1.5f, t + 2.0f}, {0.40f, 3.0f, 0.36f}, M::Concrete, -1, glm::vec3(0.82f));
         }
     }
 

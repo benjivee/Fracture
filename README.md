@@ -1,8 +1,10 @@
 # FRACTURE
 
 A destruction and physics sandbox that runs in the browser, written in C++ without a game engine and compiled to WebAssembly.
-This version is Stage 2: a test yard with a two-storey building that stands because its parts hold each other up.
-Break them and it collapses according to what is left. None of that is a prepared animation.
+This version is Stage 3: an industrial district of seven buildings that stand because their parts hold each other up.
+Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
+
+![The district](docs/pictures/district.jpg)
 
 ![A building losing its front columns](docs/pictures/collapse.jpg)
 
@@ -33,7 +35,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/srv.mjs &
     node tests/browser/play.mjs
 
-`tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
+`district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
 `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
@@ -47,8 +49,8 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/structure` | Load solver: works out how weight travels through a building |
 | `src/destruction` | What breaks, how it breaks, and what falls |
 | `src/player` | Walking, jumping, crouching, both cameras |
-| `src/tools` | Hands, sledgehammer, charges, cutter, spawner |
-| `src/game` | Main loop, test yard, building, dust, screen display and menu |
+| `src/tools` | Hands, gravity gun, sledgehammer, charges, cutter, repair gun, builder, spawner |
+| `src/game` | Main loop, district, its buildings and machines, dust, screen display and menu |
 | `src/render` | WebGL 2 renderer |
 | `shaders` | Lighting, sky, generated material textures |
 | `tests` | Simulation tests; `tests/browser` plays the page |

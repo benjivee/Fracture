@@ -2,11 +2,13 @@
 // Ties everything together: window, input, fixed-step simulation, drawing.
 #include "game/yard.h"
 #include "platform/input.h"
-#include "game/building.h"
+#include "game/district.h"
 #include "game/effects.h"
 #include "render/renderer.h"
 #include "tools/breaker.h"
+#include "tools/builder.h"
 #include "tools/grabber.h"
+#include "tools/mender.h"
 #include "tools/spawner.h"
 #include <set>
 #include <string>
@@ -18,7 +20,7 @@ namespace fr {
 struct UserSettings {
     GraphicsSettings gfx;
     float fov = 75, sensitivity = 1.0f;
-    bool showStats = true, invertY = false;
+    bool showStats = true, showMap = true, invertY = false;
     int debris = 300;           // loose pieces kept
     bool autoScale = true;      // lowers the drawing size when the picture is not smooth
 };
@@ -57,6 +59,12 @@ private:
     void styleUi();
     void drawHud(float dt);
     void drawMenu();
+    void drawPicker();
+    static constexpr float kResetHold = 0.8f;
+    void drawMap();
+    void drawTools();
+    void useTool(const Grabber::Aim& now);
+    void count();
 
     UserSettings user_;
     std::unique_ptr<Renderer> renderer_;
@@ -66,12 +74,17 @@ private:
     std::unique_ptr<Grabber> grabber_;
     std::unique_ptr<Breaker> breaker_;
     Effects effects_;
-    Building building_;
+    std::unique_ptr<District> district_;
+    std::unique_ptr<Builder> builder_;
+    std::unique_ptr<Mender> mender_;
+    std::optional<Builder::Ghost> ghost_;
+    std::vector<int> whole_;                     // per building: parts still as they were built
+    int near_ = -1, recount_ = 0;                // the building the player is at
     Tool tool_ = Tool::Hammer;
     PhysicsSettings phys_;
     ImFont* font_ = nullptr;
 
-    bool loading_ = true, started_ = false, frozen_ = false, menu_ = false, slow_ = false;
+    bool loading_ = true, started_ = false, frozen_ = false, menu_ = false, slow_ = false, quick_ = false;     // quick_: the open menu is the small picker
     Page page_ = Page::Tools;
     int item_ = 0, mat_ = 2;
     float scale_ = 1.0f, hour_ = 9.4f, clock_ = 0, bank_ = 0, alpha_ = 1, fps_ = 60, worst_ = 0, physMs_ = 0;
@@ -85,7 +98,7 @@ private:
     Input next_;                                 // presses since the last frame
     glm::vec2 point_{-1};
     double last_ = 0;
-    float wheel_ = 0, turnTime_ = 0, autoShare_ = 1, roof_ = 1;
+    float wheel_ = 0, turnTime_ = 0, resetTime_ = 0, nextScroll_ = 0, autoShare_ = 1, roof_ = 1;
     int smooth_ = 0, calm_ = 0;
 };
 } // namespace fr

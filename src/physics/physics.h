@@ -48,6 +48,8 @@ struct ObjectDesc {
     bool dynamic = true;
     bool structural = false;     // part of a building: stands still until its supports fail
     bool profile = false;        // drawn as an I-beam
+    float blast = 0;             // kilograms of explosive this goes off with when it is hit hard
+    glm::vec3 belt{0};           // speed of a moving surface, metres a second
     int cell = -1;               // ShapeKind::Cell: which cut piece this is
     glm::vec2 bend{0};           // steel bars: how far they are bent, radians, toward their two thin sides
     Transform at;
@@ -118,10 +120,15 @@ public:
     void regroup(const std::vector<Group>& groups);
     ObjectId addLoose(const ObjectDesc& d, const Object* from);   // no body yet: pass it to regroup() next
     void reshape(ObjectId id);                               // after changing desc.bend
+    float bodyMass(ObjectId id) const;                       // of everything that moves together with it
     std::vector<ObjectId> bodyMembers(ObjectId id) const;
     std::vector<Impact> takeImpacts();
     struct Rest { JPH::BodyID body; ObjectId on; };
     std::vector<Rest> takeRests();                           // loose bodies lying on building parts this step
+    void move(ObjectId id, glm::vec3 to);                    // slides a fixed object, such as a door
+    void setBelt(ObjectId id, glm::vec3 speed);
+    void loosen(ObjectId id);                                // turns a fixed object into a loose one
+    void moveAnchor(ObjectId id, glm::vec3 anchor);          // drags the top end of a rope
     void discard(ObjectId id);                               // forget an object whose body is already gone
     void clear();
     void tie(ObjectId id, glm::vec3 anchor, float length);   // hangs an object on a rope
@@ -142,7 +149,7 @@ public:
     JPH::PhysicsSystem& system() { return system_; }
     JPH::TempAllocator& temp() { return *temp_; }
 
-    struct Rope { ObjectId object; glm::vec3 anchor; };
+    struct Rope { ObjectId object; glm::vec3 anchor; float length; };
     const std::vector<Rope>& ropes() const { return ropes_; }
 
 private:

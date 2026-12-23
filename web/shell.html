@@ -28,7 +28,7 @@ SOFTWARE.
 <head>
 <meta charset="utf-8">
 <title>FRACTURE</title>
-<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Bring down a two-storey building with a sledgehammer, explosives and a cutter: it collapses according to the supports that are left. Pick up, throw and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Realistic daylight look, played with a keyboard and trackpad.">
+<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Walk an industrial district and bring down a factory, a warehouse, a chimney, a water tower and more with a sledgehammer, explosives, a cutter, a gravity gun or a wrecking crane: each collapses according to the supports that are left. Repair them, scan them, or build your own. Pick up, throw and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Realistic daylight look, played with a keyboard and trackpad.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -59,18 +59,18 @@ dl div{display:flex;gap:10px}dt{flex:none;width:92px;color:#ffb277;font-weight:6
   <dl>
     <div><dt>W A S D</dt><dd>walk</dd></div>
     <div><dt>Trackpad</dt><dd>look around</dd></div>
-    <div><dt>Arrow keys</dt><dd>also look around</dd></div>
-    <div><dt>E</dt><dd>pick up or drop</dd></div>
-    <div><dt>F or click</dt><dd>use the tool, throw</dd></div>
-    <div><dt>Z</dt><dd>next tool</dd></div>
-    <div><dt>B</dt><dd>blow up the charges</dd></div>
-    <div><dt>Q</dt><dd>spawn an object</dd></div>
-    <div><dt>[ and ]</dt><dd>choose a shape</dd></div>
-    <div><dt>1 to 8</dt><dd>choose a material</dd></div>
+    <div><dt>Click or F</dt><dd>use the tool, throw</dd></div>
+    <div><dt>E</dt><dd>pick up, drop, press buttons</dd></div>
+    <div><dt>Q</dt><dd>choose tools and objects</dd></div>
+    <div><dt>Scroll</dt><dd>next tool</dd></div>
+    <div><dt>R</dt><dd>blow up charges, turn</dd></div>
+    <div><dt>Z</dt><dd>spawn an object</dd></div>
+    <div><dt>Space, Shift</dt><dd>jump, sprint</dd></div>
     <div><dt>V</dt><dd>first or third person</dd></div>
-    <div><dt>G</dt><dd>reset the yard</dd></div>
     <div><dt>T</dt><dd>slow motion</dd></div>
-    <div><dt>M</dt><dd>menu, all settings</dd></div>
+    <div><dt>Hold G</dt><dd>rebuild everything</dd></div>
+    <div><dt>Arrow keys</dt><dd>also look around</dd></div>
+    <div><dt>Tab</dt><dd>menu, all settings</dd></div>
   </dl>
 </div>
 <script>
@@ -145,7 +145,7 @@ var Module = (() => {
       if (p < 1) return;
       ready = true;
       $('bar').hidden = true;
-      note.textContent = 'A two-storey building that stands because its parts hold each other up. Take them away with a hammer, explosives or a cutter.';
+      note.textContent = 'An industrial district made of parts that hold each other up. Knock them out, blow them up or cut them, then rebuild it.';
       go.disabled = false; go.textContent = 'Play';
     },
     print: t => console.log(t), printErr: t => console.warn(t),

@@ -164,8 +164,8 @@ float shapeVolume(ShapeKind kind, glm::vec3 s) {
 class Physics::Listener final : public ContactListener {
 public:
     explicit Listener(const std::vector<Object>& objects) : objects_(objects) {}
-    void OnContactAdded(const Body& a, const Body& b, const ContactManifold& m, ContactSettings&) override { note(a, b, m, 0.7f); }
-    void OnContactPersisted(const Body& a, const Body& b, const ContactManifold& m, ContactSettings&) override { note(a, b, m, 1.5f); }
+    void OnContactAdded(const Body& a, const Body& b, const ContactManifold& m, ContactSettings& s) override { note(a, b, m, 0.7f); belt(a, b, m, s); }
+    void OnContactPersisted(const Body& a, const Body& b, const ContactManifold& m, ContactSettings& s) override { note(a, b, m, 1.5f); belt(a, b, m, s); }
     std::vector<Impact> take() {
         std::lock_guard g(lock_);
         // Threads finish in any order. Sorting keeps the results the same every time.
@@ -180,6 +180,11 @@ public:
     }
 
 private:
+    void belt(const Body& a, const Body& b, const ContactManifold& m, ContactSettings& s) const {
+        const ObjectId x = tagged(a.GetShape(), m.mSubShapeID1), y = tagged(b.GetShape(), m.mSubShapeID2);
+        const glm::vec3 u = x == kNoObject ? glm::vec3(0) : objects_[x].desc.belt, v = y == kNoObject ? glm::vec3(0) : objects_[y].desc.belt;
+        if (u != v) s.mRelativeLinearSurfaceVelocity = toJolt(v - u);
+    }
     void note(const Body& a, const Body& b, const ContactManifold& m, float least) {
         const RVec3 p = m.GetWorldSpaceContactPointOn1(0);
         const Vec3 n = m.mWorldSpaceNormal;
@@ -229,7 +234,7 @@ Physics::Physics() : bpLayers_((joltInit(), layer::Count), 2), pairs_(layer::Cou
     bpFilter_ = std::make_unique<ObjectVsBroadPhaseLayerFilterTable>(bpLayers_, 2, pairs_, layer::Count);
     temp_ = std::make_unique<TempAllocatorImpl>(48 * 1024 * 1024);
     jobs_ = std::make_unique<JobSystemSingleThreaded>(cMaxPhysicsJobs);   // web pages like this one get a single thread
-    system_.Init(6000, 0, 24000, 12000, bpLayers_, *bpFilter_, pairs_);
+    system_.Init(9000, 0, 24000, 12000, bpLayers_, *bpFilter_, pairs_);
     JPH::PhysicsSettings ps = system_.GetPhysicsSettings();
     ps.mPenetrationSlop = 0.004f;
     ps.mSpeculativeContactDistance = 0.01f;
@@ -281,6 +286,12 @@ std::vector<ObjectId> Physics::bodyMembers(ObjectId id) const {
     if (id >= objects_.size() || !objects_[id].alive) return {};
     if (!objects_[id].shared) return {id};
     return shared_.at(objects_[id].body.GetIndexAndSequenceNumber());
+}
+
+float Physics::bodyMass(ObjectId id) const {
+    float m = 0;
+    for (ObjectId k : bodyMembers(id)) m += objects_[k].mass;
+    return std::max(m, 0.01f);
 }
 
 void Physics::regroup(const std::vector<Group>& groups) {
@@ -421,8 +432,45 @@ void Physics::tie(ObjectId id, glm::vec3 anchor, float length) {
         c = s.Create(Body::sFixedToWorld, lock.GetBody());
     }
     system_.AddConstraint(c);
-    ropes_.push_back({id, anchor});
+    ropes_.push_back({id, anchor, length});
     ropeJoints_.push_back(c);
+}
+
+void Physics::moveAnchor(ObjectId id, glm::vec3 anchor) {
+    for (size_t i = 0; i < ropes_.size(); ++i) {
+        if (ropes_[i].object != id || ropes_[i].anchor == anchor) continue;
+        const float length = ropes_[i].length;
+        system_.RemoveConstraint(ropeJoints_[i]);
+        ropes_.erase(ropes_.begin() + static_cast<long>(i));
+        ropeJoints_.erase(ropeJoints_.begin() + static_cast<long>(i));
+        tie(id, anchor, length);
+        bodies().ActivateBody(objects_[id].body);
+        return;
+    }
+}
+
+void Physics::move(ObjectId id, glm::vec3 to) {
+    Object* o = get(id);
+    if (!o || o->shared || o->desc.dynamic) return;
+    o->curr.pos = to;
+    bodies().SetPosition(o->body, toJolt(to), EActivation::DontActivate);
+    bodies().ActivateBodiesInAABox(bodies().GetTransformedShape(o->body).GetWorldSpaceBounds(), {}, {});
+}
+
+void Physics::setBelt(ObjectId id, glm::vec3 speed) {
+    Object* o = get(id);
+    if (!o) return;
+    o->desc.belt = speed;
+    AABox box = bodies().GetTransformedShape(o->body).GetWorldSpaceBounds();
+    box.ExpandBy(Vec3::sReplicate(0.2f));
+    bodies().ActivateBodiesInAABox(box, {}, {});
+}
+
+void Physics::loosen(ObjectId id) {
+    Object* o = get(id);
+    if (!o || o->desc.dynamic || o->shared) return;
+    if (o->mass <= 0) o->mass = material(o->desc.mat).density * shapeVolume(o->desc.shape, o->desc.size) * o->desc.fill;
+    regroup({{{id}, true}});
 }
 
 void Physics::settle(bool asleep) {
@@ -447,6 +495,12 @@ void Physics::step() {
         RVec3 p; Quat q;
         bi.GetPositionAndRotation(o.body, p, q);
         const Transform t{toGlm(p), toGlm(q)};
+        // Rubble that only sways or creeps is slowed a little, so the whole heap can go to sleep.
+        if ((o.debris || o.shared) && (!o.shared || shared_.at(o.body.GetIndexAndSequenceNumber()).front() == i)) {
+            Vec3 v, w;
+            bi.GetLinearAndAngularVelocity(o.body, v, w);
+            if (v.LengthSq() < 1 && w.LengthSq() < 2) bi.SetLinearAndAngularVelocity(o.body, v * 0.97f, w * 0.97f);
+        }
         o.curr = o.shared ? Transform{t.pos + t.rot * o.local.pos, t.rot * o.local.rot} : t;
         if (o.curr.pos.y < -30.0f && !o.shared && !o.pinned) remove(i); // fell out of the world
     }

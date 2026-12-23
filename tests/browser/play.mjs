@@ -6,7 +6,7 @@ await wait(500); const f=g.frames().find(f=>f.url().endsWith('/game')); await re
 const st=async()=>JSON.parse(await f.evaluate(()=>Module.ccall('fr_state','string',[],[])));
 const turn=(b,a)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const press=async(k,ms=150)=>{ await g.keyboard.down(k); await wait(ms); await g.keyboard.up(k); await wait(250); };
-await g.mouse.click(300,200); await wait(600);
+await g.mouse.click(300,200); await wait(600); await f.evaluate(()=>{Module.ccall('fr_scene',null,['string'],['yard']);Module.ccall('fr_unfreeze',null,[],[]);}); await wait(600);
 ok('cover closes on click', await f.$eval('#cover',e=>e.hidden));
 ok('pointer captured', await f.evaluate(()=>!!document.pointerLockElement));
 let a=await st(),c; 
@@ -15,13 +15,13 @@ a=c; await press('ArrowLeft',600); c=await st(); ok('left arrow turns left', tur
 a=c; await press('ArrowUp',400); c=await st(); ok('up arrow looks up', c.pitch>a.pitch+0.05); await press('ArrowDown',400);
 a=await st(); await g.mouse.move(400,200,{steps:6}); await wait(400); c=await st(); ok('trackpad turns right', turn(c.yaw,a.yaw)<-0.05, turn(c.yaw,a.yaw));
 await press('v'); ok('V third person',(await st()).third===1); await press('v'); ok('V back',(await st()).third===0);
-await press('q'); ok('Q spawns',(await st()).spawned===1);
+await press('z'); ok('Z spawns',(await st()).spawned===1);
 await wait(900); await press('ArrowDown',500);
-await press(']'); ok('] changes shape',(await st()).item===1); await press('['); await press('2'); ok('2 = steel',(await st()).material===1);
+await press(']'); ok('] changes shape',(await st()).item===1); await press('['); await press('2'); ok('2 = gravity gun',(await st()).tool===1); await g.mouse.wheel({deltaY:120}); await wait(500); ok('scroll = next tool',(await st()).tool===2); await press('q'); await wait(500); c=await st(); ok('Q opens the picker',c.menu===1&&c.picker===1); await g.screenshot({path:'picker.png'}); await press('5'); await wait(400); c=await st(); ok('5 in the picker takes the cutter',c.menu===0&&c.tool===4); ok('pointer back after the picker',await f.evaluate(()=>!!document.pointerLockElement)); await press('g'); await wait(300); ok('a tap on G changes nothing',(await st()).spawned>0); await press('3');
 await press('t'); ok('T slow',(await st()).slow===1); await press('t');
-await press('g'); await wait(400); c=await st(); ok('G resets',c.spawned===0);
+await press('g',2200); await wait(400); c=await st(); ok('holding G resets',c.spawned===0);
 await f.evaluate(()=>Module.ccall('fr_scene',null,['string'],['play'])); await wait(300);
-await press('3'); await press('q'); await wait(1500);
+await press('z'); await wait(1500);
 for(let i=0;i<16&&(await st()).held>4e9;i++){ await press('e'); if((await st()).held>4e9) await press('ArrowDown',40); }
 c=await st(); ok('E picks up',c.held>0&&c.held<4e9,c.held); 
 await press('f'); await wait(300); c=await st(); ok('F throws',!c.held||c.held>4e9,'moving '+c.moving);
