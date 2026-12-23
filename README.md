@@ -1,44 +1,49 @@
 # FRACTURE
 
-A destruction and physics sandbox for PC, written in C++ without a game engine.
+A destruction and physics sandbox that runs in the browser, written in C++ without a game engine and compiled to WebAssembly.
 This version is Stage 1: one test yard with real physics. **Nothing breaks yet**; destruction is Stage 2.
 
 To play, and for the controls, see [PLAY.txt](PLAY.txt).
 
 ## Build it
 
-You need CMake 3.24 or newer, Ninja, `glslangValidator`, and a C++20 compiler from the GCC family.
+You need Linux (on a Chromebook: the Linux development environment), CMake 3.24 or newer, Ninja, Python 3 and Emscripten 7.0.5.
 The other parts are downloaded at pinned versions the first time.
 
-Windows program, built on Ubuntu:
+    git clone https://github.com/emscripten-core/emsdk && emsdk/emsdk install 7.0.5 && emsdk/emsdk activate 7.0.5
+    source emsdk/emsdk_env.sh
+    emcmake cmake -S . -B build-web -G Ninja
+    ninja -C build-web
 
-    sudo apt install cmake ninja-build glslang-tools mingw-w64
-    cmake -S . -B build-win -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/mingw-w64.cmake
-    ninja -C build-win
-
-Linux program: the same without the toolchain option, with the X11 development packages that SDL lists.
-Building with Visual Studio has not been tried.
+The result is one file, `build-web/index.html`.
 
 ## Test it
 
-    ninja -C build && build/fracture_tests
+The simulation, with a normal C++20 compiler:
 
-`FRACTURE --validate` turns on Vulkan's error checking. `FRACTURE --capture folder` plays fixed scenes and saves pictures;
-set `FRACTURE_SHOTS=start,grab,throw` to choose some.
+    cmake -S . -B build -G Ninja && ninja -C build && build/fracture_tests
+
+The page, in Chrome, with real key presses inside a locked-down frame:
+
+    (cd tests/browser && npm install)
+    node tests/browser/srv.mjs &
+    node tests/browser/play.mjs
+
+`menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
 
 | Folder | What it does |
 | --- | --- |
-| `src/materials` | The eight materials: density, friction, bounce, look |
+| `web` | The page: loading screen, keyboard, trackpad, full screen |
+| `src/platform` | The few things the game asks of the page |
+| `src/materials` | The eight materials: density, friction, bounce, strength, look |
 | `src/physics` | Physics world on Jolt: objects, ropes, fixed 60 Hz steps |
+| `src/structure` | Load solver for buildings. Tested, not in the game yet |
+| `src/destruction` | Breaking and collapse. Not in the game yet |
 | `src/player` | Walking, jumping, crouching, both cameras |
 | `src/tools` | Picking up, throwing, spawning |
 | `src/game` | Main loop, test yard, screen display and menu |
-| `src/render` | Vulkan renderer |
+| `src/render` | WebGL 2 renderer |
 | `shaders` | Lighting, sky, generated material textures |
-| `tests` | Automatic physics tests |
-| `docs` | What was tested in each stage |
-| `licences` | Licences of the open-source parts |
-
-The simulation does not depend on the renderer, so it can be tested without a graphics card.
+| `tests` | Simulation tests; `tests/browser` plays the page |

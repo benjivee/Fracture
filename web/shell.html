@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<!--
+FRACTURE contains Jolt Physics, Dear ImGui, GLM, the Emscripten runtime (all MIT licence) and the Roboto font (Apache 2.0).
+JoltPhysics: Copyright 2021 Jorrit Rouwe
+DearImGui: Copyright (c) 2014-2026 Omar Cornut
+GLM: Copyright (c) 2005 - G-Truc Creation
+Emscripten: Copyright (c) 2010-2014 Emscripten authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FRACTURE</title>
+<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Walk around an industrial yard, pick up, throw, stack and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Realistic daylight look, played with a keyboard and trackpad.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#15181b;color:#f1f0ec;font:16px/1.5 Roboto,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+#canvas{display:block;width:100vw;height:100vh;outline:0;touch-action:none}
+#canvas.playing{cursor:none}
+#cover{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,5vw,64px);background:linear-gradient(to top,rgba(12,14,16,.94),rgba(12,14,16,.45) 60%,rgba(12,14,16,.15));cursor:pointer;overflow:auto}
+#cover[hidden]{display:none}
+h1{margin:0;font-size:clamp(44px,9vw,104px);line-height:.95;font-weight:800;letter-spacing:-.02em}
+#cover p{margin:10px 0 0;max-width:58ch}
+#go{align-self:flex-start;margin-top:22px;min-height:52px;padding:0 28px;border:0;border-radius:8px;background:#ff7a1a;color:#140b04;font-family:inherit;font-size:18px;font-weight:700;line-height:1;cursor:pointer}
+#go:disabled{background:#3a3f44;color:#c9ccce;cursor:default}
+#go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#bar{width:min(420px,100%);height:6px;margin-top:16px;border-radius:3px;background:#3a3f44;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#ff7a1a}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 24px;margin:24px 0 0;max-width:900px;font-size:15px}
+dl div{display:flex;gap:10px}dt{flex:none;width:92px;color:#ffb277;font-weight:600}dd{margin:0}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="FRACTURE game view"></canvas>
+<div id="cover">
+  <h1>FRACTURE</h1>
+  <p id="note">Loading the yard</p>
+  <div id="bar"><i></i></div>
+  <button id="go" disabled>Loading</button>
+  <dl>
+    <div><dt>W A S D</dt><dd>walk</dd></div>
+    <div><dt>Trackpad</dt><dd>look around</dd></div>
+    <div><dt>Arrow keys</dt><dd>also look around</dd></div>
+    <div><dt>E</dt><dd>pick up or drop</dd></div>
+    <div><dt>F or click</dt><dd>pick up, throw</dd></div>
+    <div><dt>Q</dt><dd>spawn an object</dd></div>
+    <div><dt>[ and ]</dt><dd>choose a shape</dd></div>
+    <div><dt>1 to 8</dt><dd>choose a material</dd></div>
+    <div><dt>V</dt><dd>first or third person</dd></div>
+    <div><dt>G</dt><dd>reset the yard</dd></div>
+    <div><dt>T</dt><dd>slow motion</dd></div>
+    <div><dt>M</dt><dd>menu, all settings</dd></div>
+  </dl>
+</div>
+<script>
+var Module = (() => {
+  const $ = id => document.getElementById(id), canvas = $('canvas'), cover = $('cover'), go = $('go'), note = $('note');
+  let ready = false, playing = false, want = false, broken = false;
+  const call = (name, ...a) => { const f = Module['_' + name]; if (ready && f) f(...a); };
+  const key = (code, down) => { if (ready) Module.ccall('fr_key', null, ['string', 'number'], [code, down]); };
+
+  // Holding the pointer can be refused. The game then follows the free pointer, and the arrow keys always work.
+  const capture = on => {
+    want = on;
+    canvas.classList.toggle('playing', on);
+    if (!on) { if (document.pointerLockElement) document.exitPointerLock(); return; }
+    try { const p = canvas.requestPointerLock({ unadjustedMovement: false }); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  };
+  const start = () => {
+    if (!ready || broken || playing) return;
+    playing = true;
+    cover.hidden = true;
+    canvas.focus();
+    call('fr_start');
+    capture(true);
+  };
+  cover.addEventListener('click', start);
+
+  // Esc lets go of the pointer before the game sees the key, so that opens the menu.
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && want && playing) { want = false; call('fr_menu', 1); } });
+
+  const ours = /^(Tab|Space|Arrow|Bracket|Quote|Slash|Backspace|F3$)/;
+  addEventListener('keydown', e => {
+    if (!playing) { if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement !== go) start(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;                  // leave browser shortcuts alone
+    if (ours.test(e.code)) e.preventDefault();
+    if (!e.repeat) key(e.code, 1);
+  });
+  addEventListener('keyup', e => key(e.code, 0));
+  addEventListener('blur', () => call('fr_blur'));
+  let lx = null, ly = null;
+  const place = e => call('fr_point', e.clientX, e.clientY);
+  canvas.addEventListener('pointermove', e => {
+    if (document.pointerLockElement) { call('fr_look', e.movementX, e.movementY); return; }
+    if (playing && lx !== null) call('fr_look', e.clientX - lx, e.clientY - ly);
+    lx = e.clientX; ly = e.clientY;
+    if (playing) place(e);
+  });
+  canvas.addEventListener('pointerleave', () => { lx = null; call('fr_point', -1, -1); });
+  canvas.addEventListener('pointerdown', e => {
+    if (!playing || e.button === 1) return;
+    canvas.focus();
+    if (!document.pointerLockElement) place(e);
+    if (want && !document.pointerLockElement) capture(true);         // try again: a click is needed for this
+    call('fr_button', e.button === 2 ? 1 : 0, 1);
+  });
+  addEventListener('pointerup', e => { if (e.button !== 1) call('fr_button', e.button === 2 ? 1 : 0, 0); });
+  addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('wheel', e => { e.preventDefault(); call('fr_wheel', -e.deltaY / (e.deltaMode ? 3 : 100)); }, { passive: false });
+  const fail = text => {
+    broken = true; playing = false;
+    cover.hidden = false; $('bar').hidden = true;
+    note.textContent = text; go.textContent = 'Reload'; go.disabled = false;
+    go.onclick = () => location.reload();
+    capture(false);
+  };
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics chip stopped responding. Reload to continue. If it happens again, stay on Low graphics.'); });
+
+  return {
+    canvas, captureMouse: capture, fail,
+    fullscreen: on => { const p = on ? document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }) : document.exitFullscreen(); p?.catch?.(() => {}); },
+    progress: p => {
+      $('bar').firstElementChild.style.width = p * 100 + '%';
+      if (p < 1) return;
+      ready = true;
+      $('bar').hidden = true;
+      note.textContent = 'A yard full of heavy things to pick up, throw and knock over. Buildings that break come next.';
+      go.disabled = false; go.textContent = 'Play';
+    },
+    print: t => console.log(t), printErr: t => console.warn(t),
+    onAbort: () => fail('The game stopped because of an error. Reload to start again.'),
+  };
+})();
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

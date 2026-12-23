@@ -3,7 +3,7 @@
 // at a fixed rate, independent of the display frame rate.
 #include "materials/materials.h"
 #include <Jolt/Jolt.h>
-#include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Core/JobSystem.h>
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayerInterfaceTable.h>
@@ -150,7 +150,7 @@ private:
     JPH::ObjectLayerPairFilterTable pairs_;
     std::unique_ptr<JPH::ObjectVsBroadPhaseLayerFilterTable> bpFilter_;
     std::unique_ptr<JPH::TempAllocatorImpl> temp_;
-    std::unique_ptr<JPH::JobSystemThreadPool> jobs_;
+    std::unique_ptr<JPH::JobSystem> jobs_;
     JPH::PhysicsSystem system_;
     std::vector<Object> objects_;
     std::vector<ObjectId> free_, limbo_;                     // limbo: numbers that may be reused from the next step

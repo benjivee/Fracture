@@ -10,7 +10,8 @@ struct Input {
     bool rotateHeld = false;
     // True only on the frame the key goes down:
     bool grab = false, throwIt = false, view = false, spawn = false, remove = false;
-    bool slow = false, reset = false, menu = false, back = false, stats = false, shot = false, fullscreen = false;
+    bool slow = false, reset = false, menu = false, stats = false;
+    int shape = 0;                               // next or previous shape to spawn
     int materialKey = -1;
 };
 } // namespace fr

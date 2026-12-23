@@ -1,0 +1,14 @@
+import {open,ready} from './lib.mjs'; import fs from 'fs';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+fs.copyFileSync(process.env.FRACTURE_PAGE||'build-web/index.html','/tmp/index.html');
+const {b,g}=await open('file:///tmp/index.html',1366,768); await ready(g); await g.mouse.click(700,300); await wait(800);
+const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
+await g.keyboard.press('m',{delay:200}); await wait(1200);
+const tab=async(x,n)=>{await g.mouse.move(x,95,{steps:3}); await wait(500); await g.mouse.down(); await wait(400); await g.mouse.up(); await wait(900); await g.screenshot({path:n+'.png'}); console.log(n,(await st()).page);};
+await tab(73,'m0'); await tab(160,'m1'); await tab(247,'m2'); await tab(332,'m3'); await tab(418,'m4');
+await tab(247,'m2'); await g.mouse.move(366,205,{steps:3}); await wait(600); await g.mouse.down(); await wait(500); await g.mouse.up(); await wait(1500);
+let c=await st(); console.log('High pressed: msaa',c.msaa,'scale',c.scale);
+await g.keyboard.press('m',{delay:200}); await wait(1500); console.log('stored', (await g.evaluate(()=>localStorage.getItem('fracture-settings'))).replace(/\n/g,', '));
+await g.evaluate(()=>Module.ccall('fr_scene',null,['string'],['steel'])); await wait(4000); await g.screenshot({path:'high.png'});
+await g.reload(); await ready(g); console.log('after reload msaa',(await st()).msaa);
+await b.close();

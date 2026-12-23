@@ -1,6 +1,6 @@
 #include "font_ttf.h"
 #include "game/app.h"
-#include <SDL3/SDL.h>
+#include "platform/web.h"
 #include <algorithm>
 #include <cstdio>
 #include <imgui.h>
@@ -94,7 +94,7 @@ void App::drawHud(float) {
         if (o) {
             const std::string name = objectName(o->desc);
             const float y = held == kNoObject ? mid.y + 24 : sz.y - 132;
-            const char* hint = held == kNoObject ? "E  pick up" : grabber_->straining() ? "Too heavy to lift cleanly   |   E  drop" : "Click  throw   |   Hold R  rotate   |   Wheel  distance   |   E  drop";
+            const char* hint = held == kNoObject ? "E  pick up" : grabber_->straining() ? "Too heavy to lift cleanly   |   E  drop" : "F  throw   |   Hold R  rotate   |   [ ]  distance   |   E  drop";
             const float wide = std::max(font_->CalcTextSizeA(19, FLT_MAX, 0, (name + "   " + mass(o->mass)).c_str()).x, font_->CalcTextSizeA(15, FLT_MAX, 0, hint).x) * 0.5f + 14;
             d->AddRectFilled({mid.x - wide, y - 7}, {mid.x + wide, y + 47}, col({0.03f, 0.035f, 0.04f, 1}, 0.62f), 7);
             centred(d, font_, 19, {mid.x, y}, col(kInk), name + "   " + mass(o->mass));
@@ -108,7 +108,7 @@ void App::drawHud(float) {
         d->AddRectFilled({a.x, a.y + 10}, {a.x + 3, b.y - 10}, col(kAccent), 2);
         d->AddText(font_, 18, {a.x + 18, a.y + 11}, col(kInk), sel.c_str());
         d->AddText(font_, 14, {a.x + 18, a.y + 36}, col(kQuiet), ("Q  spawn   |   " + info).c_str());
-        const char* keys = "Tab  menu     V  camera     F5  reset     T  slow motion";
+        const char* keys = "M  menu     V  camera     G  reset     T  slow motion";
         const ImVec2 ks = font_->CalcTextSizeA(14, 9999, 0, keys);
         d->AddRectFilled({sz.x - ks.x - 52, sz.y - 54}, {sz.x - 24, sz.y - 24}, col(kPanel, 0.62f), 7);
         d->AddText(font_, 14, {sz.x - ks.x - 38, sz.y - 47}, col(kInk, 0.85f), keys);
@@ -129,8 +129,8 @@ void App::drawHud(float) {
 void App::drawMenu() {
     const ImVec2 sz = ImGui::GetIO().DisplaySize;
     ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, sz, IM_COL32(4, 6, 9, 90));
-    ImGui::SetNextWindowPos({28, 28});
-    ImGui::SetNextWindowSize({470, sz.y - 56});
+    ImGui::SetNextWindowPos({12, 12});
+    ImGui::SetNextWindowSize({std::min(470.0f, sz.x - 24), sz.y - 24});
     ImGui::Begin("menu", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
     ImGui::PushFont(font_, 30);
     ImGui::TextUnformatted("FRACTURE");
@@ -198,18 +198,18 @@ void App::drawMenu() {
     } else if (page_ == Page::Graphics) {
         GraphicsSettings& g = user_.gfx;
         title("QUALITY");
-        struct Preset { const char* name; int msaa, shadow; bool ao; float scale; };
-        const Preset ps[] = {{"Low", 1, 1024, false, 0.75f}, {"Medium", 2, 2048, true, 1}, {"High", 4, 2048, true, 1}, {"Ultra", 8, 4096, true, 1}};
-        const float w = (full - 24) / 4;
-        for (int i = 0; i < 4; ++i) {
+        struct Preset { const char* name; int msaa, shadow; bool ao, fine; float scale; };
+        const Preset ps[] = {{"Low", 1, 1024, false, false, 0.8f}, {"Medium", 2, 1024, false, true, 1}, {"High", 4, 2048, true, true, 1}};
+        const float w = (full - 16) / 3;
+        for (int i = 0; i < 3; ++i) {
             if (i) ImGui::SameLine(0, 8);
             const int ms = std::min(ps[i].msaa, renderer_->maxMsaa());
-            const bool on = g.msaa == ms && g.shadowSize == ps[i].shadow && g.ambientOcclusion == ps[i].ao && g.renderScale == ps[i].scale;
-            if (choice(ps[i].name, on, {w, 0})) { g.msaa = ms; g.shadowSize = ps[i].shadow; g.ambientOcclusion = ps[i].ao; g.renderScale = ps[i].scale; }
+            const bool on = g.msaa == ms && g.shadowSize == ps[i].shadow && g.ambientOcclusion == ps[i].ao && g.fine == ps[i].fine && g.renderScale == ps[i].scale;
+            if (choice(ps[i].name, on, {w, 0})) { g.msaa = ms; g.shadowSize = ps[i].shadow; g.ambientOcclusion = ps[i].ao; g.fine = ps[i].fine; g.renderScale = ps[i].scale; }
         }
         title("EDGE SMOOTHING");
-        const std::pair<const char*, int> aa[] = {{"Off", 1}, {"2x", 2}, {"4x", 4}, {"8x", 8}};
-        for (int i = 0; i < 4; ++i) {
+        const std::pair<const char*, int> aa[] = {{"Basic", 1}, {"2x", 2}, {"4x", 4}};
+        for (int i = 0; i < 3; ++i) {
             if (i) ImGui::SameLine(0, 8);
             ImGui::BeginDisabled(aa[i].second > renderer_->maxMsaa());
             ImGui::PushID(i);
@@ -218,24 +218,25 @@ void App::drawMenu() {
             ImGui::EndDisabled();
         }
         title("SHADOW DETAIL");
-        const std::pair<const char*, int> sh[] = {{"Standard", 1024}, {"Sharp", 2048}, {"Very sharp", 4096}};
-        for (int i = 0; i < 3; ++i) {
+        const std::pair<const char*, int> sh[] = {{"Standard", 1024}, {"Sharp", 2048}};
+        for (int i = 0; i < 2; ++i) {
             if (i) ImGui::SameLine(0, 8);
-            if (choice(sh[i].first, g.shadowSize == sh[i].second, {(full - 16) / 3, 0})) g.shadowSize = sh[i].second;
+            if (choice(sh[i].first, g.shadowSize == sh[i].second, {(full - 8) / 2, 0})) g.shadowSize = sh[i].second;
         }
         ImGui::Dummy({0, 4});
         ImGui::Checkbox("Contact shading", &g.ambientOcclusion);
         ImGui::SameLine(full * 0.5f);
-        ImGui::Checkbox("Limit to screen rate", &g.vsync);
+        ImGui::Checkbox("Fine textures", &g.fine);
         ImGui::Checkbox("Show FPS", &user_.showStats);
         ImGui::SameLine(full * 0.5f);
-        bool fs = user_.fullscreen;
-        if (ImGui::Checkbox("Full screen", &fs)) setFullscreen(fs);
-        slider("Render scale", &g.renderScale, 0.5f, 1.5f, "%.2f x", 1.0f);
+        bool fs = web::isFullscreen();
+        if (ImGui::Checkbox("Full screen", &fs)) web::fullscreen(fs);
+        ImGui::Checkbox("Keep it smooth: lower the sharpness when it is slow", &user_.autoScale);
+        slider("Sharpness", &g.renderScale, 0.4f, 1.0f, "%.2f x", 0.8f);
         slider("Brightness", &g.brightness, 0.4f, 2.0f, "%.2f x", 1.0f);
         slider("Glow", &g.bloom, 0.0f, 0.4f, "%.2f", 0.10f);
         slider("Field of view", &user_.fov, 55, 110, "%.0f", 75);
-        ImGui::TextColored(kQuiet, "%s", renderer_->gpuName());
+        ImGui::TextColored(kQuiet, "%s", renderer_->gpuName().c_str());
     } else if (page_ == Page::World) {
         title("TIME OF DAY");
         char label[32];
@@ -255,16 +256,16 @@ void App::drawMenu() {
     } else {
         title("CONTROLS");
         const std::pair<const char*, const char*> keys[] = {
-            {"W A S D", "Walk"}, {"Shift", "Sprint"}, {"Ctrl or C", "Crouch"}, {"Space", "Jump"}, {"V", "First or third person"},
-            {"E or right click", "Pick up, drop"}, {"Left click", "Pick up, throw"}, {"Hold R + mouse", "Rotate held object"},
-            {"Mouse wheel", "Distance, or choose shape"}, {"1 to 8", "Choose material"}, {"Q", "Spawn"}, {"X", "Delete object"},
-            {"T", "Slow motion"}, {"F5", "Reset the yard"}, {"F3", "Show or hide FPS"}, {"F11", "Full screen"}, {"F12", "Save a picture"}, {"Tab or Esc", "Menu"}};
+            {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"C", "Crouch"}, {"Space", "Jump"},
+            {"V", "First or third person"}, {"E", "Pick up, drop"}, {"F or click", "Pick up, throw"}, {"Hold R + look", "Rotate what you hold"},
+            {"[ ] or scroll", "Distance, or choose shape"}, {"1 to 8", "Choose material"}, {"Q", "Spawn"}, {"X", "Delete object"},
+            {"T", "Slow motion"}, {"G", "Reset the yard"}, {"H", "Show or hide FPS"}, {"M, Tab or Esc", "Menu"}};
         for (const auto& [k, v] : keys) {
             ImGui::TextColored(kAccent, "%s", k);
             ImGui::SameLine(170);
             ImGui::TextUnformatted(v);
         }
-        title("MOUSE");
+        title("LOOKING AROUND");
         slider("Sensitivity", &user_.sensitivity, 0.1f, 4.0f, "%.2f x", 1.0f);
         ImGui::Checkbox("Invert up and down", &user_.invertY);
     }
@@ -273,7 +274,7 @@ void App::drawMenu() {
     const float half = (ImGui::GetContentRegionAvail().x - 8) / 2;
     if (choice("Continue", true, {half, 0})) setMenu(false);
     ImGui::SameLine(0, 8);
-    if (choice("Quit to desktop", false, {half, 0})) running_ = false;
+    if (choice(web::isFullscreen() ? "Leave full screen" : "Full screen", false, {half, 0})) web::fullscreen(!web::isFullscreen());
     ImGui::End();
 }
 } // namespace fr

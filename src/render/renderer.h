@@ -1,13 +1,11 @@
 #pragma once
-// Draws one frame: sun shadows, surface depth, contact shading, lit surfaces, sky, glass, bloom, film look.
+// Draws one frame with WebGL 2: sun shadows, contact shading, lit surfaces, sky, glass, glow, film look.
+// Everything costly can be turned down, because the game has to run on small integrated graphics chips.
 #include "render/meshes.h"
-#include "render/vk.h"
+#include <GLES3/gl3.h>
 #include <array>
 #include <glm/gtc/quaternion.hpp>
-#include <memory>
-#include <optional>
-
-struct SDL_Window;
+#include <string>
 
 namespace fr {
 
@@ -27,12 +25,12 @@ struct DrawItem {
 };
 
 struct GraphicsSettings {
-    int msaa = 4;             // 1, 2, 4 or 8 samples
-    int shadowSize = 2048;
-    bool ambientOcclusion = true;
+    int msaa = 1;             // 1, 2 or 4 samples
+    int shadowSize = 1024;
+    bool ambientOcclusion = false;
+    bool fine = false;        // softer shadows and textures blended from three sides
     float bloom = 0.10f;
-    float renderScale = 1.0f;
-    bool vsync = true;
+    float renderScale = 0.8f;
     float brightness = 1.0f;
     bool operator==(const GraphicsSettings&) const = default;
 };
@@ -49,70 +47,43 @@ struct FrameStats { int drawn = 0, total = 0; };
 
 class Renderer {
 public:
-    Renderer(SDL_Window* window, const GraphicsSettings& s, bool validate);
-    ~Renderer();
-    void apply(const GraphicsSettings& s);
-    void draw(const FrameView& view, const std::vector<DrawItem>& items);   // call after ImGui::Render()
-    void requestScreenshot(std::string path) { shotPath_ = std::move(path); }
-    void resized() { rebuild_ = true; }
-    const char* gpuName() const { return dev_.props.deviceName; }
-    int maxMsaa() const;
-    int validationMessages() const { return dev_.validationMessages; }
+    explicit Renderer(const GraphicsSettings& s);          // needs a current WebGL 2 context
+    float prepare();                                       // does a little start-up work; 1 when ready
+    void apply(const GraphicsSettings& s) { set_ = s; }
+    void draw(const FrameView& view, const std::vector<DrawItem>& items, int width, int height);  // after ImGui::Render()
+    const std::string& gpuName() const { return gpu_; }
+    int maxMsaa() const { return maxMsaa_; }
     FrameStats stats() const { return stats_; }
 
 private:
-    static constexpr int kFrames = 2, kMaxItems = 16384, kBloom = 6, kCascades = 4;
-    struct Batch { MeshId mesh; uint32_t first, count; };
-    struct PerFrame {
-        VkCommandPool pool; VkCommandBuffer cb; VkFence fence; VkSemaphore acquired;
-        Buffer uniform, instances; VkDescriptorSet set;
-    };
-    void makeSwapchain();
-    void dropSwapchain();
-    void makeTargets();
-    void dropTargets();
-    void makePipelines();
-    void dropPipelines();
+    static constexpr int kMaxItems = 16384, kBloom = 5, kCascades = 3, kSurfaces = 15, kTexture = 512;
+    struct Batch { MeshId mesh; int first, count; };
+    struct Target { GLuint tex = 0, fbo = 0; int w = 0, h = 0; };
+    GLuint program(const char* vert, const char* frag, const std::string& defines = "");
+    Target target(int w, int h, GLenum internal, int mips = 1);
+    void drop(Target& t);
+    void resize(int w, int h);
     void makeShadowMap();
-    void makeMaterialTextures();
-    void writeSets();
+    void pass(GLuint prog, GLuint fbo, int w, int h, glm::ivec4 p = {});
+    void drawBatches(const std::vector<Batch>& b);
     void updateSun(glm::vec3 dir);
-    void drawBatches(VkCommandBuffer cb, const std::vector<Batch>& b);
-    void fullscreen(VkCommandBuffer cb, VkPipeline p, VkImageView target, VkExtent2D size, VkDescriptorSet src = VK_NULL_HANDLE, bool load = false);
-    void push(VkCommandBuffer cb, glm::ivec4 i, glm::vec4 f = {});
-    VkDescriptorSet sourceSet(VkImageView view);
-    void saveShot();
 
-    SDL_Window* window_;
-    Device dev_;
-    GraphicsSettings set_;
-    std::array<PerFrame, kFrames> frames_{};
-    int frame_ = 0;
-
-    VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
-    std::vector<VkImage> swapImages_;
-    std::vector<VkSemaphore> rendered_;
-    VkExtent2D size_{}, render_{};
-    bool rebuild_ = false;
-
-    Image depth_, normals_, ao_, aoRaw_, hdr_, msColor_, msDepth_, bloom_, final_, shadow_, sky_, albedo_, detail_;
-    Buffer vertices_, indices_;
+    GraphicsSettings set_, built_;
+    std::string gpu_;
+    int maxMsaa_ = 1, step_ = 0, width_ = 0, height_ = 0, rw_ = 0, rh_ = 0, frame_ = 0;
+    GLenum hdrFormat_ = GL_R11F_G11F_B10F;
+    GLuint meshVao_ = 0, emptyVao_ = 0, vertices_ = 0, indices_ = 0, instances_ = 0, uniforms_ = 0;
     MeshRange ranges_[static_cast<int>(MeshId::Count)];
-
-    VkDescriptorSetLayout frameLayout_ = VK_NULL_HANDLE, sourceLayout_ = VK_NULL_HANDLE, genLayout_ = VK_NULL_HANDLE;
-    VkDescriptorPool pool_ = VK_NULL_HANDLE, sourcePool_ = VK_NULL_HANDLE;
-    VkPipelineLayout layout_ = VK_NULL_HANDLE;
-    VkSampler linear_, clamp_, nearest_, shadowSampler_, skySampler_;
-    VkPipeline pShadow_{}, pDepth_{}, pOpaque_{}, pGlass_{}, pSky_{}, pSkyLut_{}, pAo_{}, pAoBlur_{}, pBloomDown_{}, pBloomUp_{}, pFinal_{};
-    std::vector<VkDescriptorSet> bloomSets_;
-    VkDescriptorSet hdrSet_{}, aoSet_{};
-
-    glm::vec3 sunDir_{0}, sunColor_{1};
-    glm::vec3 sh_[9]{};
+    GLuint albedo_ = 0, detail_ = 0, noise_ = 0, shadow_ = 0, shadowFbo_[kCascades]{}, materialFbo_ = 0;
+    GLuint msFbo_ = 0, msColor_ = 0, msDepth_ = 0, sceneFbo_ = 0, sceneDepth_ = 0, preFbo_ = 0, preDepth_ = 0, normals_ = 0;
+    Target sky_, cloud_, hdr_, aoRaw_, ao_;
+    std::vector<Target> bloom_;
+    GLuint pMaterials_ = 0, pDepth_ = 0, pPrepass_ = 0, pForward_[2]{}, pSky_ = 0, pSkyLut_ = 0, pSkyBake_ = 0, pAo_ = 0, pAoBlur_ = 0, pBloom_ = 0, pFinal_ = 0;
+    glm::mat4 cascade_[kCascades]{};
+    float cascadeTexel_[kCascades]{};
+    glm::vec3 sunDir_{0}, sunColor_{1}, sh_[9]{};
     float exposure_ = 0.2f;
     bool skyDirty_ = true;
-    std::string shotPath_;
-    Buffer shot_;
     FrameStats stats_;
 };
 } // namespace fr

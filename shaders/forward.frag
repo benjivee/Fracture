@@ -1,17 +1,15 @@
-#version 460
-#extension GL_GOOGLE_include_directive : require
-#include "common.glsl"
-layout(location = 0) in vec3 vWorld;
-layout(location = 1) in vec3 vNormal;
-layout(location = 2) in vec3 vLocal;
-layout(location = 3) in vec3 vLocalN;
-layout(location = 4) flat in int vId;
-layout(location = 0) out vec4 oColor;
+in vec3 vWorld;
+in vec3 vNormal;
+in vec3 vLocal;
+in vec3 vLocalN;
+flat in vec4 vRot, vSize, vTint, vMisc;
+flat in float vRound;
+out vec4 oColor;
 
 float sunShadow(vec3 world, vec3 n, float ndl) {
     float dist = dot(world - F.cam.xyz, F.camFwd.xyz);
-    int c = dist < F.splits.x ? 0 : dist < F.splits.y ? 1 : dist < F.splits.z ? 2 : 3;
-    if (dist > F.splits.w) return 1.0;
+    int c = dist < F.splits.x ? 0 : dist < F.splits.y ? 1 : 2;
+    if (dist > F.splits.z) return 1.0;
     float texel = F.texel[c];
     vec3 p = world + n * texel * (1.2 + 2.2 * (1.0 - ndl));
     vec4 q = F.shadow[c] * vec4(p, 1.0);
@@ -19,12 +17,12 @@ float sunShadow(vec3 world, vec3 n, float ndl) {
     float px = 1.0 / F.opts.w, spread = clamp(0.022 / texel, 1.0, 2.6);
     float ang = ign(gl_FragCoord.xy) * 6.2831853, sum = 0.0;
     mat2 r = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
-    for (int i = 0; i < 12; ++i) {
-        float t = float(i) * 2.3999632, m = sqrt((float(i) + 0.5) / 12.0);
-        sum += texture(shadowMap, vec4(uv + r * vec2(cos(t), sin(t)) * m * spread * px, float(c), q.z));
+    for (int i = 0; i < SHADOW_TAPS; ++i) {
+        float t = float(i) * 2.3999632, m = sqrt((float(i) + 0.5) / float(SHADOW_TAPS));
+        sum += texture(shadowMap, vec4(uv + r * vec2(cos(t), sin(t)) * m * spread * px, float(c), q.z * 0.5 + 0.5));
     }
-    float fade = smoothstep(F.splits.w * 0.85, F.splits.w, dist);
-    return mix(sum / 12.0, 1.0, fade);
+    float fade = smoothstep(F.splits.z * 0.85, F.splits.z, dist);
+    return mix(sum / float(SHADOW_TAPS), 1.0, fade);
 }
 vec3 skyLight(vec3 n) {
     vec3 r = F.sh[0].rgb * 0.282095 + F.sh[1].rgb * 0.488603 * n.y + F.sh[2].rgb * 0.488603 * n.z + F.sh[3].rgb * 0.488603 * n.x
@@ -41,34 +39,36 @@ void addAxis(float w, vec2 uv, vec2 dx, vec2 dy, vec3 T, vec3 B, float layer, in
     bump += (T * (d.x * 2.0 - 1.0) + B * (d.y * 2.0 - 1.0)) * w;
 }
 void main() {
-    Instance I = inst[vId];
-    bool glass = P.i.y == 1;
+    bool glass = Pi.y == 1;
     vec3 N = normalize(vNormal), V = normalize(F.cam.xyz - vWorld);
     if (glass && dot(N, V) < 0.0) N = -N;
     vec3 geoN = N;
 
     // Project the texture from three sides, in metres, so nothing ever stretches.
     vec3 w = pow(abs(normalize(vLocalN)), vec3(8.0)); w /= w.x + w.y + w.z;
+#ifdef LOW
+    w = w.x > max(w.y, w.z) ? vec3(1, 0, 0) : w.y > w.z ? vec3(0, 1, 0) : vec3(0, 0, 1);
+#endif
     vec3 lp = vLocal * 0.5;                    // one texture tile covers 2 m
     vec3 dx = dFdx(lp), dy = dFdy(lp);
-    float off = I.misc.y;
+    float off = vMisc.y;
     vec2 shift = vec2(off, 0.0625 + floor(off * 16.0) * 0.125); // centres boards on planks, varies per object
     vec4 alb = vec4(0), det = vec4(0); vec3 bump = vec3(0);
-    float layer = I.size.w;
+    float layer = vSize.w;
     addAxis(w.x, lp.zy + shift, dx.zy, dy.zy, vec3(0, 0, 1), vec3(0, 1, 0), layer, alb, det, bump);
     addAxis(w.y, lp.zx + shift, dx.zx, dy.zx, vec3(0, 0, 1), vec3(1, 0, 0), layer, alb, det, bump);
     addAxis(w.z, lp.xy + shift, dx.xy, dy.xy, vec3(1, 0, 0), vec3(0, 1, 0), layer, alb, det, bump);
-    N = normalize(N + rotate(I.rot, bump) * (glass ? 0.0 : 1.0));
+    N = normalize(N + rotate(vRot, bump) * (glass ? 0.0 : 1.0));
 
     float bare = (layer == 10.0 || layer == 12.0) ? 1.0 - smoothstep(0.02, 0.10, alb.a) : 0.0; // chipped paint shows rust
-    vec3 albedo = mix(alb.rgb * I.tint.rgb, alb.rgb, bare);
-    float metal = I.tint.w;
-    float rough = clamp(det.z * I.misc.x, 0.045, 1.0);
+    vec3 albedo = mix(alb.rgb * vTint.rgb, alb.rgb, bare);
+    float metal = vTint.w;
+    float rough = clamp(det.z * vMisc.x, 0.045, 1.0);
 
     // Large, soft variation in world space hides repetition; grime gathers low down.
-    float broad = fbm(vWorld.xz * 0.23 + vWorld.y * 0.31);
+    float broad = texture(noiseTex, vWorld.xz * 0.0145 + vWorld.y * 0.02).r;
     if (!glass) albedo *= 0.80 + 0.40 * broad;
-    if (layer == 0.0) albedo *= 1.0 - 0.22 * smoothstep(0.55, 0.0, vWorld.y) * smoothstep(0.25, 0.75, fbm(vWorld.xz * 1.9 + vWorld.y));
+    if (layer == 0.0) albedo *= 1.0 - 0.22 * smoothstep(0.55, 0.0, vWorld.y) * smoothstep(0.25, 0.75, texture(noiseTex, vWorld.xz * 0.12 + vWorld.y * 0.06).r);
 
     float ao = det.w;
     if (F.opts.x > 0.5 && !glass) ao *= texture(aoTex, gl_FragCoord.xy * F.screen.zw).r;
@@ -96,7 +96,7 @@ void main() {
     vec3 refl = textureLod(skyTex, skyUV(R), sqrt(rough) * 6.5).rgb;
     if (R.y < 0.1) refl = mix(refl, (skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI) * vec3(0.17, 0.155, 0.13), smoothstep(0.1, -0.25, R.y));
     c += refl * Fe * mix(1.0, env.x, 0.35) * specAO;
-    c += albedo * I.misc.z;
+    c += albedo * vMisc.z;
 
     // Haze thickens with distance and thins with height.
     vec3 ray = vWorld - F.cam.xyz;
@@ -108,12 +108,12 @@ void main() {
     if (glass) {
         float fres = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
         // Thick edges look green, as real glass does.
-        vec3 inside = I.size.xyz * 0.5 - abs(vLocal);
+        vec3 inside = vSize.xyz * 0.5 - abs(vLocal);
         float lo = min(inside.x, min(inside.y, inside.z)), hi = max(inside.x, max(inside.y, inside.z)), second = inside.x + inside.y + inside.z - lo - hi;
-        float edge = I.pos.w > 0.0 ? smoothstep(0.016, 0.004, second) : 0.0;
+        float edge = vRound > 0.0 ? smoothstep(0.016, 0.004, second) : 0.0;
         vec3 body = (skyLight(N) / PI + F.sunColor.rgb * NoL * shadow * 0.06) * mix(vec3(0.16, 0.24, 0.21), vec3(0.20, 0.55, 0.42), edge);
         alpha = clamp(mix(0.13, 0.62, edge) + fres, 0.0, 1.0);
-        c = refl * fres + sunSpec * F.sunColor.rgb * NoL * shadow + body * (alpha - fres * 0.5) + albedo * I.misc.z * 0.3;
+        c = refl * fres + sunSpec * F.sunColor.rgb * NoL * shadow + body * (alpha - fres * 0.5) + albedo * vMisc.z * 0.3;
     }
     c = mix(c, fogColor * alpha, fog);
     if (any(isnan(c))) c = vec3(0.0);       // one bad pixel would spread through the glow

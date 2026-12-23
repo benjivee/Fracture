@@ -1,11 +1,7 @@
-#version 460
-// Generates every surface texture on the graphics card at start-up. All patterns tile.
-// One tile is 2 m wide.
-layout(local_size_x = 8, local_size_y = 8) in;
-layout(set = 0, binding = 0, rgba8) writeonly uniform image2DArray outAlbedo;
-layout(set = 0, binding = 1, rgba8) writeonly uniform image2DArray outDetail;
-layout(push_constant) uniform Push { ivec4 i; vec4 f; } P; // i.x layer, i.y size
-
+// Paints every surface texture on the graphics chip at start-up. All patterns tile. One tile is 2 m wide.
+uniform ivec4 Pi;                            // x layer, y size
+layout(location = 0) out vec4 outAlbedo;
+layout(location = 1) out vec4 outDetail;
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 71.7)); }
 float n(vec2 uv, vec2 f, float seed) {       // value noise that repeats every tile
@@ -28,7 +24,7 @@ vec3 cells(vec2 uv, float f, float seed) {   // nearest, second nearest, cell id
 }
 struct S { vec3 c; float h; float r; };      // colour, height in millimetres, roughness
 S surf(vec2 uv) {
-    int L = P.i.x; S s;
+    int L = Pi.x; S s;
     if (L == 0) {                            // concrete
         float big = fb(uv, vec2(3), 5, 1.0), fine = fb(uv, vec2(64), 4, 2.0);
         vec3 pit = cells(uv, 42.0, 3.0); float hole = smoothstep(0.16, 0.05, pit.x) * step(0.72, pit.z);
@@ -93,12 +89,12 @@ S surf(vec2 uv) {
     return s;
 }
 void main() {
-    ivec2 id = ivec2(gl_GlobalInvocationID.xy); float px = 1.0 / float(P.i.y); vec2 uv = (vec2(id) + 0.5) * px;
+    float px = 1.0 / float(Pi.y); vec2 uv = gl_FragCoord.xy * px;
     S s = surf(uv); float hx = surf(fract(uv + vec2(px, 0))).h, hy = surf(fract(uv + vec2(0, px))).h;
     float mm = 2000.0 * px;                  // millimetres per pixel
     vec2 g = clamp(-vec2(hx - s.h, hy - s.h) / mm, -1.0, 1.0);
     float cav = clamp(1.0 - 0.10 * max(0.0, (hx + hy) * 0.5 - s.h), 0.55, 1.0);
-    float ht = (P.i.x == 10 || P.i.x == 12) ? 1.0 - smoothstep(0.5, 0.7, s.r) : clamp(s.h / 32.0, 0.0, 1.0);
-    imageStore(outAlbedo, ivec3(id, P.i.x), vec4(sqrt(clamp(s.c, 0.0, 1.0)), ht));
-    imageStore(outDetail, ivec3(id, P.i.x), vec4(g * 0.5 + 0.5, s.r, cav));
+    float ht = (Pi.x == 10 || Pi.x == 12) ? 1.0 - smoothstep(0.5, 0.7, s.r) : clamp(s.h / 32.0, 0.0, 1.0);
+    outAlbedo = vec4(sqrt(clamp(s.c, 0.0, 1.0)), ht);
+    outDetail = vec4(g * 0.5 + 0.5, s.r, cav);
 }

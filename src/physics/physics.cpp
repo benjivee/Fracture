@@ -1,6 +1,7 @@
 #include "physics/physics.h"
 #include "destruction/patterns.h"
 #include <Jolt/Core/Factory.h>
+#include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
@@ -17,7 +18,6 @@
 #include <Jolt/RegisterTypes.h>
 #include <algorithm>
 #include <cmath>
-#include <thread>
 #include <tuple>
 #include <utility>
 
@@ -227,10 +227,9 @@ Physics::Physics() : bpLayers_((joltInit(), layer::Count), 2), pairs_(layer::Cou
     pairs_.EnableCollision(layer::Moving, layer::Player);
     pairs_.EnableCollision(layer::Moving, layer::Held);
     bpFilter_ = std::make_unique<ObjectVsBroadPhaseLayerFilterTable>(bpLayers_, 2, pairs_, layer::Count);
-    temp_ = std::make_unique<TempAllocatorImpl>(64 * 1024 * 1024);
-    const int threads = std::clamp(static_cast<int>(std::thread::hardware_concurrency()) - 1, 1, 12);
-    jobs_ = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, threads);
-    system_.Init(10240, 0, 65536, 20480, bpLayers_, *bpFilter_, pairs_);
+    temp_ = std::make_unique<TempAllocatorImpl>(48 * 1024 * 1024);
+    jobs_ = std::make_unique<JobSystemSingleThreaded>(cMaxPhysicsJobs);   // web pages like this one get a single thread
+    system_.Init(6000, 0, 24000, 12000, bpLayers_, *bpFilter_, pairs_);
     // Tighter than the defaults, because loose tolerances topple walls made of small bricks.
     JPH::PhysicsSettings ps = system_.GetPhysicsSettings();
     ps.mPenetrationSlop = 0.004f;

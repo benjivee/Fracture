@@ -1,0 +1,1 @@
+{ "name": "fracture-browser-tests", "private": true, "type": "module", "dependencies": { "puppeteer-core": "*" } }

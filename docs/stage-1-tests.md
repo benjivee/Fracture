@@ -1,4 +1,4 @@
-# Stage 1 test report (0.1.0, 2026-12-23)
+# Stage 1 test report: Windows build 0.1.0, 2026-12-23 (retired, kept for the record)
 
 ## Passed
 - 16 automatic tests (730 checks) on the Linux and the Windows builds: mass from density, falling speed, bounce and friction,

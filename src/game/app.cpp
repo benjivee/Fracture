@@ -1,29 +1,25 @@
 #include "game/app.h"
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_vulkan.h>
+#include "platform/web.h"
 #include <algorithm>
 #include <cmath>
-#include <fstream>
+#include <cstdio>
+#include <emscripten.h>
 #include <glm/gtx/quaternion.hpp>
 #include <imgui.h>
-#include <imgui_impl_sdl3.h>
-#include <imgui_impl_vulkan.h>
+#include <imgui_impl_opengl3.h>
+#include <sstream>
 
 namespace fr {
 
-App::App(const Options& o) : opt_(o) {
-    if (!SDL_Init(SDL_INIT_VIDEO)) throw std::runtime_error(SDL_GetError());
-    if (char* p = SDL_GetPrefPath("FRACTURE", "FRACTURE")) { prefDir_ = p; SDL_free(p); }
-    if (opt_.captureDir.empty()) load();
-    window_ = SDL_CreateWindow("FRACTURE", o.width, o.height, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-    if (!window_) throw std::runtime_error("FRACTURE needs a graphics card and driver with Vulkan 1.3. Please update your graphics driver, then try again.\n\nDetails: " + std::string(SDL_GetError()));
-    SDL_SetWindowMinimumSize(window_, 960, 540);
-
+App::App() {
+    load();
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
+    ImGui::GetIO().LogFilename = nullptr;
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     styleUi();
-    ImGui_ImplSDL3_InitForVulkan(window_);
-    renderer_ = std::make_unique<Renderer>(window_, user_.gfx, o.validate);
+    renderer_ = std::make_unique<Renderer>(user_.gfx);
+    ImGui_ImplOpenGL3_Init("#version 300 es");
     user_.gfx.msaa = std::min(user_.gfx.msaa, renderer_->maxMsaa());
 
     physics_ = std::make_unique<Physics>();
@@ -32,62 +28,42 @@ App::App(const Options& o) : opt_(o) {
     reset();
     message_.clear();
     messageTime_ = 0;
-    if (user_.fullscreen) setFullscreen(true);
-    setMenu(false);
-}
-
-App::~App() {
-    if (opt_.captureDir.empty()) save();
-    grabber_.reset();
-    player_.reset();
-    physics_.reset();
-    renderer_.reset();
-    ImGui_ImplSDL3_Shutdown();
-    ImGui::DestroyContext();
-    SDL_DestroyWindow(window_);
 }
 
 void App::load() {
-    std::ifstream f(prefDir_ + "settings.txt");
+    std::istringstream f(web::load("fracture-settings"));
     std::string key;
     float v = 0;
     while (f >> key >> v) {
         GraphicsSettings& g = user_.gfx;
-        if (key == "msaa") g.msaa = v >= 8 ? 8 : v >= 4 ? 4 : v >= 2 ? 2 : 1;
-        else if (key == "shadow_size") g.shadowSize = v >= 4096 ? 4096 : v >= 2048 ? 2048 : 1024;
+        if (key == "msaa") g.msaa = v >= 4 ? 4 : v >= 2 ? 2 : 1;
+        else if (key == "shadow_size") g.shadowSize = v >= 2048 ? 2048 : 1024;
         else if (key == "ambient_occlusion") g.ambientOcclusion = v > 0;
+        else if (key == "fine") g.fine = v > 0;
         else if (key == "bloom") g.bloom = std::clamp(v, 0.0f, 0.4f);
-        else if (key == "render_scale") g.renderScale = std::clamp(v, 0.5f, 1.5f);
-        else if (key == "vsync") g.vsync = v > 0;
+        else if (key == "render_scale") g.renderScale = std::clamp(v, 0.4f, 1.0f);
         else if (key == "brightness") g.brightness = std::clamp(v, 0.4f, 2.0f);
+        else if (key == "auto_scale") user_.autoScale = v > 0;
         else if (key == "fov") user_.fov = std::clamp(v, 55.0f, 110.0f);
         else if (key == "sensitivity") user_.sensitivity = std::clamp(v, 0.1f, 4.0f);
         else if (key == "show_stats") user_.showStats = v > 0;
         else if (key == "invert_y") user_.invertY = v > 0;
-        else if (key == "fullscreen") user_.fullscreen = v > 0;
     }
 }
 void App::save() const {
-    std::ofstream f(prefDir_ + "settings.txt");
+    std::ostringstream f;
     const GraphicsSettings& g = user_.gfx;
-    f << "msaa " << g.msaa << "\nshadow_size " << g.shadowSize << "\nambient_occlusion " << g.ambientOcclusion << "\nbloom " << g.bloom
-      << "\nrender_scale " << g.renderScale << "\nvsync " << g.vsync << "\nbrightness " << g.brightness << "\nfov " << user_.fov
-      << "\nsensitivity " << user_.sensitivity << "\nshow_stats " << user_.showStats << "\ninvert_y " << user_.invertY
-      << "\nfullscreen " << user_.fullscreen << "\n";
+    f << "msaa " << g.msaa << "\nshadow_size " << g.shadowSize << "\nambient_occlusion " << g.ambientOcclusion << "\nfine " << g.fine << "\nbloom " << g.bloom
+      << "\nrender_scale " << g.renderScale << "\nbrightness " << g.brightness << "\nauto_scale " << user_.autoScale << "\nfov " << user_.fov
+      << "\nsensitivity " << user_.sensitivity << "\nshow_stats " << user_.showStats << "\ninvert_y " << user_.invertY << "\n";
+    web::store("fracture-settings", f.str());
 }
 
 void App::setMenu(bool open) {
+    if (menu_ && !open) save();
     menu_ = open;
-    SDL_SetWindowRelativeMouseMode(window_, !open && focused_);
-    if (open) {
-        int w = 0, h = 0;
-        SDL_GetWindowSize(window_, &w, &h);
-        SDL_WarpMouseInWindow(window_, static_cast<float>(w) * 0.25f, static_cast<float>(h) * 0.5f);
-    }
-}
-void App::setFullscreen(bool on) {
-    user_.fullscreen = on;
-    SDL_SetWindowFullscreen(window_, on);
+    releaseKeys();
+    web::captureMouse(!open);
 }
 void App::say(std::string text) { message_ = std::move(text); messageTime_ = 2.6f; }
 
@@ -110,53 +86,71 @@ Grabber::Aim App::aim(float alpha) const {
     return {c.pos, c.forward, player_->eye(alpha)};
 }
 
-Input App::readInput() {
-    Input in;
-    SDL_Event e;
-    while (SDL_PollEvent(&e)) {
-        ImGui_ImplSDL3_ProcessEvent(&e);
-        switch (e.type) {
-        case SDL_EVENT_QUIT: running_ = false; break;
-        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: renderer_->resized(); break;
-        case SDL_EVENT_WINDOW_FOCUS_LOST: focused_ = false; setMenu(menu_); break;
-        case SDL_EVENT_WINDOW_FOCUS_GAINED: focused_ = true; setMenu(menu_); break;
-        case SDL_EVENT_MOUSE_MOTION:
-            if (!menu_ && focused_) in.look += glm::vec2(-e.motion.xrel, (user_.invertY ? 1.0f : -1.0f) * e.motion.yrel) * 0.0021f * user_.sensitivity;
-            break;
-        case SDL_EVENT_MOUSE_WHEEL: if (!menu_) in.wheel += e.wheel.y; break;
-        case SDL_EVENT_MOUSE_BUTTON_DOWN:
-            if (menu_) break;
-            if (e.button.button == SDL_BUTTON_LEFT) in.throwIt = true;
-            if (e.button.button == SDL_BUTTON_RIGHT) in.grab = true;
-            break;
-        case SDL_EVENT_KEY_DOWN: {
-            if (e.key.repeat) break;
-            const SDL_Scancode k = e.key.scancode;
-            if (k == SDL_SCANCODE_ESCAPE) in.back = true;
-            if (k == SDL_SCANCODE_TAB) in.menu = true;
-            if (k == SDL_SCANCODE_F3) in.stats = true;
-            if (k == SDL_SCANCODE_F5) in.reset = true;
-            if (k == SDL_SCANCODE_F11) in.fullscreen = true;
-            if (k == SDL_SCANCODE_F12) in.shot = true;
-            if (menu_) break;
-            if (k == SDL_SCANCODE_E) in.grab = true;
-            if (k == SDL_SCANCODE_V) in.view = true;
-            if (k == SDL_SCANCODE_Q) in.spawn = true;
-            if (k == SDL_SCANCODE_X) in.remove = true;
-            if (k == SDL_SCANCODE_T) in.slow = true;
-            if (k >= SDL_SCANCODE_1 && k <= SDL_SCANCODE_8) in.materialKey = k - SDL_SCANCODE_1;
-            break;
-        }
-        default: break;
-        }
+// ---------------------------------------------------------------- keyboard, trackpad and mouse
+
+void App::releaseKeys() { down_.clear(); tapped_.clear(); }
+
+void App::onKey(const std::string& k, bool down) {
+    if (menu_ || !down) {                                                 // the menu works from the keyboard too
+        const std::pair<const char*, ImGuiKey> nav[] = {{"ArrowUp", ImGuiKey_UpArrow}, {"ArrowDown", ImGuiKey_DownArrow}, {"ArrowLeft", ImGuiKey_LeftArrow},
+                                                        {"ArrowRight", ImGuiKey_RightArrow}, {"Enter", ImGuiKey_Enter}, {"Space", ImGuiKey_Space}};
+        for (auto& [name, key] : nav) if (k == name) ImGui::GetIO().AddKeyEvent(key, down);
     }
-    if (!menu_ && focused_) {
-        const bool* k = SDL_GetKeyboardState(nullptr);
-        in.move.move = {static_cast<float>(k[SDL_SCANCODE_D] - k[SDL_SCANCODE_A]), static_cast<float>(k[SDL_SCANCODE_W] - k[SDL_SCANCODE_S])};
-        in.move.sprint = k[SDL_SCANCODE_LSHIFT];
-        in.move.crouch = k[SDL_SCANCODE_LCTRL] || k[SDL_SCANCODE_C];
-        in.move.jump = k[SDL_SCANCODE_SPACE];
-        in.rotateHeld = k[SDL_SCANCODE_R];
+    if (!down) { down_.erase(k); return; }
+    if (!down_.insert(k).second) return;                                  // already down: the keyboard is repeating
+    tapped_.insert(k);                                                    // so that a tap shorter than a frame still counts
+    if (k == "Tab" || k == "KeyM" || k == "Escape") next_.menu = true;
+    if (k == "KeyH" || k == "F3") next_.stats = true;
+    if (menu_) return;
+    if (k == "KeyG") next_.reset = true;
+    if (k == "KeyE") next_.grab = true;
+    if (k == "KeyF") next_.throwIt = true;
+    if (k == "KeyV") next_.view = true;
+    if (k == "KeyQ") next_.spawn = true;
+    if (k == "KeyX") next_.remove = true;
+    if (k == "KeyT") next_.slow = true;
+    if (k == "BracketLeft") next_.shape -= 1;
+    if (k == "BracketRight") next_.shape += 1;
+    if (k.size() == 6 && k.starts_with("Digit") && k[5] >= '1' && k[5] <= '8') next_.materialKey = k[5] - '1';
+}
+void App::onLook(float dx, float dy) {
+    if (!menu_) next_.look += glm::vec2(-dx, (user_.invertY ? 1.0f : -1.0f) * dy) * 0.0021f * user_.sensitivity;
+}
+void App::onPoint(float x, float y) { point_ = {x, y}; ImGui::GetIO().AddMousePosEvent(x, y); }
+void App::onButton(int b, bool down) {
+    if (menu_) { ImGui::GetIO().AddMouseButtonEvent(b, down); return; }
+    if (!down) return;
+    if (b == 0) next_.throwIt = true;
+    if (b == 1) next_.grab = true;
+}
+void App::onWheel(float n) {
+    if (menu_) { ImGui::GetIO().AddMouseWheelEvent(0, n); return; }
+    wheel_ += n;                                                          // a trackpad sends many small pushes
+    const float whole = std::trunc(wheel_);
+    next_.wheel += whole;
+    wheel_ -= whole;
+}
+
+Input App::readInput(float dt) {
+    Input in = std::exchange(next_, {});
+    const std::set<std::string> tapped = std::exchange(tapped_, {});
+    if (menu_) return in;
+    auto on = [&](const char* k) { return down_.count(k) || tapped.count(k); };
+    auto held = [&](const char* k) { return on(k) ? 1.0f : 0.0f; };
+    in.move.move = {held("KeyD") - held("KeyA"), held("KeyW") - held("KeyS")};
+    in.move.sprint = on("ShiftLeft") || on("ShiftRight");
+    in.move.crouch = on("KeyC");
+    in.move.jump = on("Space");
+    in.rotateHeld = on("KeyR");
+    // Arrow keys look around, for playing without a mouse. They speed up while held.
+    const glm::vec2 turn(held("ArrowLeft") - held("ArrowRight"), (held("ArrowUp") - held("ArrowDown")) * 0.75f);
+    turnTime_ = turn == glm::vec2(0) ? 0 : turnTime_ + dt;
+    in.look += turn * dt * std::min(2.3f, 0.7f + turnTime_ * 3.0f) * user_.sensitivity;
+    // Without pointer capture the pointer can reach the edge of the page. Resting there keeps turning.
+    if (!web::mouseCaptured() && point_.x >= 0) {
+        const ImVec2 s = ImGui::GetIO().DisplaySize;
+        const float edge = std::max(30.0f, s.x * 0.05f);
+        in.look.x += (std::max(0.0f, edge - point_.x) - std::max(0.0f, point_.x - s.x + edge)) / edge * 1.8f * dt;
     }
     return in;
 }
@@ -164,9 +158,7 @@ Input App::readInput() {
 void App::frame(float dt, const Input& in) {
     clock_ += dt;
     if (in.menu) setMenu(!menu_);
-    if (in.back) setMenu(!menu_);
     if (in.stats) user_.showStats = !user_.showStats;
-    if (in.fullscreen) setFullscreen(!user_.fullscreen);
     if (in.reset) reset();
     if (in.view) player_->toggleView();
     if (in.slow) { slow_ = !slow_; say(slow_ ? "Slow motion on" : "Slow motion off"); }
@@ -175,11 +167,14 @@ void App::frame(float dt, const Input& in) {
     const bool holding = grabber_->held() != kNoObject;
     if (in.rotateHeld && holding) grabber_->rotate(in.look.x * 1.6f, in.look.y * 1.6f, glm::inverse(glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0))) * player_->camera(1, 1).rot);
     else player_->look(in.look.x, in.look.y);
-    if (in.wheel != 0) {
-        if (holding) grabber_->scroll(in.wheel);
+    // [ and ] go back and forward. Scrolling up moves up the list, or pushes a held object away.
+    const float push = in.wheel + static_cast<float>(in.shape);
+    const int next = in.shape - static_cast<int>(in.wheel);
+    if (push != 0 || next != 0) {
+        if (holding) grabber_->scroll(push);
         else {
             const int n = static_cast<int>(spawnCatalogue().size());
-            item_ = ((item_ + (in.wheel > 0 ? -1 : 1)) % n + n) % n;
+            item_ = ((item_ + next) % n + n) % n;
             say(objectName(describe(item_, static_cast<MaterialId>(mat_), scale_)));
         }
     }
@@ -200,7 +195,7 @@ void App::frame(float dt, const Input& in) {
     if (slow_) want.timeScale *= 0.2f;
     if (!(want == physics_->settings())) physics_->apply(want);
     bank_ += dt * want.timeScale;
-    const uint64_t t0 = SDL_GetPerformanceCounter();
+    const double t0 = emscripten_get_now();
     int steps = 0;
     while (bank_ >= Physics::kStep && steps < 5) {
         player_->step(in.move);
@@ -210,51 +205,68 @@ void App::frame(float dt, const Input& in) {
         ++steps;
     }
     if (steps == 5) bank_ = 0;                                            // too slow to keep up: drop time, do not spiral
-    if (steps) physMs_ += (static_cast<float>(SDL_GetPerformanceCounter() - t0) * 1000.0f / static_cast<float>(SDL_GetPerformanceFrequency()) - physMs_) * 0.1f;
+    if (steps) physMs_ += (static_cast<float>(emscripten_get_now() - t0) - physMs_) * 0.1f;
     alpha_ = std::clamp(bank_ / Physics::kStep, 0.0f, 1.0f);
     player_->update(dt);
     if (dayCycle_) hour_ += dt * want.timeScale / 60.0f;                  // one game hour a minute
     if (hour_ >= 24) hour_ -= 24;
 
-    ImGui_ImplVulkan_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
-    if (!opt_.captureDir.empty()) ImGui::GetIO().DeltaTime = 1.0f / 60.0f;
+    int w = 0, h = 0;
+    float pixels = 1;
+    web::canvasSize(w, h, pixels);
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = {static_cast<float>(std::max(w, 1)), static_cast<float>(std::max(h, 1))};
+    io.DisplayFramebufferScale = {pixels, pixels};
+    io.DeltaTime = std::max(dt, 1e-4f);
+    ImGui_ImplOpenGL3_NewFrame();
     ImGui::NewFrame();
-    drawHud(dt);
+    if (started_) drawHud(dt);
     if (menu_) drawMenu();
     ImGui::Render();
-    renderer_->apply(user_.gfx);
+    GraphicsSettings g = user_.gfx;
+    if (user_.autoScale) g.renderScale = std::max(0.4f, g.renderScale * autoShare_);
+    renderer_->apply(g);
 
-    if (in.shot) {
-        const std::string path = prefDir_ + "screenshot_" + std::to_string(SDL_GetTicks()) + ".png";
-        renderer_->requestScreenshot(path);
-        say("Saved " + path);
-    }
     items_.clear();
     collect(items_, alpha_);
     const Camera cam = player_->camera(alpha_, glm::radians(user_.fov) * 0.72f);
-    renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_}, items_);
+    renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_}, items_, static_cast<int>(static_cast<float>(w) * pixels), static_cast<int>(static_cast<float>(h) * pixels));
 }
 
-int App::run() {
-    if (!opt_.captureDir.empty()) return capture();
-    uint64_t last = SDL_GetPerformanceCounter();
-    while (running_) {
-        const uint64_t t = SDL_GetPerformanceCounter();
-        const float dt = std::min(0.25f, static_cast<float>(t - last) / static_cast<float>(SDL_GetPerformanceFrequency()));
-        last = t;
-        frameTimes_.push_back(dt);
-        float sum = 0;
-        for (float f : frameTimes_) sum += f;
-        if (sum > 0.5f) {
-            fps_ = static_cast<float>(frameTimes_.size()) / sum;
-            worst_ = *std::max_element(frameTimes_.begin(), frameTimes_.end()) * 1000.0f;
-            frameTimes_.clear();
-        }
-        messageTime_ = std::max(0.0f, messageTime_ - dt);
-        frame(dt, readInput());
+// Lowers the drawing size a little when the picture is not smooth, and raises it again when there is room.
+void App::adapt() {
+    if (!user_.autoScale) { autoShare_ = 1; return; }
+    smooth_ = fps_ < 38 ? std::min(smooth_, 0) - 1 : fps_ > 56 ? std::max(smooth_, 0) + 1 : 0;
+    if (smooth_ <= -2 && autoShare_ > 0.55f) { autoShare_ *= 0.85f; smooth_ = 0; roof_ = std::max(autoShare_, 0.55f); calm_ = 0; }
+    if (smooth_ >= 8 && autoShare_ < 1 && (autoShare_ * 1.1f <= roof_ + 0.01f || ++calm_ > 20)) { autoShare_ = std::min(1.0f, autoShare_ * 1.1f); smooth_ = 0; calm_ = 0; }
+}
+
+void App::tick() {
+    if (loading_) {
+        const float done = renderer_->prepare();
+        web::progress(std::min(done, 0.99f));
+        if (done < 1) return;
+        loading_ = false;
+        last_ = emscripten_get_now();
+        frame(1.0f / 60.0f, {});
+        web::progress(1);
+        return;
     }
-    return 0;
+    const double t = emscripten_get_now();
+    const float dt = std::clamp(static_cast<float>(t - last_) * 0.001f, 0.0f, 0.25f);
+    last_ = t;
+    if (frozen_) { frame(0, {}); return; }
+    frameTimes_.push_back(dt);
+    float sum = 0;
+    for (float f : frameTimes_) sum += f;
+    if (sum > 0.5f) {
+        fps_ = static_cast<float>(frameTimes_.size()) / sum;
+        worst_ = *std::max_element(frameTimes_.begin(), frameTimes_.end()) * 1000.0f;
+        frameTimes_.clear();
+        adapt();
+    }
+    messageTime_ = std::max(0.0f, messageTime_ - dt);
+    frame(dt, readInput(dt));
 }
 
 static MeshId meshFor(ShapeKind k) {
@@ -407,87 +419,52 @@ void App::drawAvatar(std::vector<DrawItem>& out, float alpha) const {
     }
 }
 
-// A scripted tour used for testing: drives the real game through its inputs and saves pictures.
-int App::capture() {
-    int number = 0;
-    const std::string dir = opt_.captureDir + "/";
-    auto play = [&](int frames, Input in = {}) {
-        for (int i = 0; i < frames; ++i) {
-            SDL_PumpEvents();
-            frame(1.0f / 60.0f, in);
-            in.grab = in.throwIt = in.view = in.spawn = in.remove = in.slow = in.reset = in.menu = false;
-            in.materialKey = -1;
-        }
-    };
-    // Advances the world without drawing, because drawing is slow on test machines.
+std::string App::state() const {
+    const glm::vec3 f = player_->feet(1);
+    std::ostringstream o;
+    o << "{\"x\":" << f.x << ",\"y\":" << f.y << ",\"z\":" << f.z << ",\"yaw\":" << player_->yaw() << ",\"pitch\":" << player_->pitch()
+      << ",\"third\":" << player_->thirdPerson() << ",\"menu\":" << menu_ << ",\"page\":" << static_cast<int>(page_) << ",\"slow\":" << slow_
+      << ",\"held\":" << grabber_->held() << ",\"spawned\":" << physics_->spawnedCount() << ",\"moving\":" << physics_->movingCount()
+      << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
+      << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"stats\":" << user_.showStats << "}";
+    return o.str();
+}
+
+// Sets up a fixed view for test pictures and stops time there.
+void App::scene(const std::string& name) {
+    frozen_ = false;
+    started_ = true;
+    autoShare_ = 1;
+    menu_ = false;
+    messageTime_ = 0;
+    hour_ = 9.4f;
     auto skip = [&](int n, const MoveInput& m = {}) {
         for (int i = 0; i < n; ++i) { player_->step(m); grabber_->step(aim(1), player_->yaw()); physics_->step(); player_->update(Physics::kStep); }
     };
-    auto shot = [&](const char* name) {
-        messageTime_ = 0;
-        char path[512];
-        SDL_snprintf(path, sizeof path, "%s%02d_%s.png", dir.c_str(), ++number, name);
-        renderer_->requestScreenshot(path);
-        play(1);
-        SDL_Log("saved %s", path);
-    };
     auto stand = [&](glm::vec3 p, float yaw, float pitch) { player_->teleport(p, yaw, pitch); skip(8); };
-    const char* only = SDL_getenv("FRACTURE_SHOTS");
-    auto want = [&](const char* n) { return !only || SDL_strstr(only, n); };
-
-    if (want("start")) shot("start");
-    if (want("third")) {
+    player_->setThirdPerson(false);
+    reset();
+    messageTime_ = 0;
+    if (name == "third") { player_->setThirdPerson(true); MoveInput m; m.move = {0.3f, 1}; skip(40, m); }
+    if (name == "materials") stand({0, 0.05f, -0.8f}, 0, -0.18f);
+    if (name == "steel") stand({-6, 0.05f, -1.5f}, 0.62f, -0.02f);
+    if (name == "bricks") stand({-9.2f, 0.05f, 5.4f}, 0.55f, -0.25f);
+    if (name == "hold") {
         player_->setThirdPerson(true);
-        MoveInput m;
-        m.move = {0.3f, 1};
-        skip(40, m);
-        shot("third_person_walk");
-        player_->setThirdPerson(false);
-    }
-    if (want("samples")) { stand({0, 0.05f, -0.8f}, 0, -0.18f); shot("materials"); }
-    if (want("crates")) { stand({6.5f, 0.05f, 6.5f}, -0.75f, -0.05f); shot("crates"); }
-    if (want("bricks")) { stand({-9.2f, 0.05f, 5.4f}, 0.55f, -0.25f); shot("bricks_and_drums"); }
-    if (want("grab")) {
-        reset();
-        player_->setThirdPerson(true);
-        stand({9.45f, 0.05f, 5.6f}, 0, -0.10f);   // the camera looks over the right shoulder
-        Input in;
-        in.grab = true;
-        // Aim at the top crate, then lift it.
+        stand({9.45f, 0.05f, 5.6f}, 0, -0.10f);                           // the camera looks over the right shoulder
         const glm::vec3 to = glm::vec3(10, 3.55f, 3) - player_->eye(1);
         player_->look(0, std::atan2(to.y, -to.z) - player_->pitch());
-        play(1, in);
-        SDL_Log("holding: %s", grabber_->held() == kNoObject ? "nothing" : physics_->get(grabber_->held())->desc.name);
+        grabber_->grab(aim(1), player_->yaw());
         player_->look(0.5f, -0.35f);
         skip(50);
-        shot("holding_crate");
-        player_->setThirdPerson(false);
-        grabber_->release();
     }
-    if (want("throw")) {
-        reset();
+    if (name == "impact") {
         stand({10, 0.05f, 9.5f}, 0, 0.10f);
         const ObjectId ball = spawnAt(*physics_, 8, MaterialId::Steel, 1.0f, player_->eye(1), {0, 0, -1}, 0);
         physics_->bodies().SetLinearVelocity(physics_->get(ball)->body, {0, 1.5f, -17});
         skip(26);
-        shot("impact");
-        skip(150);
-        shot("after_impact");
     }
-    if (want("dusk")) { reset(); hour_ = 18.1f; stand({-3, 0.05f, 16}, -0.35f, -0.03f); shot("evening"); hour_ = 9.4f; }
-    if (want("dock")) { stand({-6, 0.05f, -1.5f}, 0.62f, -0.02f); shot("loading_dock"); }
-    if (want("menu")) {
-        stand({0, 0.05f, 11}, 0, -0.06f);
-        menu_ = true;
-        for (auto [pg, n] : {std::pair{Page::Spawn, "menu_spawn"}, std::pair{Page::Physics, "menu_physics"}, std::pair{Page::Graphics, "menu_graphics"},
-                             std::pair{Page::World, "menu_world"}, std::pair{Page::Controls, "menu_controls"}}) {
-            page_ = pg;
-            play(1);
-            shot(n);
-        }
-        menu_ = false;
-    }
-    SDL_Log("validation messages: %d, card: %s", renderer_->validationMessages(), renderer_->gpuName());
-    return renderer_->validationMessages() ? 2 : 0;
+    if (name == "evening") { hour_ = 18.1f; stand({-3, 0.05f, 16}, -0.35f, -0.03f); }
+    frozen_ = name != "play";
 }
 } // namespace fr
