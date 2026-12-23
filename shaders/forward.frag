@@ -74,7 +74,8 @@ void main() {
     if (F.opts.x > 0.5 && !glass) ao *= texture(aoTex, gl_FragCoord.xy * F.screen.zw).r;
 
     vec3 L = F.sun.xyz, H = normalize(L + V);
-    float NoL = max(dot(N, L), 0.0), NoV = max(dot(N, V), 1e-3), NoH = max(dot(N, H), 0.0), VoH = max(dot(V, H), 0.0);
+    // Rounding can push these just past 1, and pow() of a negative number is not a number.
+    float NoL = clamp(dot(N, L), 0.0, 1.0), NoV = clamp(dot(N, V), 1e-3, 1.0), NoH = clamp(dot(N, H), 0.0, 1.0), VoH = clamp(dot(V, H), 0.0, 1.0);
     vec3 f0 = mix(vec3(0.04), albedo, metal), diffuse = albedo * (1.0 - metal);
     float a = rough * rough, a2 = a * a;
     float D = a2 / (PI * pow(NoH * NoH * (a2 - 1.0) + 1.0, 2.0));
@@ -115,5 +116,6 @@ void main() {
         c = refl * fres + sunSpec * F.sunColor.rgb * NoL * shadow + body * (alpha - fres * 0.5) + albedo * I.misc.z * 0.3;
     }
     c = mix(c, fogColor * alpha, fog);
+    if (any(isnan(c))) c = vec3(0.0);       // one bad pixel would spread through the glow
     oColor = vec4(c, alpha);
 }

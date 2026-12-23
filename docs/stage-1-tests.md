@@ -6,6 +6,7 @@
 - Fixed scenes rendered with Vulkan's error checking on: no errors.
 - Played with simulated keyboard and mouse on Linux: walk, look, change camera, spawn, pick up, throw, menu, gravity, full screen, reset, quit.
 - The Windows program started, drew, spawned, used the menu and quit normally in Wine. With Vulkan missing it shows a clear message.
+- Fixed on the way: a black square around shiny steel seen straight on (a rounding error in the lighting, spread by the glow).
 
 ## Not tested
 - A real graphics card or a real Windows PC. The test machine draws in software, so its frame rate says nothing about a PC.
