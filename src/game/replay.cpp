@@ -110,7 +110,7 @@ void App::aimReplay(float dt, const Input& in) {
 
 // One frame of the replay, in place of the game.
 void App::replay(float dt, const Input& in) {
-    if (in.replay || in.menu || in.picker || in.board) { closeReplay(); return; }
+    if (in.replay || in.menu || in.map || in.picker || in.board) { closeReplay(); return; }
     if (in.stats) user_.showStats = !user_.showStats;
     if (in.detonate) { if (showBest_ || recorder_.best()) openReplay(!showBest_); else say("This is the only one so far"); }
     if (in.slow) { showSpeed_ = (showSpeed_ + 1) % static_cast<int>(std::size(kSpeeds)); say(kSpeedNames[showSpeed_]); }

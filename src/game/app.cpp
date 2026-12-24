@@ -88,7 +88,7 @@ void App::setMenu(bool open) {
     user_.weatherChanges = weather_->changes;
     if (menu_ && !open) save();
     menu_ = open;
-    if (!open) { if (board_ == Board::Result) work_.leave(); quick_ = false; board_ = Board::None; }
+    if (!open) { if (board_ == Board::Result) work_.leave(); quick_ = map_ = false; board_ = Board::None; }
     releaseKeys();
     web::captureMouse(!open);
 }
@@ -162,7 +162,8 @@ void App::releaseKeys() { down_.clear(); tapped_.clear(); }
 
 void App::onKey(const std::string& k, bool down) {
     if (menu_ && board_ != Board::None && down) boardKey(k);
-    if ((menu_ && board_ == Board::None) || !down) {                                                 // the menu works from the keyboard too
+    if (menu_ && map_ && down) mapKey(k);
+    if ((menu_ && board_ == Board::None && !map_) || !down) {                                                 // the menu works from the keyboard too
         const std::pair<const char*, ImGuiKey> nav[] = {{"ArrowUp", ImGuiKey_UpArrow}, {"ArrowDown", ImGuiKey_DownArrow}, {"ArrowLeft", ImGuiKey_LeftArrow},
                                                         {"ArrowRight", ImGuiKey_RightArrow}, {"Enter", ImGuiKey_Enter}, {"Space", ImGuiKey_Space}};
         for (auto& [name, key] : nav) if (k == name) ImGui::GetIO().AddKeyEvent(key, down);
@@ -170,7 +171,8 @@ void App::onKey(const std::string& k, bool down) {
     if (!down) { down_.erase(k); return; }
     if (!down_.insert(k).second) return;                                  // already down: the keyboard is repeating
     tapped_.insert(k);                                                    // so that a tap shorter than a frame still counts
-    if (k == "Tab" || k == "KeyM" || k == "Escape") next_.menu = true;
+    if (k == "Tab" || k == "Escape") next_.menu = true;
+    if (k == "KeyM") next_.map = true;
     if (k == "KeyQ") next_.picker = true;
     if (k == "KeyJ") next_.board = true;
     if (k == "KeyY") next_.replay = true;
@@ -283,14 +285,16 @@ void App::useTool(const Grabber::Aim& now) {
 }
 
 void App::frame(float dt, const Input& in) {
-    clock_ += dt;
-    if (show_) { replay(dt, in); return; }
+    if (show_) { clock_ += dt; replay(dt, in); return; }
     if (in.replay && !menu_) { openReplay(false); if (show_) return replay(0, {}); }
     if (in.menu) { quick_ = false; setMenu(!menu_); }
+    if (in.map) { if (map_) setMenu(false); else openMap(); }
     if (in.board && (!menu_ || board_ != Board::None)) { if (menu_) setMenu(false); else openBoard(Board::List); }
     if (in.picker && (!menu_ || quick_)) { quick_ = true; setMenu(!menu_); }
     const bool riding = garage_->driven();
     if (in.toolKey >= 0 && !riding && (!menu_ || quick_) && takeSet(in.toolKey) && menu_) setMenu(false);
+    const float live = menu_ ? 0 : dt;                       // the world stands still while anything is open over it
+    clock_ += live;
     if (in.stats) user_.showStats = !user_.showStats;
     if (in.reset) { if (work_.active()) startJob(*work_.job()); else reset(); }
     if (in.view) player_->nextView();
@@ -364,10 +368,10 @@ void App::frame(float dt, const Input& in) {
     PhysicsSettings want = phys_;
     if (slow_) want.timeScale *= 0.2f;
     if (!(want == physics_->settings())) physics_->apply(want);
-    bank_ += dt * want.timeScale;
+    bank_ += live * want.timeScale;
     const double t0 = emscripten_get_now();
     int steps = 0;
-    while (bank_ >= Physics::kStep && steps < 3) {
+    while (live > 0 && bank_ >= Physics::kStep && steps < 3) {
         player_->water = water_->level(player_->feet(1));
         if (!garage_->driven()) player_->step(in.move);
         garage_->step();
@@ -405,7 +409,7 @@ void App::frame(float dt, const Input& in) {
     bank_ = std::min(bank_, Physics::kStep);                                            // too slow to keep up: drop time, do not spiral
     if (steps) physMs_ += (static_cast<float>(emscripten_get_now() - t0) - physMs_) * 0.1f;
     alpha_ = std::clamp(bank_ / Physics::kStep, 0.0f, 1.0f);
-    player_->update(dt);
+    player_->update(live);
     count();
     workOn(dt);
     ghost_ = tool_ == Tool::Build && !holding && !garage_->driven() && !menu_ ? builder_->ghost(aim(alpha_), static_cast<MaterialId>(mat_), player_->feet(1)) : std::nullopt;
@@ -416,16 +420,17 @@ void App::frame(float dt, const Input& in) {
         heardBlasts_.push_back(b);
         shake_ = std::min(1.0f, shake_ + 1.6f * std::cbrt(b.kg) / (4 + glm::distance(b.at, player_->eye(1))));
     }
-    shake_ = std::max(0.0f, shake_ - dt * 1.8f);
+    shake_ = std::max(0.0f, shake_ - live * 1.8f);
     if (recorder_.takeNews() && !work_.active()) say("Press Y to watch that again in slow motion");
-    explore(dt);
-    showFire(dt);
-    showDisasters(dt * want.timeScale);
-    showDriving(dt * want.timeScale);
-    if (auto s = breaker_->spark(); s && dt > 0) effects_.spark(*s);
-    effects_.step(dt * want.timeScale, want.gravity);
-    if (started_ && !frozen_) hear(dt);
-    if (dayCycle_) hour_ += dt * want.timeScale / 60.0f;                  // one game hour a minute
+    explore(live);
+    showFire(live);
+    showDisasters(live * want.timeScale);
+    showDriving(live * want.timeScale);
+    if (auto s = breaker_->spark(); s && live > 0) effects_.spark(*s);
+    effects_.step(live * want.timeScale, want.gravity);
+    if (started_ && !frozen_ && !menu_) hear(dt);
+    else if (menu_) { sound_.volume = user_.volume; sound_.muted = user_.muted; sound_.listen(player_->eye(1), {1, 0, 0}, 1); sound_.flush(); }      // everything that hums falls silent
+    if (dayCycle_) hour_ += live * want.timeScale / 60.0f;                  // one game hour a minute
     if (hour_ >= 24) hour_ -= 24;
 
     const Canvas page = beginPage(dt);
@@ -838,12 +843,12 @@ std::string App::state() const {
     std::ostringstream o;
     const auto hit = pick(*physics_, aim(1), 8);
     o << "{\"aim\":\"" << (hit ? physics_->objects()[hit->object].desc.name : "") << "\",\"far\":" << (hit ? glm::distance(hit->point, player_->eye(1)) : 0.0f) << ",\"x\":" << f.x << ",\"y\":" << f.y << ",\"z\":" << f.z << ",\"yaw\":" << player_->yaw() << ",\"pitch\":" << player_->pitch()
-      << ",\"third\":" << static_cast<int>(player_->view()) << ",\"menu\":" << menu_ << ",\"picker\":" << quick_ << ",\"page\":" << static_cast<int>(page_) << ",\"slow\":" << slow_
+      << ",\"third\":" << static_cast<int>(player_->view()) << ",\"clock\":" << clock_ << ",\"menu\":" << menu_ << ",\"picker\":" << quick_ << ",\"page\":" << static_cast<int>(page_) << ",\"slow\":" << slow_
       << ",\"held\":" << grabber_->held() << ",\"spawned\":" << physics_->spawnedCount() << ",\"moving\":" << physics_->movingCount()
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
       << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
       << ",\"planned\":" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].planned : 0) << ",\"message\":\"" << message_ << "\",\"byGun\":" << (grabber_->held() != kNoObject && grabber_->byGun()) 
-      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"replay\":" << (show_ ? show_->at() : -1.0f) << ",\"replayEnd\":" << (show_ ? show_->end() : 0.0f) << ",\"replayBest\":" << (show_ && showBest_) << ",\"replayView\":" << static_cast<int>(showView_) << ",\"replaySpeed\":" << showSpeed_ << ",\"paused\":" << paused_ << ",\"replayCam\":[" << showCam_.pos.x << "," << showCam_.pos.y << "," << showCam_.pos.z << "],\"bestLost\":" << (recorder_.best() ? recorder_.best()->lost : 0) << ",\"replayAt\":[" << replayAt_[0].x << "," << replayAt_[0].y << "," << replayAt_[1].x << "," << replayAt_[1].y << "],\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disasterAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : disasterAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
+      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"replay\":" << (show_ ? show_->at() : -1.0f) << ",\"replayEnd\":" << (show_ ? show_->end() : 0.0f) << ",\"replayBest\":" << (show_ && showBest_) << ",\"replayView\":" << static_cast<int>(showView_) << ",\"replaySpeed\":" << showSpeed_ << ",\"paused\":" << paused_ << ",\"replayCam\":[" << showCam_.pos.x << "," << showCam_.pos.y << "," << showCam_.pos.z << "],\"bestLost\":" << (recorder_.best() ? recorder_.best()->lost : 0) << ",\"replayAt\":[" << replayAt_[0].x << "," << replayAt_[0].y << "," << replayAt_[1].x << "," << replayAt_[1].y << "],\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disasterAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : disasterAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\"" << mapState() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
       << ",\"job\":\"" << (work_.job() ? work_.job()->id : "") << "\",\"jobState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"jobTime\":" << work_.time()
       << ",\"money\":" << career_.money << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
       << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"region\":\"" << region_ << "\",\"swimming\":" << player_->swimming() << ",\"gears\":" << career_.found.size() << ",\"vehicles\":" << garage_->vehicles().size() << "}";
@@ -857,7 +862,7 @@ void App::scene(const std::string& full) {
     frozen_ = false;
     started_ = true;
     autoShare_ = 1;
-    menu_ = quick_ = false;
+    menu_ = quick_ = map_ = false;
     messageTime_ = 0;
     hour_ = 9.4f;
     tool_ = Tool::Hammer;

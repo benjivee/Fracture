@@ -145,7 +145,7 @@ void App::drawHud(float) {
 
     if (!menu_ && garage_->driven()) {
         drawDriving();
-        if (sz.x > 760) keyList("E  get out\nC  camera\nT  slow motion\nR  put upright\nTab  menu", 24);
+        if (sz.x > 760) keyList("E  get out\nC  camera\nT  slow motion\nR  put upright\nM  map\nTab  menu", 24);
         if (sz.x > 760 && sz.y > 420 && user_.showMap) drawMap();
         if (slow_) centred(d, font_, 16, {mid.x, 24.0f}, col(kAccent), "SLOW MOTION");
     } else if (!menu_) {
@@ -217,7 +217,7 @@ void App::drawHud(float) {
             d->PathArcTo(mid, 16, -1.5708f, -1.5708f + 6.2832f * breaker_->cutting(), 32);
             d->PathStroke(col(kAccent), 4.0f);
         }
-        const char* keys = work_.active() ? "Q  tools, leave job\nC  camera\nT  slow motion\nHold G  start again\nTab  menu" : "Q  tools, objects, jobs\nC  camera\nT  slow motion\nY  replay\nHold G  rebuild\nTab  menu";
+        const char* keys = work_.active() ? "Q  tools, leave job\nC  camera\nT  slow motion\nM  map\nHold G  start again\nTab  menu" : "Q  tools, objects, jobs\nC  camera\nT  slow motion\nY  replay\nM  map\nHold G  rebuild\nTab  menu";
         const float low = sz.x > 1180 ? 24.0f : 102.0f;         // above the two rows of tools on a narrow window
         if (sz.x > 760) keyList(keys, low);
         drawTools();
@@ -340,7 +340,7 @@ void App::drawPicker() {
         if (choice(material(static_cast<MaterialId>(i)).name, mat_ == i, {quarter, 0})) mat_ = i;
     }
     ImGui::Dummy({0, 4});
-    if (choice("Done   (Q)", true, {full, 0})) setMenu(false);
+    if (choice("Back to the game   (Q)", true, {full, 0})) setMenu(false);
     ImGui::End();
 }
 
@@ -348,6 +348,7 @@ void App::drawMenu() {
     if (board_ == Board::List) { drawBoard(); return; }
     if (board_ == Board::Result) { drawResult(); return; }
     if (quick_) { drawPicker(); return; }
+    if (map_) { drawWorldMap(); return; }
     const ImVec2 sz = ImGui::GetIO().DisplaySize;
     ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, sz, IM_COL32(4, 6, 9, 90));
     ImGui::SetNextWindowPos({12, 12});
@@ -358,7 +359,7 @@ void App::drawMenu() {
     ImGui::PopFont();
     ImGui::SameLine();
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 13);
-    ImGui::TextColored(kQuiet, "%s  District and city", FRACTURE_VERSION);
+    ImGui::TextColored(kQuiet, "%s   The game is paused", FRACTURE_VERSION);
     ImGui::Dummy({0, 2});
 
     const std::pair<Page, const char*> pages[] = {{Page::Tools, "Tools"}, {Page::Spawn, "Spawn"}, {Page::Physics, "Physics"}, {Page::Graphics, "Graphics"}, {Page::World, "World"}, {Page::Controls, "Controls"}};
@@ -495,6 +496,9 @@ void App::drawMenu() {
         slider("Field of view", &user_.fov, 55, 110, "%.0f", 75);
         ImGui::TextColored(kQuiet, "%s", renderer_->gpuName().c_str());
     } else if (page_ == Page::World) {
+        title("MAP");
+        if (choice("Open the map   (M)", true, {full, 0})) { openMap(); ImGui::EndChild(); ImGui::End(); return; }
+        ImGui::TextColored(kQuiet, "The whole world. Click a place on it to go there.");
         title("TIME OF DAY");
         char label[32];
         std::snprintf(label, sizeof label, "%02d:%02d", static_cast<int>(hour_), static_cast<int>((hour_ - std::floor(hour_)) * 60));
@@ -524,16 +528,6 @@ void App::drawMenu() {
         ImGui::Text("%d of %d found", static_cast<int>(career_.found.size()), static_cast<int>(District::finds().size()));
         ImGui::TextColored(kQuiet, "Five are hidden in Harbor Bay, five in Green Valley, five in the city and the district. Look inside buildings, on board, high up and under water.");
         ImGui::PopTextWrapPos();
-        title("TRAVEL");
-        const auto& places = district_->places();
-        for (size_t i = 0; i < places.size(); ++i) {
-            if (i % 2) ImGui::SameLine(0, 8);
-            if (choice(places[i].name, false, {(full - 8) / 2, 0})) {
-                grabber_->release();
-                player_->teleport(places[i].at, places[i].yaw, places[i].pitch);
-                setMenu(false);
-            }
-        }
         title("BUILDINGS");
         const auto& sites = destruction_->sites();
         for (size_t i = 0; i < sites.size() && i < whole_.size(); ++i) {
@@ -558,7 +552,7 @@ void App::drawMenu() {
             {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"V", "Crouch, dive"}, {"Space", "Jump"},
             {"C", "Camera: eyes, behind, front"}, {"E", "Pick up, drop, press a button, get in and out"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, and the job board"}, {"Scroll", "Next tool of the set, or distance"},
             {"1 to 6", "A set of tools. Again: the next one"}, {"R", "Set off charges, boosters, winches. Turn a piece"}, {"Hold R + look", "Rotate what you hold"}, {"Z", "Spawn"}, {"X", "Delete an object or a part"},
-            {"While driving", "W A S D, Shift boost, Space brake, R upright"}, {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the job again"}, {"H", "Show or hide FPS"}, {"Tab, M or Esc", "Menu"}};
+            {"While driving", "W A S D, Shift boost, Space brake, R upright"}, {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the job again"}, {"H", "Show or hide FPS"}, {"M", "Map: click a place to go there"}, {"Tab or Esc", "Menu"}};
         for (const auto& [k, v] : keys) {
             ImGui::TextColored(kAccent, "%s", k);
             ImGui::SameLine(170);

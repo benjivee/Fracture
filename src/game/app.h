@@ -127,7 +127,12 @@ private:
     void drawMenu();
     void drawPicker();
     static constexpr float kResetHold = 0.8f;
-    void drawMap();
+    void drawMap();                                          // the small one in the corner
+    void openMap();                                          // the big one (map.cpp)
+    void drawWorldMap();
+    void mapKey(const std::string& code);
+    void travel(const District::Place& p);
+    std::string mapState() const;                            // for the browser tests
     void drawTools();
     void keyList(const char* keys, float low);
     void useTool(const Grabber::Aim& now);
@@ -204,6 +209,12 @@ private:
     Work work_;
     Career::Result result_;
     Board board_ = Board::None;
+    bool map_ = false, mapGo_ = false, mapKeyed_ = false;     // the map is open; Enter was pressed on it; the keys chose last
+    float mapZoom_ = 1;                                      // 1 shows the whole world
+    glm::vec2 mapMid_{0}, mapMouse_{-1}, mapHold_{-9}, mapHeld_{0};      // mapHeld_: the spot in the world that stays under the pointer, at mapHold_, while zooming
+    int mapPick_ = -1;                                       // the place chosen with the keys, or under the pointer
+    std::vector<glm::vec2> mapPins_;                         // where they are drawn, on the screen
+    glm::vec4 mapView_{0};                                   // world x and z at the left top, pixels per metre
     Tab boardTab_ = Tab::Jobs;
     std::string chosen_ = "first";               // the job shown on the board
     struct Own { float hammer, charge, brittle, strength; PhysicsSettings phys; };

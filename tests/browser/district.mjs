@@ -25,5 +25,5 @@ await tool(6); await at(57,4,4); await wait(1200); await g.screenshot({path:'d5.
 await go('Water tower'); await tool(7); const n0=(await st()).standing; await aim((await st()).yaw+1.2,-0.35); await wait(600); await g.screenshot({path:'d6.png'}); await press('f'); s=await st(); check('builder places a column with its footing',s.standing===n0+2,s.standing-n0,s.message,s.near);
 await press('f'); s=await st(); check('a second one stands against the first',s.standing>n0+2,s.standing-n0,s.message);
 await press(']'); await press('r'); await press('ArrowUp',150); await wait(500); await g.screenshot({path:'d7.png'}); await press('f'); s=await st(); check('and a beam on the column',s.standing>n0+3,s.standing-n0,s.message);
-await press('m'); await wait(400); await g.screenshot({path:'d8.png'}); await press('m');
+await press('Tab'); await wait(400); await g.screenshot({path:'d8.png'}); await press('Tab');
 await b.close(); console.log(bad,'failed');

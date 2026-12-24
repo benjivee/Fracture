@@ -1,6 +1,10 @@
-# Browser build 0.16.0 test report (2026-12-24)
+# Browser build 0.17.0 test report (2026-12-24)
 
 ## Passed
+- 3 new simulation tests for travelling: all 48 places on the map can be stood on; a click anywhere in the four regions leads to free ground, and a click on a building to a spot
+  beside it that looks at it; a room that has fallen is left out, and the ground beside it taken. The first one found that "Crown building" put the player inside a parked car: moved.
+- `map.mjs`: the map with real clicks and keys: opening from M and from the menu, seven places, a field, a gap between containers, a building, zoom, dragging, keys only, from the driving seat and on a job.
+- `pause.mjs`: with the player in the middle of a jump, the map, the Q screen, the menu and the job board each stop the world and its sounds, and closing them lets the jump end.
 - 1 new simulation test for the towers: the green and red buttons of the lifts go one floor at a time through all four towers, and there is furniture on every floor.
   About 3800 pieces of furniture stand still, and no tower carries more than 78% of what it can with its new rooms.
 - The tallest tower tips over sooner than before: 24 seconds after its base is blown out it has fallen, up to 80 m away.
@@ -28,7 +32,7 @@
 - `sound.mjs`: silent before Play, then the right sound for footsteps, hammer, gun, charges, falling pieces and engines. The output was recorded:
   the loudest sample while a building is blown up is 0.64 of the limit, so nothing clips. Mute is silent and is remembered.
 - With Chrome slowed down four times, a frame takes as long as before sound was added, also while the tallest tower falls.
-- 101 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
+- 104 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
 - Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
   The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 60 m high and reaches more than 40 m from its foot.
 - `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,

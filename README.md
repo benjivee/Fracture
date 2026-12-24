@@ -13,6 +13,9 @@ There are 23 tools: from hammer, jackhammer, cutter and laser to guns, rockets, 
 There are disasters: a tornado that walks from building to building, an earthquake, a meteor and a meteor shower.
 They use the same forces as everything else, so what falls depends on what is hit.
 
+M opens a map of the whole world that shows what stands and what has fallen. Click a place, a building or any free spot on it to go there.
+The game is paused while the map, a menu or the job board is open.
+
 Everything that happens is recorded: Y plays the last half minute again, in slow motion, with a camera that circles, flies or looks through your eyes. The biggest collapse is kept.
 
 There is weather: rain, storms with lightning, fog and snow. Wind pushes loose things, rain puts out fires, and wet roads are slippery.
@@ -27,6 +30,8 @@ Plant charges inside, or knock the stairs out from under yourself. All of it bre
 A job board adds 18 demolition contracts and 5 challenges with stars, money, research and awards. Free play stays open next to it.
 
 ![The tallest tower comes down](docs/pictures/tower-falls.jpg)
+
+![The map](docs/pictures/map.jpg)
 
 ![A tornado](docs/pictures/tornado.jpg)
 
@@ -90,7 +95,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/play.mjs
 
 `drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `career.mjs` plays jobs, `city.mjs` plays through the city, `downtown.mjs` visits the new part of it and brings its tallest tower down, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
-`disasters.mjs` starts every disaster, `replay.mjs` watches one again, `interiors.mjs` climbs stairs, plants charges inside and rides a lift, `regions.mjs` drives a boat, swims and finds a gear, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
+`disasters.mjs` starts every disaster, `replay.mjs` watches one again, `map.mjs` travels by map, `pause.mjs` checks that menus stop the world, `interiors.mjs` climbs stairs, plants charges inside and rides a lift, `regions.mjs` drives a boat, swims and finds a gear, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
 
@@ -105,7 +110,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/audio` | The mixer: distance, direction, slow motion, and what is left out when too much happens at once |
 | `src/player` | Walking, jumping, crouching, swimming, the three cameras |
 | `src/tools` | `toolbox` lists the tools and their sets, `arsenal` has guns, rockets, bombs, boosters, winch, laser and flames, `breaker` the hammer, charges and cutter |
-| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of jobs, research and awards, `work` runs a job, `board` shows them. `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
+| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of jobs, research and awards, `work` runs a job, `board` shows them. `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
 | `src/render` | WebGL 2 renderer |
 | `shaders` | Lighting, sky, generated material textures |
 | `tests` | Simulation tests; `tests/browser` plays the page |

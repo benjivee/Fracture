@@ -1,4 +1,4 @@
-FRACTURE 0.16.0 - Rooms in the towers
+FRACTURE 0.17.0 - The map
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -8,6 +8,15 @@ If it runs slowly: Tab, Graphics, Low, and move Sharpness down. Full screen is i
 
 SOUND
 Starts when you press Play. Volume and Mute are at the bottom of the menu (Tab). Headphones give the best rumble.
+
+THE MAP
+Press M, or Tab, World, "Open the map". It shows the whole world, where you are, and which buildings are damaged (orange) or mostly gone (red).
+Click a dot, a building or any free spot and you are there. Blue dots are indoors: a bank, a hospital, a lift, an office, hotel rooms.
+Scroll or + and - zoom, dragging moves the map. By keyboard: arrows or W A S D choose a place, Enter goes there. M closes it.
+On a job the map only shows the way. Travelling belongs to free play.
+
+PAUSE
+The game stands still while the map, the Q screen, the menu (Tab) or the job board is open, and goes on where it was when you close it.
 
 WEATHER
 Clear, cloudy, rain, storm, fog and snow. It changes by itself every two or three minutes.
@@ -22,7 +31,7 @@ C goes from your own eyes to behind you, then to the front looking back at you, 
 Crouch has moved from C to V. In the water V dives.
 
 NEW REGIONS
-From the main street of the city, take one of the two avenues that go through the city wall. Or Tab, World, and pick a place.
+From the main street of the city, take one of the two avenues that go through the city wall. Or press M and click a place.
 Harbor Bay, south of the city: two quay cranes, a container yard, a freighter, warehouses, a fuel depot, a fishing pier with boats
 and a lighthouse. The water is real: wood, boats and closed containers float, stone and iron sink, and it puts out fires.
 - In the water: W A S D swims, Space goes up, V dives. Hold Space at the edge to climb out. A ramp at the west end leads out too.
@@ -48,7 +57,7 @@ stairs, rooms with doorways and furniture. Just walk up the steps, no jumping ne
 - The towers have lifts with a yellow door: look at it and press E. Each ride goes some floors higher, and from the roof back down.
   The green button beside the door goes up one floor, the red one down.
 - Everything inside breaks. Plant charges by the columns (4, then click) and set them off with R.
-- Tab, World, Travel has quick ways in: Inside the Bank, Inside the hospital, Tower lift, Tower office, Hotel rooms.
+- The blue dots on the map (M) are quick ways in: Inside the Bank, Inside the hospital, Tower lift, Tower office, Hotel rooms.
 GOLDEN GEARS: 15 are hidden, five in each new region and five in the city and the district. Each pays $150. Tab, World counts them.
 
 CONTROLS (left hand on W A S D, right hand on the trackpad)
@@ -57,6 +66,7 @@ Space .............. jump            V ....... crouch
 Trackpad ........... look around. The arrow keys do it too.
 Click or F ......... use the tool in hand, throw what you hold
 J .................. job board (also at the top of Q)
+M .................. map: click a place to go there
 E .................. pick up, drop, press a green button. A two-finger click does the same.
 Q .................. choose a tool, an object, a material or a building piece on one screen
 1 to 6 ............. take a set of tools: 1 move, 2 break, 3 guns, 4 explosives, 5 fire, 6 build.
@@ -115,17 +125,17 @@ TRY THIS
 - Race down the main street in the snow and brake.
 - Blow up something far away: you see the flash first and hear the bang a moment later.
 - Drive a police car, ambulance or fire truck and hold Shift for the siren.
-- Tab, World, Meridian tower: put charges on the ground-floor columns of one side, run, press R. It can take its neighbours along.
+- M, Meridian tower: put charges on the ground-floor columns of one side, run, press R. It can take its neighbours along.
 - Take a fire truck through the front of the shopping mall.
 - Q, Ram truck: hold W and Shift and drive through the middle of a building.
 - Take the bulldozer along the ground floor of a house. It is slow, but walls hardly stop it.
 - Break a ball, a drum and a column with the sledgehammer: the pieces keep their round sides.
-- Tab, World, Park: set fire to the timber barn next to it. Try to save it with the extinguisher.
+- M, Park: set fire to the timber barn next to it. Try to save it with the extinguisher.
 - Fix the winch to a leg of the water tower and to the ground, then press R.
 - Put four boosters under a car and press R.
 - Throw a nitro can into a shop and shoot it with the rifle.
 - Call an air strike on a tower, then press T.
-- Tab, World, Skyline tower: put charges on the ground-floor columns, step back, press R.
+- M, Skyline tower: put charges on the ground-floor columns, step back, press R.
 - Tab, World, Petrol station: one charge on a pump sets off all four.
 - Lift a parked car with the gravity gun and throw it at a shop.
 - Climb the footbridge over the main street for the view.

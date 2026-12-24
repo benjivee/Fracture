@@ -25,9 +25,9 @@ await press('z'); await wait(1500);
 for(let i=0;i<16&&(await st()).held>4e9;i++){ await press('e'); if((await st()).held>4e9) await press('ArrowDown',40); }
 c=await st(); ok('E picks up',c.held>0&&c.held<4e9,c.held); 
 await press('f'); await wait(300); c=await st(); ok('F throws',!c.held||c.held>4e9,'moving '+c.moving);
-await press('m'); await wait(500); c=await st(); ok('M opens menu',c.menu===1); ok('pointer released', await f.evaluate(()=>!document.pointerLockElement));
+await press('Tab'); await wait(500); c=await st(); ok('Tab opens menu',c.menu===1); ok('pointer released', await f.evaluate(()=>!document.pointerLockElement));
 await g.screenshot({path:'menu1.png'});
-await g.mouse.move(100,100); await press('m'); await wait(500); c=await st(); ok('M closes menu',c.menu===0);
+await g.mouse.move(100,100); await press('Tab'); await wait(500); c=await st(); ok('Tab closes menu',c.menu===0);
 ok('pointer captured again', await f.evaluate(()=>!!document.pointerLockElement));
 await f.evaluate(()=>document.exitPointerLock()); await wait(600); ok('Esc release opens menu',(await st()).menu===1);
 await press('Escape'); await wait(400); ok('Esc closes menu',(await st()).menu===0);

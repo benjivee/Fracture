@@ -25,5 +25,5 @@ await g.keyboard.down('w'); await until(s=>s.x<-7.4,15000); await g.keyboard.up(
 await g.keyboard.down('f'); await until(s=>s.standing!==all,6000); await g.keyboard.up('f'); c=await st(); ok('holding F cuts',c.standing!==all,c.standing);
 await tool(5); ok('repair gun',(await st()).tool===5);
 await press('c'); await tool(6); await wait(500); await g.screenshot({path:'t2.png'});
-await press('m'); await wait(500); await g.screenshot({path:'t3.png'});
+await press('Tab'); await wait(500); await g.screenshot({path:'t3.png'});
 console.log(bad,'failed'); await b.close();

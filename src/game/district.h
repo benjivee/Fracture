@@ -5,13 +5,15 @@
 #include "game/region_buildings.h"
 #include "game/water.h"
 #include "render/item.h"
+#include <array>
 #include <functional>
 #include <string>
 
 namespace fr {
 class District {
 public:
-    struct Place { const char* name; glm::vec3 at; float yaw; float pitch = 0.04f; };
+    struct Place { const char* name; glm::vec3 at; float yaw; float pitch = 0.04f; bool indoors = false; };
+    struct Area { const char* name; glm::vec2 lo, hi; glm::vec3 tint; };        // a region, with its colour on the map
     struct Road { glm::vec2 lo, hi; };                      // roads, for the map
     District(Physics& p, Destruction& d) : physics_(p), destruction_(d) {}
 
@@ -32,11 +34,17 @@ public:
     std::optional<glm::vec3> takeRing() { return std::exchange(rang_, std::nullopt); }     // the church bell
     static const std::vector<glm::vec3>& finds();            // golden gears hidden about the map
     static const char* regionAt(glm::vec3 p);
+    static const std::array<Area, 4>& areas();
+    // Travelling (travel.cpp). `landing`: free ground at or beside a spot, with a view of it. `arrive`: a place, or free ground
+    // beside it when it has fallen or is blocked.
+    std::optional<Place> landing(glm::vec2 to, float yaw = 0) const;
+    std::optional<Place> arrive(const Place& p) const;
     static constexpr glm::vec2 kLo{-44, -290}, kHi{452, 292};               // the whole map
     static constexpr glm::vec2 kCityLo{96, -80}, kCityHi{452, 94};
     static constexpr glm::vec2 kDistrictLo{-44, -36}, kDistrictHi{96, 78};
 
 private:
+    std::optional<glm::vec3> groundAt(glm::vec2 p) const;    // where someone can stand under the open sky
     void city();                                             // city.cpp, like the two below
     void cityGround();
     void cityStreets();
