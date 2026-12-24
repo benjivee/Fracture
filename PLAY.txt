@@ -1,4 +1,4 @@
-FRACTURE 0.8.0 - Vehicles
+FRACTURE 0.9.0 - Downtown
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -53,7 +53,15 @@ Press Q and then the big button at the top, or press J. Arrow keys choose, Enter
 - Starting a job rebuilds the city. Q, Leave this job, takes you back to free play with your own settings.
 - Progress is kept in this browser only. Another computer, or clearing the browser data, starts from nothing.
 
+DOWNTOWN
+Walk or drive east along the main street, or press Tab, World and pick a place.
+Skyscrapers: Meridian tower (144 m, the tallest), Twin towers, Crown building, Grand hotel, a tower under construction with its crane.
+Public buildings: hospital, school with a gym, police station, fire station, train station, shopping mall, cinema, stadium.
+All of them can be knocked down and rebuilt. Police cars, ambulances, fire trucks and buses are parked there: press E to drive one.
+
 TRY THIS
+- Tab, World, Meridian tower: put charges on the ground-floor columns of one side, run, press R. It can take its neighbours along.
+- Take a fire truck through the front of the shopping mall.
 - Q, Ram truck: hold W and Shift and drive through the middle of a building.
 - Take the bulldozer along the ground floor of a house. It is slow, but walls hardly stop it.
 - Break a ball, a drum and a column with the sledgehammer: the pieces keep their round sides.

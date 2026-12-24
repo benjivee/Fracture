@@ -20,6 +20,31 @@ void buildClockTower(Destruction& d, glm::vec3 at);
 void buildPetrolStation(Destruction& d, glm::vec3 at, float front = 1);      // the pumps explode
 void buildFootbridge(Destruction& d, glm::vec3 at);          // crosses a road that runs along x
 
+// The high buildings and public buildings of downtown (downtown.cpp).
+enum class Sign { None, Hospital, School, Police, Fire, Station, Mall, Cinema, Hotel, Stadium };   // words the shader can write
+enum class Tower { Glass, Stone, Bare };
+struct TowerSpec {
+    const char* name;
+    int nx, nz, levels;                                      // bays, and levels of two storeys each
+    float bay, level;                                        // metres
+    Tower style;
+    glm::vec3 paint;
+    std::vector<int> steps;                                  // from these levels on it is a bay narrower on every side
+    float mast = 0, heavy = 1;                               // height of the mast on top; how thick the columns are for their load
+};
+void buildTower(Destruction& d, const TowerSpec& s, glm::vec3 at);
+void buildTwinTowers(Destruction& d, const TowerSpec& s, glm::vec3 at, float apart, int bridge);
+void buildHospital(Destruction& d, glm::vec3 at, float front = 1);
+void buildSchool(Destruction& d, glm::vec3 at, float front = 1);
+void buildPoliceStation(Destruction& d, glm::vec3 at, float front = 1);
+void buildFireStation(Destruction& d, glm::vec3 at, float front = 1);
+void buildMall(Destruction& d, glm::vec3 at, float front = 1);
+void buildCinema(Destruction& d, glm::vec3 at, float front = 1);
+void buildTrainStation(Destruction& d, glm::vec3 at, float front = 1);
+void buildStadium(Destruction& d, glm::vec3 at);
+void buildTowerCrane(Destruction& d, glm::vec3 at);
+void addTrain(Destruction& d, glm::vec3 at, int cars);
+
 // Street furniture. Start a small site first; these add to it.
 void addStreetLight(Destruction& d, glm::vec3 at, glm::vec3 arm);
 void addTrafficLight(Destruction& d, glm::vec3 at, float front);

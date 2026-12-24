@@ -77,6 +77,56 @@ std::vector<VehicleModel> makeModels() {
         {"Truck light", {2.815f, 1.50f, -0.8f}, {0.03f, 0.16f, 0.30f}, M::Plastic, kLamp},
         {"Truck light", {2.815f, 1.50f, 0.8f}, {0.03f, 0.16f, 0.30f}, M::Plastic, kLamp}},
         axles({2.10f, 0.85f, -0.95f, -2.20f}, 0.88f, 0.48f, 0.34f, 0.5f), {0.20f, 0.21f, 0.13f}, 19, 7, 1.2f, 2.5e6f, 60, {3.0f, 1.45f, 0}, {1.15f, 1.10f}, {2.60f, 2.55f, 0}, 9.0f, 3.6f, false, true});
+    // These stand in front of the buildings they belong to.
+    const glm::vec3 white(0.84f, 0.84f, 0.82f), red(0.62f, 0.04f, 0.03f), blue(0.05f, 0.14f, 0.40f), yellow(0.80f, 0.50f, 0.04f), flash(0.08f, 0.25f, 0.95f);
+    m.push_back({"Police car", "Faster than the other cars", {
+        {"Police car", {0, 0.51f, 0}, {4.1f, 0.32f, 1.44f}, M::Steel, kDark, 0.05f, true},
+        {"Car body", {0, 0.86f, 0}, {4.5f, 0.38f, 1.84f}, M::Steel, kPaint, 0.015f},
+        {"Car windows", {-0.25f, 1.26f, 0}, {2.3f, 0.42f, 1.58f}, M::Glass, kGlass, 0.05f},
+        {"Car roof", {-0.25f, 1.51f, 0}, {2.1f, 0.08f, 1.54f}, M::Steel, kPaint, 0.10f},
+        {"Car door", {-0.25f, 0.86f, -0.935f}, {2.2f, 0.34f, 0.03f}, M::Plastic, blue},
+        {"Car door", {-0.25f, 0.86f, 0.935f}, {2.2f, 0.34f, 0.03f}, M::Plastic, blue},
+        {"Blue light", {-0.25f, 1.63f, -0.35f}, {0.30f, 0.16f, 0.62f}, M::Plastic, flash},
+        {"Red light", {-0.25f, 1.63f, 0.35f}, {0.30f, 0.16f, 0.62f}, M::Plastic, kRear},
+        {"Car light", {2.265f, 0.90f, 0}, {0.03f, 0.13f, 1.6f}, M::Plastic, kLamp},
+        {"Car light", {-2.265f, 0.90f, 0}, {0.03f, 0.13f, 1.6f}, M::Plastic, kRear}},
+        axles({-1.38f, 1.38f}, 0.83f, 0.34f, 0.24f, 0), white, 31, 11, 1.6f, 350e3f, 25, {2.25f, 0.95f, 0}, {0.92f, 0.60f}, {1.05f, 1.34f, 0}, 6.4f, 2.1f});
+    m.push_back({"Ambulance", "In a hurry", {
+        {"Ambulance", {0, 0.62f, 0}, {5.2f, 0.34f, 1.40f}, M::Steel, kDark, 0.08f, true},
+        {"Hood", {2.20f, 1.12f, 0}, {1.00f, 0.66f, 1.96f}, M::Steel, kPaint, 0.03f},
+        {"Cab", {1.15f, 1.54f, 0}, {1.10f, 1.50f, 2.00f}, M::Steel, kPaint, 0.02f},
+        {"Windscreen", {1.72f, 1.84f, 0}, {0.04f, 0.70f, 1.80f}, M::Glass, kGlass, 0.5f},
+        {"Ambulance body", {-1.05f, 1.79f, 0}, {3.30f, 2.00f, 2.10f}, M::Steel, kPaint, 0.012f},
+        {"Red stripe", {-1.05f, 1.45f, -1.065f}, {3.2f, 0.28f, 0.03f}, M::Plastic, kRear},
+        {"Red stripe", {-1.05f, 1.45f, 1.065f}, {3.2f, 0.28f, 0.03f}, M::Plastic, kRear},
+        {"Blue light", {1.15f, 2.37f, -0.6f}, {0.30f, 0.16f, 0.50f}, M::Plastic, flash},
+        {"Blue light", {1.15f, 2.37f, 0.6f}, {0.30f, 0.16f, 0.50f}, M::Plastic, flash},
+        {"Car light", {2.715f, 1.05f, 0}, {0.03f, 0.18f, 1.7f}, M::Plastic, kLamp}},
+        axles({-1.65f, 1.80f}, 0.90f, 0.42f, 0.28f, 0), white, 27, 9, 1.3f, 600e3f, 30, {2.70f, 1.10f, 0}, {0.98f, 0.75f}, {1.50f, 2.00f, 0}, 8.0f, 2.9f});
+    m.push_back({"Fire truck", "Twelve tonnes with a ladder on top", {
+        {"Fire truck", {0, 0.85f, 0}, {7.4f, 0.40f, 1.50f}, M::Steel, kDark, 0.16f, true},
+        {"Bumper", {3.80f, 0.85f, 0}, {0.20f, 0.50f, 2.40f}, M::Steel, white, 0.4f, true},
+        {"Cab", {2.80f, 1.90f, 0}, {1.80f, 1.70f, 2.40f}, M::Steel, kPaint, 0.03f},
+        {"Windscreen", {3.72f, 2.20f, 0}, {0.04f, 0.80f, 2.20f}, M::Glass, kGlass, 0.5f},
+        {"Fire truck body", {-0.95f, 1.95f, 0}, {5.70f, 1.80f, 2.40f}, M::Steel, kPaint, 0.03f},
+        {"White stripe", {-0.95f, 1.55f, -1.215f}, {5.6f, 0.22f, 0.03f}, M::Plastic, white},
+        {"White stripe", {-0.95f, 1.55f, 1.215f}, {5.6f, 0.22f, 0.03f}, M::Plastic, white},
+        {"Ladder", {-0.4f, 3.00f, -0.4f}, {6.6f, 0.22f, 0.12f}, M::Steel, kBare, 0.3f},
+        {"Ladder", {-0.4f, 3.00f, 0.4f}, {6.6f, 0.22f, 0.12f}, M::Steel, kBare, 0.3f},
+        {"Blue light", {2.8f, 2.84f, -0.8f}, {0.30f, 0.18f, 0.60f}, M::Plastic, flash},
+        {"Blue light", {2.8f, 2.84f, 0.8f}, {0.30f, 0.18f, 0.60f}, M::Plastic, flash}},
+        axles({2.60f, -1.40f, -2.60f}, 0.95f, 0.50f, 0.34f, 1), red, 21, 7, 1.2f, 1.8e6f, 60, {3.90f, 1.40f, 0}, {1.20f, 1.10f}, {3.10f, 2.40f, 0}, 10.5f, 3.8f});
+    m.push_back({"Bus", "Long, heavy and full of glass", {
+        {"Bus", {0, 0.72f, 0}, {9.6f, 0.36f, 1.50f}, M::Steel, kDark, 0.10f, true},
+        {"Bus side", {0, 1.35f, 0}, {10.0f, 0.90f, 2.40f}, M::Steel, kPaint, 0.012f},
+        {"Bus windows", {-1.6f, 2.20f, 0}, {6.4f, 0.80f, 2.30f}, M::Glass, kGlass, 0.03f},
+        {"Bus windows", {3.25f, 2.20f, 0}, {3.3f, 0.80f, 2.30f}, M::Glass, kGlass, 0.03f},
+        {"Bus roof", {0, 2.68f, 0}, {10.0f, 0.16f, 2.40f}, M::Steel, kPaint, 0.05f},
+        {"Black stripe", {0, 1.42f, -1.215f}, {9.6f, 0.12f, 0.03f}, M::Plastic, kDark},
+        {"Black stripe", {0, 1.42f, 1.215f}, {9.6f, 0.12f, 0.03f}, M::Plastic, kDark},
+        {"Car light", {5.015f, 1.15f, 0}, {0.03f, 0.20f, 2.0f}, M::Plastic, kLamp},
+        {"Car light", {-5.015f, 1.15f, 0}, {0.03f, 0.20f, 2.0f}, M::Plastic, kRear}},
+        axles({3.20f, -3.00f}, 0.95f, 0.48f, 0.32f, 0), yellow, 22, 6, 1.2f, 1.2e6f, 50, {5.02f, 1.35f, 0}, {1.18f, 0.95f}, {4.20f, 2.30f, 0}, 12.5f, 4.2f});
     return m;
 }
 const std::vector<VehicleModel>& models() { static const auto m = makeModels(); return m; }
@@ -98,9 +148,10 @@ glm::quat yawed(float a) { return glm::angleAxis(a, glm::vec3(0, 1, 0)); }
 
 const VehicleModel& vehicleModel(VehicleKind k) { return models()[static_cast<size_t>(k)]; }
 
-void addCar(Destruction& d, glm::vec3 at, bool alongX, glm::vec3 paint) {
+void addCar(Destruction& d, glm::vec3 at, bool alongX, glm::vec3 paint, VehicleKind kind) {
     Kit k{d, at};
-    const VehicleModel& m = vehicleModel(VehicleKind::Car);
+    const VehicleModel& m = vehicleModel(kind);
+    if (kind != VehicleKind::Car) paint = m.paint;
     auto turn = [&](glm::vec3 v) { return alongX ? v : glm::vec3(v.z, v.y, v.x); };
     for (const Piece& p : m.pieces) {
         ObjectDesc o = describe(p, paint);
@@ -327,7 +378,6 @@ void Garage::drive(Vehicle& v, bool on) {
 // Driving into something that stands. It is broken just before the bumper gets there, and the vehicle pays for it in speed.
 // Left to the physics alone, a wall that is about to break would still stop it dead.
 void Garage::ram(const Vehicle& v, float fast) {
-    const VehicleModel& m = *v.model;
     const float way = fast > 0 ? 1.0f : -1.0f, v0 = std::abs(fast), mass = physics_.bodyMass(v.frame);
     const glm::vec3 ahead = rotation(v, 1) * glm::vec3(way, 0, 0);
     float left = 0.5f * mass * v0 * v0;

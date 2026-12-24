@@ -44,13 +44,13 @@ TEST_CASE("the district stands still") {
     for (ObjectId i = 0; i < w.p.objects().size(); ++i) if (w.p.objects()[i].alive && w.d.load(i) > 0.7f) { const Object& o = w.p.objects()[i]; std::printf("    %s at %.1f %.1f %.1f load %.2f\n", o.desc.name, double(o.curr.pos.x), double(o.curr.pos.y), double(o.curr.pos.z), double(w.d.load(i))); }
     w.run(60);
     w.report("after a minute");
-    for (auto& s : w.d.sites()) if (s.name != "Cars") { CHECK(s.standing == s.planned); CHECK(s.worst < 0.8f); }
+    for (auto& s : w.d.sites()) if (s.name != "Cars" && s.name != "Service vehicles" && s.name != "Train") { CHECK(s.standing == s.planned); CHECK(s.worst < 0.8f); }
     CHECK(w.p.movingCount() == 0);
     // Nothing starts inside something else: waking it all up changes nothing.
     w.p.settle(false);
     w.run(20);
     w.report("woken up");
-    for (auto& s : w.d.sites()) if (s.name != "Cars") CHECK(s.standing == s.planned);
+    for (auto& s : w.d.sites()) if (s.name != "Cars" && s.name != "Service vehicles" && s.name != "Train") CHECK(s.standing == s.planned);
 }
 TEST_CASE("each district building comes down when its base is blown out, and can be repaired") {
     for (const char* name : {"Factory", "Warehouse", "Workshop", "Chimney", "Water tower"}) {
@@ -111,11 +111,8 @@ TEST_CASE("fuel drums set each other off") {
     CHECK(left == 0);
     w.report("fuel");
 }
-TEST_CASE("each city building comes down when its base is blown out, and can be repaired") {
-    struct Blow { const char* name; std::vector<glm::vec3> at; float kg; };
-    const Blow blows[] = {{"Skyline tower", {{-7, 1, -7}, {-2, 1, -7}, {-7, 1, 0}}, 8}, {"Harbour tower", {{-5, 1, -5}, {0, 1, -5}, {-5, 1, 1}}, 8}, {"Bank", {{-6, 1, -6}, {-2, 1, -6}}, 6},
-                          {"Mill flats", {{-6, 1, -2}, {-2, 1, -2}}, 6}, {"Shops", {{-12, 1, -1}, {-6, 1, -1}}, 5}, {"Parking garage", {{-10, 1, -6}, {-5, 1, -6}}, 6}, {"City hall", {{-3, 1, -7}, {3, 1, -7}}, 5},
-                          {"Clock tower", {{-1, 1, -1}}, 6}, {"Petrol station", {{-2, 1, 4}}, 2}, {"Footbridge", {{0, 1, -5}}, 4}, {"House 1", {{-2, 1, 0}, {2, 1, 0}}, 4}, {"Building site", {{-7, 1, -5}, {-2, 1, -5}}, 6}};
+struct Blow { const char* name; std::vector<glm::vec3> at; float kg; };
+static void knockDown(std::initializer_list<Blow> blows) {
     for (const Blow& b : blows) {
         World w;
         const int s = w.site(b.name);
@@ -137,6 +134,18 @@ TEST_CASE("each city building comes down when its base is blown out, and can be 
         CHECK(w.d.missing(s) == 0);
     }
 }
+TEST_CASE("each city building comes down when its base is blown out, and can be repaired") {
+    knockDown({{"Skyline tower", {{-7, 1, -7}, {-2, 1, -7}, {-7, 1, 0}}, 8}, {"Harbour tower", {{-5, 1, -5}, {0, 1, -5}, {-5, 1, 1}}, 8}, {"Bank", {{-6, 1, -6}, {-2, 1, -6}}, 6},
+                          {"Mill flats", {{-6, 1, -2}, {-2, 1, -2}}, 6}, {"Shops", {{-12, 1, -1}, {-6, 1, -1}}, 5}, {"Parking garage", {{-10, 1, -6}, {-5, 1, -6}}, 6}, {"City hall", {{-3, 1, -7}, {3, 1, -7}}, 5},
+                          {"Clock tower", {{-1, 1, -1}}, 6}, {"Petrol station", {{-2, 1, 4}}, 2}, {"Footbridge", {{0, 1, -5}}, 4}, {"House 1", {{-2, 1, 0}, {2, 1, 0}}, 4}, {"Building site", {{-7, 1, -5}, {-2, 1, -5}}, 6}});
+}
+TEST_CASE("the towers of downtown come down when their base is blown out, and can be repaired") {
+    knockDown({{"Meridian tower", {{-7, 1.5f, -7}, {0, 1.5f, -7}, {-7, 1.5f, 0}}, 12}, {"Twin towers", {{-15, 1.5f, -5}, {-11, 1.5f, -5}, {-15, 1.5f, 0}}, 10}, {"Crown building", {{-6, 1.5f, -6}, {0, 1.5f, -6}, {-6, 1.5f, 0}}, 12}, {"Grand hotel", {{-11, 1.5f, -5}, {-6, 1.5f, -5}}, 10}});
+}
+TEST_CASE("the public buildings of downtown come down when their base is blown out, and can be repaired") {
+    knockDown({{"Hospital", {{-14, 1, -5}, {-9, 1, -5}, {-14, 1, 0}}, 7}, {"School", {{-14, 1, -4}, {-9, 1, -4}}, 6}, {"Police station", {{-6, 1, -4}, {-2, 1, -4}}, 6}, {"Fire station", {{-6, 1, -4}, {-1, 1, -3}}, 6}, {"Shopping mall", {{-16, 1, -8}, {-10, 1, -8}}, 6},
+               {"Cinema", {{-5, 1, -4}, {5, 1, -4}}, 6}, {"Train station", {{-12, 1, -5}, {-6, 1, 5}}, 5}, {"Stadium", {{0, 1, 16}, {8, 1, 16}}, 6}, {"High-rise site", {{-5, 1, -5}, {0, 1, -5}}, 6}, {"Tower crane", {{-0.8f, 1, -0.8f}}, 6}});
+}
 TEST_CASE("one small charge does not bring down a whole city building") {
     struct Blow { const char* name; glm::vec3 at; };
     for (const Blow& b : {Blow{"Shops", {-15, 1, -3}}, Blow{"Bank", {-6, 1, 6}}, Blow{"Skyline tower", {-7, 1, -7}}, Blow{"Park flats", {-9, 1, -3}}, Blow{"Parking garage", {-12, 1, -7}}}) {
@@ -157,4 +166,17 @@ TEST_CASE("a tower blown off its foundation does not stay standing on its own le
     for (float x : {5.0f, 2.5f, 0.5f}) for (float y : {0.8f, 1.8f}) w.d.explode(w["Skyline tower"].centre + glm::vec3(x, y, 7.6f), 2);
     for (int i = 0; i < 9; ++i) { w.run(5); std::printf("  after %d s: load %.2f, %d stand, %.1f m high, %d missing, %d moving, slowest %.1f ms, mean %.2f\n", i * 5 + 5, static_cast<double>(w["Skyline tower"].worst), w["Skyline tower"].standing, static_cast<double>(w.top(s)), w.d.missing(s), w.p.movingCount(), w.slowest, w.total / 300); w.slowest = w.total = 0; }
     CHECK(w.top(s) < before * 0.6f);
+}
+TEST_CASE("the tallest tower falls over instead of sinking into its own rubble") {
+    World w;
+    const int s = w.site("Meridian tower");
+    const glm::vec3 c = w["Meridian tower"].centre;
+    CHECK(w.top(s) > 140);
+    for (glm::vec3 at : {glm::vec3(-7, 1.5f, -7), glm::vec3(0, 1.5f, -7), glm::vec3(-7, 1.5f, 0)}) w.d.explode(c + at, 12);
+    w.run(30);
+    float far = 0;                                           // how far from its foot parts of it have come down
+    for (ObjectId i = 0; i < w.p.objects().size(); ++i) if (const Object& o = w.p.objects()[i]; o.alive && w.d.siteOf(i) == s) far = std::max(far, glm::length(glm::vec2(o.curr.pos.x - c.x, o.curr.pos.z - c.z)));
+    std::printf("  %.1f m high, reaches %.0f m from its foot, slowest step %.1f ms, mean %.2f ms\n", static_cast<double>(w.top(s)), static_cast<double>(far), w.slowest, w.total / 1800);
+    CHECK(w.top(s) < 50);
+    CHECK(far > 40);
 }

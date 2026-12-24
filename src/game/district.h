@@ -21,13 +21,14 @@ public:
     const std::vector<Place>& places() const { return places_; }
     const std::vector<Road>& roads() const { return roads_; }
     Building office;
-    static constexpr glm::vec2 kLo{-44, -80}, kHi{284, 94};                 // the whole map
+    static constexpr glm::vec2 kLo{-44, -80}, kHi{452, 94};                 // the whole map
     static constexpr glm::vec2 kDistrictLo{-44, -36}, kDistrictHi{96, 78};
 
 private:
     void city();                                             // city.cpp, like the two below
     void cityGround();
     void cityStreets();
+    void downtown();
     void ground();
     void streets();
     void surroundings();

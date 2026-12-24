@@ -33,6 +33,8 @@ Grip gripFor(const ObjectDesc& a, const ObjectDesc& b, int above) {
     using M = MaterialId;
     const auto either = [&](M m) { return a.mat == m || b.mat == m; };
     const auto sheet = [](const ObjectDesc& d) { return d.mat == M::Steel && !d.profile && std::min({d.size.x, d.size.y, d.size.z}) < 0.1f; };
+    const auto hung = [](const ObjectDesc& d) { return d.surface == static_cast<int>(Surface::Punched) || d.surface == static_cast<int>(Surface::Curtain); };
+    if (hung(a) || hung(b)) return grip::Hung;
     if (either(M::Glass)) return grip::Putty;
     if (sheet(a) || sheet(b)) return grip::Screwed;
     if (either(M::Wood) || either(M::Plastic) || either(M::Rubber)) return grip::Nailed;
@@ -53,7 +55,7 @@ void Destruction::clear() {
     for (Hinge& h : hinges_) if (h.joint) physics_.system().RemoveConstraint(h.joint);
     hinges_.clear();
     parts_.clear(); freeParts_.clear(); joints_.clear(); freeJoints_.clear(); partOf_.clear();
-    torn_.clear(); debris_.clear(); resting_.clear(); puffs_.clear();
+    torn_.clear(); debris_.clear(); resting_.clear(); puffs_.clear(); squashed_.clear();
     sites_.assign(1, {}); plans_.clear(); planJoints_.clear(); fuses_.clear();
     turn_ = 0;
     rng_.seed(7);
@@ -77,6 +79,7 @@ int Destruction::newPart(ObjectId id, bool standing, int site, int plan) {
     parts_[size_t(p)].object = id;
     parts_[size_t(p)].standing = standing;
     parts_[size_t(p)].site = site;
+    sites_[size_t(site)].first = std::min(sites_[size_t(site)].first, size_t(p));
     parts_[size_t(p)].plan = plan;
     if (id >= partOf_.size()) partOf_.resize(id + 64, -1);
     partOf_[id] = p;
@@ -192,7 +195,7 @@ int Destruction::joinTouching(ObjectId id, bool sameSite) {
     const ObjectDesc d = physics_.get(id)->desc;
     const glm::vec3 h = worldHalf(d);
     int n = 0;
-    for (size_t q = 0; q < parts_.size(); ++q) {
+    for (size_t q = sameSite ? sites_[size_t(parts_[size_t(p)].site)].first : 0; q < parts_.size(); ++q) {
         if (sameSite && parts_[q].site != parts_[size_t(p)].site) continue;
         const Object* o = static_cast<int>(q) == p || parts_[q].object == kNoObject || !parts_[q].standing ? nullptr : physics_.get(parts_[q].object);
         if (!o || o->desc.shape == ShapeKind::Cell || o->desc.bend != glm::vec2(0)) continue;
@@ -236,6 +239,7 @@ void Destruction::merge(int into, int from) {
     a.standing += b.standing;
     a.lo = glm::min(a.lo, b.lo);
     a.hi = glm::max(a.hi, b.hi);
+    a.first = std::min(a.first, b.first);
     a.changed = true;
     b = Site{};
 }
@@ -795,7 +799,7 @@ void Destruction::shatter(ObjectId id, glm::vec3 at, float radius, glm::vec3 dir
 
     // Which pieces stay attached? Everything beyond the reach of the blow, if the part was held by something.
     const int from = p >= 0 ? parts_[size_t(p)].site : 0, plan = p >= 0 ? parts_[size_t(p)].plan : -1;
-    const bool room = pieces.size() > 1 && standing_ < 6500 && (p < 0 || sites_[size_t(from)].standing < 600);
+    const bool room = pieces.size() > 1 && standing_ < 16000 && (p < 0 || sites_[size_t(from)].standing < 1100);
     std::vector<ObjectId> loose, kept;
     for (Piece& k : pieces) {
         k.id = physics_.addLoose(k.desc, &o);
@@ -968,6 +972,7 @@ float Destruction::take(ObjectId id, float energy, glm::vec3 at, glm::vec3 dir, 
     }
     switch (strength(o->desc.mat).breaks) {
     case Breaks::Squashes:
+        if (o->squash == 0 && o->squashSpeed == 0) squashed_.push_back(id);
         o->squashSpeed += std::min(6.0f, 0.6f * std::sqrt(2 * energy / std::max(o->mass, 0.1f)));
         return 0;
     case Breaks::Bends:
@@ -1286,12 +1291,24 @@ void Destruction::topple() {
     }
     JPH::BodyInterface& bi = physics_.bodies();
     std::vector<ObjectId> weak;
+    struct Tip { ObjectId top; glm::vec3 spin, pivot; };
+    std::vector<Tip> tips;
     for (ObjectId id : first) {
         const Object& o = *physics_.get(id);
         const std::vector<ObjectId> all = physics_.bodyMembers(id);
         if (all.size() < 25 || bi.GetLinearVelocity(o.body).Length() > 0.5f || bi.GetAngularVelocity(o.body).Length() > 0.15f) continue;
         float lo = 1e9f, hi = -1e9f;
-        for (ObjectId m : all) { const Object& q = physics_.objects()[m]; const float h = worldHalf(q).y; lo = std::min(lo, q.curr.pos.y - h); hi = std::max(hi, q.curr.pos.y + h); }
+        glm::vec2 a(1e9f), b(-1e9f);
+        ObjectId top = id;
+        for (ObjectId m : all) {
+            const Object& q = physics_.objects()[m];
+            const float h = worldHalf(q).y;
+            const glm::vec2 at(q.curr.pos.x, q.curr.pos.z);
+            lo = std::min(lo, q.curr.pos.y - h);
+            if (q.curr.pos.y + h > hi) { hi = q.curr.pos.y + h; top = m; }
+            a = glm::min(a, at);
+            b = glm::max(b, at);
+        }
         if (hi - lo < 4) continue;
         const uint32_t key = o.body.GetIndexAndSequenceNumber();
         const auto seen = upright_.find(key);
@@ -1304,6 +1321,13 @@ void Destruction::topple() {
         glm::vec3 lean = toGlm(bi.GetCenterOfMassPosition(o.body)) - mid / static_cast<float>(feet.size());
         lean.y = 0;
         if (glm::length(lean) < 0.3f) lean += glm::vec3(random() - 0.5f, 0, random() - 0.5f);
+        // A tower that lands on its feet would sink through one storey after the other. It leans over instead, the way it is narrow.
+        const float high = hi - lo, narrow = std::max(3.0f, std::min(b.x - a.x, b.y - a.y));
+        if (high > 1.3f * narrow) {
+            (b.x - a.x < b.y - a.y ? lean.z : lean.x) *= 0.4f;
+            const glm::vec3 way = glm::normalize(lean);
+            tips.push_back({top, glm::cross(glm::vec3(0, 1, 0), way) * 0.65f * std::sqrt(gravity_ / high), glm::vec3(0, lo, 0) + mid * glm::vec3(1, 0, 1) / static_cast<float>(feet.size()) + way * narrow * 0.5f});
+        }
         std::sort(feet.begin(), feet.end(), [&](ObjectId a, ObjectId b) { return glm::dot(physics_.objects()[a].curr.pos, lean) > glm::dot(physics_.objects()[b].curr.pos, lean); });
         feet.resize(std::clamp<size_t>(feet.size() * 2 / 3, 1, 10));
         weak.insert(weak.end(), feet.begin(), feet.end());
@@ -1330,6 +1354,11 @@ void Destruction::topple() {
         } else shatter(id, o->curr.pos, 1.0f, {0, -1, 0}, 0.5f);
     }
     splitBodies();
+    for (const Tip& t : tips) {
+        const Object* o = physics_.get(t.top);
+        if (!o || !o->desc.dynamic) continue;
+        bi.SetLinearAndAngularVelocity(o->body, toJolt(glm::cross(t.spin, toGlm(bi.GetCenterOfMassPosition(o->body)) - t.pivot)), toJolt(t.spin));
+    }
 }
 void Destruction::step() {
     ++tick_;
@@ -1344,13 +1373,14 @@ void Destruction::step() {
     hinges();
     if (tick_ % 10 == 0) tidy();
     if (tick_ % 20 == 0) topple();
-    for (ObjectId i = 0; i < physics_.objects().size(); ++i) {             // rubber springs back
-        const Object& o = physics_.objects()[i];
-        if (!o.alive || o.desc.mat != MaterialId::Rubber || (o.squash == 0 && o.squashSpeed == 0)) continue;
-        Object& w = *physics_.get(i);
-        w.squashSpeed += (-900.0f * w.squash - 14.0f * w.squashSpeed) * Physics::kStep;
-        w.squash = std::clamp(w.squash + w.squashSpeed * Physics::kStep, -0.12f, 0.35f);
-        if (std::abs(w.squash) < 1e-3f && std::abs(w.squashSpeed) < 0.02f) w.squash = w.squashSpeed = 0;
-    }
+    std::erase_if(squashed_, [&](ObjectId i) {                             // rubber springs back
+        Object* o = physics_.get(i);
+        if (!o || o->desc.mat != MaterialId::Rubber) return true;
+        o->squashSpeed += (-900.0f * o->squash - 14.0f * o->squashSpeed) * Physics::kStep;
+        o->squash = std::clamp(o->squash + o->squashSpeed * Physics::kStep, -0.12f, 0.35f);
+        if (std::abs(o->squash) >= 1e-3f || std::abs(o->squashSpeed) >= 0.02f) return false;
+        o->squash = o->squashSpeed = 0;
+        return true;
+    });
 }
 } // namespace fr

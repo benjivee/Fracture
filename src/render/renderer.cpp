@@ -365,7 +365,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
             glm::vec3 lc = glm::vec3(lv * glm::vec4(center, 1));
             lc.x = std::floor(lc.x / texel) * texel;           // moving in whole texels stops edges from crawling
             lc.y = std::floor(lc.y / texel) * texel;
-            cascade_[c] = glm::ortho(lc.x - radius, lc.x + radius, lc.y - radius, lc.y + radius, -lc.z - radius - 80.0f, -lc.z + radius + 10.0f) * lv;
+            cascade_[c] = glm::ortho(lc.x - radius, lc.x + radius, lc.y - radius, lc.y + radius, -lc.z - radius - 220.0f, -lc.z + radius + 10.0f) * lv;
             cascadeTexel_[c] = texel;
             cascadeRadius_[c] = radius;
         }

@@ -40,10 +40,11 @@ struct Kit {
     // A foundation of its own, anywhere. Its top is `top` above the ground.
     ObjectId footing(glm::vec3 at, glm::vec3 size, float top = 0.05f) { return add(desc("Foundation", place({at.x, top - size.y * 0.5f, at.z}), size, MaterialId::Concrete), true); }
     ObjectId ground(glm::vec3 size) { return add(desc("Foundation", c + glm::vec3(0, 0.15f - size.y * 0.5f, 0), size, MaterialId::Concrete), true); }
-    ObjectId bar(const char* name, glm::vec3 at, glm::vec3 size, glm::vec3 paint) {
+    ObjectId bar(const char* name, glm::vec3 at, glm::vec3 size, glm::vec3 paint, int inside = 0) {
         ObjectDesc o = desc(name, place(at), size, MaterialId::Steel);
         o.fill = 0.25f;
         o.profile = true;
+        o.inside = inside;
         o.surface = static_cast<int>(Surface::PaintedSmooth);
         o.tint = paint;
         return add(o);

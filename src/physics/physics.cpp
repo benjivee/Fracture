@@ -239,7 +239,7 @@ Physics::Physics() : bpLayers_((joltInit(), layer::Count), 2), pairs_(layer::Cou
     bpFilter_ = std::make_unique<ObjectVsBroadPhaseLayerFilterTable>(bpLayers_, 2, pairs_, layer::Count);
     temp_ = std::make_unique<TempAllocatorImpl>(48 * 1024 * 1024);
     jobs_ = std::make_unique<JobSystemSingleThreaded>(cMaxPhysicsJobs);   // web pages like this one get a single thread
-    system_.Init(12000, 0, 24000, 12000, bpLayers_, *bpFilter_, pairs_);
+    system_.Init(24000, 0, 24000, 12000, bpLayers_, *bpFilter_, pairs_);
     JPH::PhysicsSettings ps = system_.GetPhysicsSettings();
     ps.mPenetrationSlop = 0.004f;
     ps.mSpeculativeContactDistance = 0.01f;
@@ -284,6 +284,9 @@ ObjectId Physics::addLoose(const ObjectDesc& d, const Object* from) {
     const float volume = d.shape == ShapeKind::Cell ? cellMesh(d.cell).volume * d.size.x * d.size.y * d.size.z : shapeVolume(d.shape, d.size);
     o.mass = d.dynamic || d.structural ? material(d.mat).density * volume * d.fill : 0;
     objects_[id] = o;
+    spots_.resize(objects_.size());
+    const glm::vec3 e = d.size;
+    spots_[id] = {d.at.pos, std::max({e.x, e.y, e.z}), std::max(std::min(e.x, e.y), std::min(std::max(e.x, e.y), e.z))};
     return id;
 }
 
@@ -376,6 +379,8 @@ void Physics::regroup(const std::vector<Group>& groups) {
             if (m != was.end()) bi.SetLinearAndAngularVelocity(body, m->second.v + m->second.w.Cross(bi.GetCenterOfMassPosition(body) - m->second.com), m->second.w);
         }
         for (ObjectId id : g.members) objects_[id].body = body;
+        if (owner_.size() <= body.GetIndex()) owner_.resize(body.GetIndex() + 1, kNoObject);
+        owner_[body.GetIndex()] = g.members[0];
         if (many) shared_[body.GetIndexAndSequenceNumber()] = g.members;
     }
 }
@@ -413,6 +418,9 @@ void Physics::remove(ObjectId id) {
 void Physics::clear() {
     for (ObjectId i = 0; i < objects_.size(); ++i) remove(i);
     objects_.clear();
+    spots_.clear();
+    movers_.clear();
+    owner_.clear();
     shared_.clear();
     limbo_.clear();
     listener_->take();
@@ -457,7 +465,8 @@ void Physics::moveAnchor(ObjectId id, glm::vec3 anchor) {
 void Physics::move(ObjectId id, glm::vec3 to) {
     Object* o = get(id);
     if (!o || o->shared || o->desc.dynamic) return;
-    o->curr.pos = to;
+    o->curr.pos = spots_[id].pos = to;
+    movers_.push_back(id);
     bodies().SetPosition(o->body, toJolt(to), EActivation::DontActivate);
     bodies().ActivateBodiesInAABox(bodies().GetTransformedShape(o->body).GetWorldSpaceBounds(), {}, {});
 }
@@ -487,13 +496,26 @@ void Physics::settle(bool asleep) {
 }
 
 void Physics::step() {
-    for (Object& o : objects_) if (o.alive) o.prev = o.curr;
+    for (ObjectId i : movers_) if (Object* o = get(i)) o->prev = o->curr;
+    movers_.clear();
     free_.insert(free_.end(), limbo_.begin(), limbo_.end());
     limbo_.clear();
     system_.Update(kStep, 1, temp_.get(), jobs_.get());
     BodyInterface& bi = bodies();
+    // Thousands of parts stand still. Only the bodies that are awake are looked at.
+    BodyIDVector awake;
+    system_.GetActiveBodies(EBodyType::RigidBody, awake);
+    for (BodyID b : awake) {
+        if (b.GetIndex() >= owner_.size()) continue;         // not an object: the frame of a vehicle, say
+        const ObjectId first = owner_[b.GetIndex()];
+        if (first >= objects_.size() || objects_[first].body != b) continue;
+        if (const auto all = shared_.find(b.GetIndexAndSequenceNumber()); all != shared_.end()) movers_.insert(movers_.end(), all->second.begin(), all->second.end());
+        else movers_.push_back(first);
+    }
+    std::sort(movers_.begin(), movers_.end());
     moving_ = 0;
-    for (ObjectId i = 0; i < objects_.size(); ++i) {
+    for (size_t k = 0; k < movers_.size(); ++k) {
+        const ObjectId i = movers_[k];
         Object& o = objects_[i];
         if (!o.alive || !o.desc.dynamic || !bi.IsActive(o.body)) continue;
         ++moving_;
@@ -507,6 +529,7 @@ void Physics::step() {
             if (v.LengthSq() < 1 && w.LengthSq() < 2) bi.SetLinearAndAngularVelocity(o.body, v * 0.97f, w * 0.97f);
         }
         o.curr = o.shared ? Transform{t.pos + t.rot * o.local.pos, t.rot * o.local.rot} : t;
+        spots_[i].pos = o.curr.pos;
         if (o.curr.pos.y < -30.0f && !o.shared && !o.pinned) remove(i); // fell out of the world
     }
 }

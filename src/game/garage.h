@@ -21,7 +21,7 @@ struct VehicleModel {
     float back, up;                                          // where the following camera hangs
     bool tracks = false, rockets = false;
 };
-enum class VehicleKind { Racer, Car, RamTruck, Bulldozer, RocketTruck, Count };
+enum class VehicleKind { Racer, Car, RamTruck, Bulldozer, RocketTruck, Count, PoliceCar = Count, Ambulance, FireTruck, Bus };   // up to Count they are on the Q screen, the others stand in the city
 const VehicleModel& vehicleModel(VehicleKind k);
 
 struct DriveInput { float gas = 0, steer = 0; bool brake = false, boost = false; };   // steer: 1 = right
@@ -72,5 +72,5 @@ private:
     std::optional<glm::vec3> wreck_;
 };
 
-void addCar(Destruction& d, glm::vec3 at, bool alongX, glm::vec3 paint);   // a parked one, with real wheels until somebody drives it
+void addCar(Destruction& d, glm::vec3 at, bool alongX, glm::vec3 paint, VehicleKind kind = VehicleKind::Car);   // a parked one, with real wheels until somebody drives it
 } // namespace fr

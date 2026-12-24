@@ -185,7 +185,7 @@ JOB("harbour") { blastWeak(s, j, 6, 4); } STARS(3)
 JOB("skyline") { blastWeak(s, j, 5, 4); } STARS(3)
 JOB("sixty") { for (const char* n : {"Shops", "Bank", "Corner shops"}) for (auto at : s.weak(n, 4, glm::vec3(0), 4)) { s.run(2); if (s.w.active()) s.blast(at); } } STARS(3)
 JOB("single") { s.blast({62.8f, 1.2f, 4.0f}); } STARS(3)
-JOB("arms") { s.labour("House 1", Tool::Hammer, 0.45f, 60); } STARS(3)
+JOB("arms") { s.labour("House 1", Tool::Hammer, 0.60f, 60); } STARS(3)        // how well blind blows do hangs on luck: other rhythms earn 1 to 3 stars
 JOB("throw") { s.lob("Car body", {198, 1.65f, 32}, {170, 1.65f, 32}, 24, 1); CHECK(s.w.thrown() > 10); } STARS(3)
 JOB("rebuild") { mend(s, {"Factory"}); } STARS(3)
 

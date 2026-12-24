@@ -1,7 +1,14 @@
-# Browser build 0.8.0 test report (2026-12-23)
+# Browser build 0.9.0 test report (2026-12-24)
 
 ## Passed
-- 70 simulation tests, 6 of them new. Every vehicle is driven for four seconds and then into the workshop (117 parts): the racer knocks out 8,
+- 73 simulation tests, 3 of them new. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
+- Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
+  The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 50 m high and reaches more than 40 m from its foot.
+- `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,
+  with real key presses in Chrome.
+- Processor time with Chrome slowed down four times: 8 to 12 ms a frame while nothing moves (0.8.0: 12 to 15 ms, with a city half the size),
+  and 35 to 55 ms a frame while the tallest tower falls. That was with two or three simulation steps in each frame, because this machine draws slowly.
+- Every vehicle is driven for four seconds and then into the workshop (117 parts): the racer knocks out 8,
   a car 7, the ram truck 28, the bulldozer 36 and the rocket truck 32.
 - Balls, drums, columns, wheels and rocks break into pieces that fill their own shape, in all eight materials. Before 0.8.0 the pieces added up to a box.
 - `drive.mjs`: getting in and out, steering, braking, every vehicle from the picker, and rockets, with real key presses in Chrome.
@@ -12,8 +19,6 @@
 - `arms.mjs`: the picker and the new tools with real key presses in Chrome: guns, rockets, grenades, fire, winch, booster, air strike and laser.
 - Checks in Chrome with real key presses: opening the board, a job won with the crane, one with four charges, a challenge lost on time,
   research, leaving a job, saving and loading, and going back to free play. The older checks of the controls, tools, machines and city still pass.
-- Processor time per frame was measured in 0.5.0 with Chrome slowed down four times: about 11 ms while nothing moves, about 20 ms while
-  the office collapses, 20 to 40 ms for the simulation while the largest tower comes down.
 
 ## Not tested
 - A real Chromebook or any real graphics chip. This machine draws in software, so its frame rate says nothing about yours.
@@ -25,8 +30,10 @@
 - When a whole tower lets go there is a short hitch.
 - Repairing a tower while its rubble still slides can knock a pane out again. Keep the repair gun on it.
 - Street lights glow at night but do not light the ground.
+- The rubble of a skyscraper can keep creeping for a while before it goes to sleep, which costs speed. Hold G to clear it.
+- Police cars, ambulances, fire trucks and buses can be driven where they stand, but not chosen with Q.
 - Buildings have no stairs inside. The buildings beyond the walls and the crane frame cannot be broken.
-- Fire burns timber only, and big explosions have a hitch: the slowest single step measured was 53 ms.
+- Fire burns timber only, and big explosions have a hitch: the slowest single step measured was about 60 ms, at the foot of a skyscraper.
 - At most 140 parts burn at the same time.
 - Vehicles cannot be used during jobs, and at most 12 can be brought in at once.
 - Rebar and sound do not exist yet.

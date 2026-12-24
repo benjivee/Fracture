@@ -11,7 +11,8 @@ constexpr int kMaterialCount = static_cast<int>(MaterialId::Count);
 // Texture layers in the generated material atlas. The first eight match MaterialId.
 enum class Surface : int {
     Concrete, Steel, Wood, Brick, Glass, Stone, Plastic, Rubber,
-    Asphalt, Dirt, PaintedMetal, Hazard, PaintedSmooth, Clay, Fabric, Count
+    Asphalt, Dirt, PaintedMetal, Hazard, PaintedSmooth, Clay, Fabric, Count,
+    Curtain = 16, Punched, Lettered     // drawn by forward.frag on top of PaintedSmooth: rows of windows, and signs
 };
 
 struct Material {

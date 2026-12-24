@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(FRACTURE VERSION 0.8.0 LANGUAGES C CXX)
+project(FRACTURE VERSION 0.9.0 LANGUAGES C CXX)
 # With Emscripten this builds the game as one page, index.html. With a normal compiler it builds the tests.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -37,7 +37,7 @@ FetchContent_MakeAvailable(JoltPhysics glm)
 add_library(fracture_sim STATIC
   src/materials/materials.cpp src/physics/physics.cpp src/player/player.cpp
   src/tools/grabber.cpp src/tools/breaker.cpp src/tools/spawner.cpp src/tools/builder.cpp src/tools/mender.cpp src/tools/toolbox.cpp src/tools/arsenal.cpp src/game/garage.cpp src/game/yard.cpp
-  src/game/building.cpp src/game/structures.cpp src/game/district.cpp src/game/career.cpp src/game/work.cpp src/game/city.cpp src/game/city_buildings.cpp
+  src/game/building.cpp src/game/structures.cpp src/game/district.cpp src/game/career.cpp src/game/work.cpp src/game/city.cpp src/game/city_buildings.cpp src/game/downtown.cpp
   src/destruction/patterns.cpp src/destruction/destruction.cpp src/destruction/fire.cpp src/structure/frame.cpp)
 target_include_directories(fracture_sim PUBLIC src)
 target_link_libraries(fracture_sim PUBLIC Jolt glm::glm)

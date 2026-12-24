@@ -29,6 +29,7 @@ constexpr Grip Mortar{0.35f, 10, 0.5f, 0.7f, 900, 0.5f};             // brick to
 constexpr Grip Tie{0.25f, 10, 0.4f, 0.5f, 700, 0.004f};              // wall to frame: steadies it, carries little
 constexpr Grip Nailed{1.6f, 12, 1.8f, 6, 2600, 0.6f};                // timber to timber, or timber to a wall
 constexpr Grip Screwed{1.2f, 20, 1.2f, 2.0f, 350, 0.02f};            // sheet metal on its frame
+constexpr Grip Hung{3, 20, 3, 6, 350, 0.002f};             // the outer skin of a tower on its frame: it carries only itself
 constexpr Grip Putty{0.4f, 10, 0.4f, 0.6f, 150, 0.01f};              // glass in its frame
 }
 
@@ -88,6 +89,7 @@ public:
         glm::vec3 centre{0};
         glm::vec2 lo{1e9f}, hi{-1e9f};                  // footprint, for the map
         bool small = false;                             // street furniture and cars: not a building to list or to mark on the map
+        size_t first = ~size_t(0);                      // no part of it has a lower number
         int planned = 0, standing = 0;                  // parts as built, and parts holding now
         float worst = 0;                                // load of the hardest working part
         int hold = 0;                                   // steps during which repair props keep it from giving way
@@ -192,6 +194,7 @@ private:
     std::vector<Blast> blastsDone_;
     std::mt19937 rng_{7};
     bool dirty_ = false;
+    std::vector<ObjectId> squashed_;                         // rubber that is still springing back
     int standing_ = 0, tick_ = 0;
     float gravity_ = 9.81f;
 };

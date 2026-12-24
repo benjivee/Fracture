@@ -1,4 +1,5 @@
-// The city east of the Industrial District: nine blocks of 44 m between four avenues and three streets.
+// The city east of the Industrial District: eighteen blocks of 44 m between seven avenues and three streets.
+// The western nine are the old town, the eastern nine are downtown.
 #include "game/city_buildings.h"
 #include "game/garage.h"
 #include "game/district.h"
@@ -10,8 +11,8 @@ namespace fr {
 namespace {
 using M = MaterialId;
 constexpr float kWest = 96, kRoad = 4, kWalk = 6;            // half a road, and half a road with its pavements
-constexpr float kAvenues[] = {110, 166, 222, 278}, kStreets[] = {-24, 32, 88};   // middle lines. The one at 32 comes from the district
-constexpr float kColumns[] = {138, 194, 250}, kRows[] = {-52, 4, 60};            // middles of the blocks
+constexpr float kAvenues[] = {110, 166, 222, 278, 334, 390, 446}, kStreets[] = {-24, 32, 88};   // middle lines. The one at 32 comes from the district
+constexpr float kColumns[] = {138, 194, 250, 306, 362, 418}, kRows[] = {-52, 4, 60};            // middles of the blocks
 constexpr int kAsphalt = static_cast<int>(Surface::Asphalt), kDirt = static_cast<int>(Surface::Dirt);
 constexpr glm::vec3 kGrass(0.42f, 0.58f, 0.20f);
 template <class A> float nearest(const A& lines, float v) { float d = 1e9f; for (float l : lines) d = std::min(d, std::abs(v - l)); return d; }
@@ -55,19 +56,19 @@ void District::cityGround() {
     wall({kWest, 1.3f, -58}, {0.4f, 2.6f, 44});
     wall({kWest, 1.3f, 86}, {0.4f, 2.6f, 16});
     const glm::vec3 tints[] = {{0.50f, 0.54f, 0.58f}, {0.62f, 0.52f, 0.42f}, {0.44f, 0.50f, 0.54f}, {0.66f, 0.64f, 0.60f}, {0.52f, 0.40f, 0.34f}};
-    for (int i = 0; i < 7; ++i) {
-        const float x = 112 + 28 * static_cast<float>(i), h = 20 + 9 * static_cast<float>((i * 3) % 5);
+    for (int i = 0; i < 13; ++i) {
+        const float x = 112 + 28 * static_cast<float>(i), h = 20 + (i > 6 ? 14 : 9) * static_cast<float>((i * 3) % 5);
         hall({x, 0, -98}, {20, h, 18}, tints[i % 5]);
         hall({x - 6, 0, 112}, {21, 14 + 8 * static_cast<float>((i * 2) % 5), 18}, tints[(i + 2) % 5]);
     }
-    for (int i = 0; i < 6; ++i) hall({304, 0, -66 + 30 * static_cast<float>(i)}, {20, 24 + 10 * static_cast<float>((i * 2) % 4), 21}, tints[(i + 1) % 5]);
+    for (int i = 0; i < 6; ++i) hall({kHi.x + 20, 0, -66 + 30 * static_cast<float>(i)}, {20, 24 + 10 * static_cast<float>((i * 2) % 4), 21}, tints[(i + 1) % 5]);
 }
 
 void District::cityStreets() {
     auto clear = [](const auto& lines, float v) { return nearest(lines, v) > 9; };
     for (float a : kAvenues) for (float z = kLo.y + 3; z < kHi.y; z += 7) if (clear(kStreets, z)) line({a, 0.012f, z}, {0.14f, 0.03f, 2.8f});
     for (float s : kStreets) for (float x = s == 32 ? 99.0f : 119.0f; x < kHi.x; x += 7) if (clear(kAvenues, x)) line({x, 0.012f, s}, {2.8f, 0.03f, 0.14f});
-    for (float a : {110.0f, 166.0f, 222.0f}) for (int i = 0; i < 7; ++i) {                // crossings on the main street
+    for (float a : kAvenues) for (int i = 0; i < 7 && a < kHi.x - 10; ++i) {                // crossings on the main street
         const float t = -3.0f + static_cast<float>(i);
         for (float e : {-1.0f, 1.0f}) {
             line({a + e * 6.4f, 0.012f, 32 + t}, {2.4f, 0.03f, 0.5f});
@@ -77,7 +78,7 @@ void District::cityStreets() {
     // Lights and trees. Each stretch of road is a small site, so that damage to one does not make the rest be worked out again.
     for (float a : kAvenues) for (float r : kRows) {
         destruction_.site("Street", {a, 0, r}, true);
-        for (float o : {-14.0f, 10.0f}) { addStreetLight(destruction_, {a - 5, 0, r + o}, {1, 0, 0}); if (a < 270) addStreetLight(destruction_, {a + 5, 0, r + o + 10}, {-1, 0, 0}); }
+        for (float o : {-14.0f, 10.0f}) { addStreetLight(destruction_, {a - 5, 0, r + o}, {1, 0, 0}); if (a < kHi.x - 10) addStreetLight(destruction_, {a + 5, 0, r + o + 10}, {-1, 0, 0}); }
     }
     for (float s : kStreets) for (float c : kColumns) {
         destruction_.site("Street", {c, 0, s}, true);
@@ -98,6 +99,63 @@ void District::cityStreets() {
     for (float z : {-60.0f, -44.0f, 6.0f, 50.0f}) car(224.9f, z, false);
     for (float x : {181.0f, 201.0f}) car(x, -26.9f, true);
     for (float x : {238.0f, 243.0f, 248.0f, 253.0f}) car(x, -2.0f, false);                            // in the garage
+    for (float x : {296.0f, 318.0f, 352.0f, 374.0f, 402.0f, 430.0f}) car(x, 29.1f, true);             // downtown
+    for (float x : {326.0f, 346.0f, 378.0f, 408.0f}) car(x, 34.9f, true);
+    for (float z : {-6.0f, 12.0f, 56.0f, 74.0f}) car(337.0f, z, false);
+    for (float z : {-50.0f, -8.0f, 64.0f}) car(387.1f, z, false);
+    destruction_.site("Service vehicles", {306, 0, 32}, true);
+    auto parked = [&](VehicleKind k, float x, float z, bool alongX) { addCar(destruction_, {x, 0.002f, z}, alongX, {}, k); };
+    for (float x : {290.0f, 296.0f, 302.0f}) parked(VehicleKind::PoliceCar, x, 58.5f, false);          // behind the police station
+    parked(VehicleKind::PoliceCar, 306.0f, 34.9f, true);
+    parked(VehicleKind::FireTruck, 316.0f, 65.0f, true);
+    parked(VehicleKind::FireTruck, 318.0f, 29.0f + 5.9f, true);
+    for (float z : {-41.0f, -37.0f}) parked(VehicleKind::Ambulance, 317.0f, z, true);
+    parked(VehicleKind::Bus, 362.0f, -27.0f, true);
+    parked(VehicleKind::Bus, 340.0f + 22, 29.1f, true);
+    parked(VehicleKind::Bus, 418.0f, 34.9f, true);
+}
+
+void District::downtown() {
+    Destruction& d = destruction_;
+    // Along the main street, on its north side.
+    buildTower(d, {"Meridian tower", 2, 2, 20, 8, 6.4f, Tower::Glass, {0.20f, 0.34f, 0.46f}, {}, 16}, {306, 0, 12});
+    buildTower(d, {"Grand hotel", 4, 2, 7, 6, 6.2f, Tower::Stone, {0.62f, 0.44f, 0.30f}, {}}, {306, 0, -11});
+    buildTwinTowers(d, {"Twin towers", 2, 2, 12, 5.5f, 6.2f, Tower::Glass, {0.36f, 0.30f, 0.20f}, {}}, {362, 0, 2}, 22, 7);
+    buildTrainStation(d, {418, 0, 14}, -1);
+    for (float z : {-5.5f, -3.9f}) fixed("Rail", {418, 0.02f, z}, {46, 0.10f, 0.12f}, M::Steel, -1, glm::vec3(0.7f));
+    for (int i = 0; i < 30; ++i) line({396.0f + 1.5f * static_cast<float>(i), 0.012f, -4.7f}, {0.3f, 0.03f, 2.6f}, {0.16f, 0.11f, 0.07f});
+    addTrain(d, {418, 0.07f, -4.7f}, 3);
+    // South of it.
+    buildPoliceStation(d, {296, 0, 47});
+    buildFireStation(d, {317, 0, 47.5f});
+    buildTower(d, {"Crown building", 4, 4, 13, 6, 6.2f, Tower::Stone, {0.66f, 0.60f, 0.50f}, {3}, 14}, {362, 0, 60});
+    buildMall(d, {418, 0, 53});
+    buildCinema(d, {405, 0, 74}, -1);
+    buildTower(d, {"High-rise site", 2, 2, 5, 6, 5.0f, Tower::Bare, {}, {}}, {424, 0, 74});
+    buildTowerCrane(d, {435, 0, 74});
+    // The north.
+    buildHospital(d, {304, 0, -54}, -1);
+    buildSchool(d, {362, 0, -42}, -1);
+    buildStadium(d, {418, 0, -52});
+    fixed("Pitch", {418, -0.48f, -52}, {27, 1, 24.4f}, M::Stone, kDirt, kGrass * 1.1f);
+    for (float x : {-12.6f, 0.0f, 12.6f}) line({418 + x, 0.03f, -52}, {0.12f, 0.03f, 23});
+    for (float z : {-11.4f, 11.4f}) line({418, 0.03f, -52 + z}, {25.3f, 0.03f, 0.12f});
+    for (float x : {-1.0f, 1.0f}) {                          // goals
+        ObjectDesc o;
+        o.name = "Goal";
+        o.mat = M::Plastic;
+        o.tint = glm::vec3(0.9f);
+        o.surface = static_cast<int>(Surface::PaintedSmooth);
+        o.size = {0.8f, 0.12f, 5};
+        o.at.pos = {418 + x * 12.2f, 0.09f, -52};
+        physics_.add(o);
+    }
+    line({370, 0.013f, -61}, {15, 0.02f, 11}, {0.30f, 0.13f, 0.07f});                     // the court behind the school
+    for (float x : {-7.0f, 0.0f, 7.0f}) line({370 + x, 0.03f, -61}, {0.08f, 0.02f, 10});
+    for (float z : {-5.0f, 5.0f}) line({370, 0.03f, -61 + z}, {14, 0.02f, 0.08f});
+    d.site("Billboards", {346, 0, 27}, true);
+    addBillboard(d, {390 - 9, 0, 40}, 1, {0.05f, 0.36f, 0.26f});
+    addBillboard(d, {290, 0, 24.5f}, -1, {0.46f, 0.10f, 0.36f});
 }
 
 void District::city() {
@@ -128,6 +186,8 @@ void District::city() {
     buildFrameHouse(d, {"Building site", 3, 2, 4, 5, 0.45f, Facade::None, {0.62f, 0.30f, 0.03f}, {}}, {240, 0, -62}, -1);
     buildPetrolStation(d, {262, 0, -40}, -1);
 
+    downtown();
+
     // Trees and billboards.
     auto trees = [&](const char* name, std::initializer_list<glm::vec2> spots) {
         d.site(name, {spots.begin()->x, 0, spots.begin()->y}, true);
@@ -138,6 +198,8 @@ void District::city() {
     trees("Gardens", {{174, -34}, {194, -36}, {214, -34}, {193, -52}, {175, -52}, {213, -52}, {194, -70}, {173, -71}});
     trees("Square", {{132, 44}, {144, 44}, {154, 46}, {154, 56}, {120, 78}, {156, 78}});
     trees("Plaza", {{176, 20}, {176, 10}, {212, 20}, {212, 10}, {180, -12}, {194, -13}, {208, -12}});
+    trees("Downtown", {{290, 26}, {322, 26}, {290, -21}, {322, -21}, {346, 24}, {362, 24}, {378, 24}, {346, -18}, {378, -18}, {344, 41}, {380, 41}, {344, 78}, {380, 78}, {362, 79}});
+    trees("School yard", {{342, -70}, {382, -70}, {382, -50}});
     trees("Verge", {{100, 18}, {100, 6}, {100, -8}, {100, -40}, {100, 46}, {100, 60}, {100, 74}});
     d.site("Billboards", {100, 0, 44}, true);
     addBillboard(d, {113 - 9, 0, 41}, -1, {0.75f, 0.30f, 0.04f});
@@ -153,7 +215,10 @@ void District::city() {
     for (int i = 0; i < 3; ++i) pallet({232.0f + 2.0f * static_cast<float>(i), 0, -48}, i == 1 ? 3 : 2);
     for (int i = 0; i < 4; ++i) drum({256.0f + 0.8f * static_cast<float>(i), 0.452f, -50.5f}, true, {0.62f, 0.05f, 0.03f});
     for (int r = 0; r < 3; ++r) for (int i = 0; i < 3; ++i) loose(2, M::Steel, {228.0f, 0.102f + 0.203f * static_cast<float>(r), -52.0f + 0.35f * static_cast<float>(i)});
-    const std::vector<Place> city{{"City gate", {100, 0.2f, 32}, -1.5708f}, {"Skyline tower", {210, 0.1f, 41}, 0.45f, 0.30f}, {"Footbridge", {192, 0.2f, 38}, 1.35f, 0.10f}, {"City square", {139, 0.1f, 46}, 3.10f, 0.08f}, {"Clock tower", {142, 0.1f, 41}, 1.92f, 0.30f},
+    const std::vector<Place> city{{"City gate", {100, 0.2f, 32}, -1.5708f}, {"Downtown", {282, 0.2f, 32}, -1.45f, 0.22f}, {"Meridian tower", {312, 0.2f, 39}, 0.22f, 0.62f}, {"Twin towers", {362, 0.2f, 40}, 0, 0.45f}, {"Crown building", {350, 0.2f, 30}, -2.76f, 0.50f},
+                                  {"Hospital", {300, 0.2f, -27}, 0.10f, 0.12f}, {"School", {347, 0.2f, -28.5f}, -0.78f, 0.08f}, {"Police station", {286, 0.2f, 33}, -2.44f, 0.10f}, {"Fire station", {326, 0.2f, 33}, 2.60f, 0.12f}, {"Stadium", {418, 0.2f, -52}, 1.2f, 0.10f},
+                                  {"Train station", {402, 0.2f, 33}, -0.75f, 0.10f}, {"Shopping mall", {404, 0.2f, 34}, -2.60f, 0.08f}, {"Tower crane", {446, 0.2f, 88}, 0.67f, 0.55f},
+                                  {"Skyline tower", {210, 0.1f, 41}, 0.45f, 0.30f}, {"Footbridge", {192, 0.2f, 38}, 1.35f, 0.10f}, {"City square", {139, 0.1f, 46}, 3.10f, 0.08f}, {"Clock tower", {142, 0.1f, 41}, 1.92f, 0.30f},
                                   {"Harbour tower", {238, 0.1f, 41}, -0.75f, 0.30f}, {"Park", {193, 0.1f, 55}, 3.1f}, {"Petrol station", {250, 0.2f, -28}, -0.85f}, {"Building site", {226.5f, 0.2f, -46}, -0.70f}, {"Houses", {188, 0.2f, -31}, 0.15f}, {"Garden flats", {243, 0.1f, 62}, -2.15f, 0.12f}};
     places_.insert(places_.begin(), city.begin(), city.end());                             // the game starts at the first one
 }

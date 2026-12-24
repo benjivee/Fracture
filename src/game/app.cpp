@@ -481,13 +481,19 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
     const float corner = 0.96f / std::sqrt(1 + wide * wide + side * side);             // cosine of the angle to the corners of the picture
     constexpr float kFarAway = 100;                                                    // beyond the reach of the shadows
     const auto& objs = physics_->objects();
+    const auto& spots = physics_->spots();
     for (ObjectId i = 0; i < objs.size(); ++i) {
+        // Far things matter only when they are in view and big enough to see. Nearer ones may still throw a shadow into it.
+        const Physics::Spot& spot = spots[i];
+        if (const glm::vec3 v = spot.pos - cam.pos; glm::dot(v, v) > kFarAway * kFarAway) {
+            const float dist = glm::length(v);
+            if (spot.across * 700 < dist || glm::dot(v, forward) < dist * corner - spot.reach) continue;
+        }
         const Object& o = objs[i];
         if (!o.alive) continue;
-        // Far things matter only when they are in view and big enough to see. Nearer ones may still throw a shadow into it.
-        if (const glm::vec3 v = o.curr.pos - cam.pos; glm::dot(v, v) > kFarAway * kFarAway) {
-            const float dist = glm::length(v), reach = std::max({o.desc.size.x, o.desc.size.y, o.desc.size.z});
-            if (reach * 900 < dist || glm::dot(v, forward) < dist * corner - reach) continue;
+        if (o.desc.inside) {                                              // hidden behind the walls of a tower, as long as it is whole
+            const int site = o.desc.inside == 1 || glm::distance(o.curr.pos, cam.pos) > 80 ? destruction_->siteOf(i) : -1;
+            if (site >= 0 && destruction_->sites()[static_cast<size_t>(site)].standing == destruction_->sites()[static_cast<size_t>(site)].planned) continue;
         }
         const Material& m = material(o.desc.mat);
         DrawItem d;
@@ -503,6 +509,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
             d.size *= 1 + o.squash * 0.5f;
             d.size[k] = o.desc.size[k] * (1 - o.squash);
         }
+        if (o.desc.word > 0) d.roughness = static_cast<float>(o.desc.word);   // the shader reads the word from here
         const float smallest = std::min({d.size.x, d.size.y, d.size.z});
         d.bevel = o.desc.shape == ShapeKind::Box ? std::max(0.001f, std::min(m.bevel, smallest * 0.12f)) : 0;
         d.surface = o.desc.surface >= 0 ? o.desc.surface : static_cast<int>(o.desc.mat);
@@ -843,6 +850,16 @@ void App::scene(const std::string& name) {
         destruction_->explode({-10.3f, 1.0f, 15}, 3);
         destruction_->explode({-10.3f, 1.0f, 11.3f}, 3);
         skip(name == "charges" ? 14 : name == "charges2" ? 55 : 420);
+    }
+    if (name.starts_with("tower down")) {                                   // the tallest tower loses its feet
+        for (const auto& t : destruction_->sites()) {
+            if (t.name != "Meridian tower") continue;
+            const glm::vec3 foot{t.centre.x, 1.5f, t.centre.z};
+            stand({t.centre.x + 76, 0.2f, t.centre.z + 20}, 1.50f, 0.42f);
+            for (glm::vec2 k : {glm::vec2(-7, -7), glm::vec2(0, -7), glm::vec2(-7, 0)}) destruction_->explode(foot + glm::vec3(k.x, 0, k.y), 12);
+            if (name != "tower down") skip(60 * std::atoi(name.c_str() + 10));   // "tower down 12": twelve seconds later
+            break;
+        }
     }
     if (name == "lean") {                                                 // the front columns are gone
         stand({1, 0.05f, 6.0f}, 2.12f, 0.12f);

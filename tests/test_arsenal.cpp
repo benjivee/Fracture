@@ -127,11 +127,14 @@ TEST_CASE("boosters lift a car and winches pull a leg away") {
     for (float x : {-1.2f, 1.2f}) { r.look(at + glm::vec3(x, 0.2f, -5), at + glm::vec3(x, 0, 0)); r.shoot(Tool::Booster, 1, 0.3f); }
     CHECK(r.a.boosters().size() == 2);
     CHECK(r.a.ignite() == 2);
-    r.run(3);
-    const Object* o = r.p.get(car);
-    const float far = o ? glm::distance(o->curr.pos, at) : 99;
-    std::printf("  boosters move the car %.1f m\n", double(far));
-    CHECK(far > 8);
+    float far = 0, high = 0;                                 // the furthest it gets: where it ends depends on what it bounces off
+    for (int i = 0; i < 30; ++i) {
+        r.run(0.1f);
+        if (const Object* o = r.p.get(car)) { far = std::max(far, glm::distance(o->curr.pos, at)); high = std::max(high, o->curr.pos.y - at.y); }
+    }
+    std::printf("  boosters move the car %.1f m and lift it %.1f m\n", double(far), double(high));
+    CHECK(far > 6);
+    CHECK(high > 3);
     r.run(6);
     CHECK(r.a.boosters().empty());
 

@@ -51,6 +51,8 @@ struct ObjectDesc {
     bool profile = false;        // drawn as an I-beam
     float armour = 0;            // joules a vehicle's frame soaks up in all; other things have none and just break
     float blast = 0;             // kilograms of explosive this goes off with when it is hit hard
+    int word = 0;                // a sign: which word, see Sign
+    int inside = 0;              // while the building is whole: 1 = hidden behind its walls, 2 = barely seen from afar, through the windows
     float light = 0;             // a lamp: glows when it is dark, while it still stands
     glm::vec3 belt{0};           // speed of a moving surface, metres a second
     int cell = -1;               // ShapeKind::Cell: which cut piece this is
@@ -152,6 +154,9 @@ public:
 
     const std::vector<Object>& objects() const { return objects_; }
     Object* get(ObjectId id) { return id < objects_.size() && objects_[id].alive ? &objects_[id] : nullptr; }
+    // Where things are and how big they look, packed tightly: going through all of it costs a tenth of going through the objects.
+    struct Spot { glm::vec3 pos{0}; float reach = 0, across = 0; };       // longest side; middle side
+    const std::vector<Spot>& spots() const { return spots_; }            // by object number; numbers not in use hold old values
     int spawnedCount() const { return static_cast<int>(spawnOrder_.size()); }
     int movingCount() const { return moving_; }
     JPH::BodyInterface& bodies() { return system_.GetBodyInterface(); }
@@ -169,6 +174,8 @@ private:
     std::unique_ptr<JPH::JobSystem> jobs_;
     JPH::PhysicsSystem system_;
     std::vector<Object> objects_;
+    std::vector<Spot> spots_;
+    std::vector<ObjectId> movers_;                           // what moved in the last step, in order
     std::vector<ObjectId> free_, limbo_;                     // limbo: numbers that may be reused from the next step
     std::deque<ObjectId> spawnOrder_;
     std::vector<Rope> ropes_;
@@ -178,6 +185,7 @@ private:
     class Listener;
     std::unique_ptr<Listener> listener_;
     std::unordered_map<uint32_t, std::vector<ObjectId>> shared_;   // body number to its members
+    std::vector<ObjectId> owner_;                            // body index to the first object in it
 };
 
 // The points of the shared rock shape, used by both physics and rendering. Fits a 1 m cube.

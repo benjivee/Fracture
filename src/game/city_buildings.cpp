@@ -30,14 +30,17 @@ void buildFrameHouse(Destruction& d, const FrameSpec& s, glm::vec3 at, float fro
         return Gap{(alongX ? X(i) : Z(j)) + s.bay * 0.5f + (a - b) * 0.5f, s.bay - a - b};
     };
     k.ground({L + 1, 0.5f, D + 1});
+    const int deepIn = s.facade == Facade::Glass ? 1 : s.facade == Facade::Banded ? 2 : 0;      // the middle of the frame, which mirror glass hides
     for (int f = 0; f < s.storeys; ++f) {
         const float y = kBase + (tall + slab) * static_cast<float>(f), top = y + tall;
         for (int i = 0; i <= s.nx; ++i) for (int j = 0; j <= s.nz; ++j) {
             const float c = thickness(i, j);
-            k.part("Column", {X(i), y + tall * 0.5f, Z(j)}, {c, tall, c}, M::Concrete);
+            ObjectDesc o = Kit::desc("Column", k.place({X(i), y + tall * 0.5f, Z(j)}), {c, tall, c}, M::Concrete);
+            if (i > 0 && i < s.nx && j > 0 && j < s.nz) o.inside = deepIn;
+            k.add(o);
         }
-        for (int i = 0; i < s.nx; ++i) for (int j = 0; j <= s.nz; ++j) { const Gap g = gap(i, j, true); k.bar("Beam", {g.mid, top - deep * 0.5f, Z(j)}, {g.clear, deep, wide}, s.steel); }
-        for (int i = 0; i <= s.nx; ++i) for (int j = 0; j < s.nz; ++j) { const Gap g = gap(i, j, false); k.bar("Beam", {X(i), top - deep * 0.5f, g.mid}, {wide, deep, g.clear}, s.steel); }
+        for (int i = 0; i < s.nx; ++i) for (int j = 0; j <= s.nz; ++j) { const Gap g = gap(i, j, true); k.bar("Beam", {g.mid, top - deep * 0.5f, Z(j)}, {g.clear, deep, wide}, s.steel, j > 0 && j < s.nz ? deepIn : 0); }
+        for (int i = 0; i <= s.nx; ++i) for (int j = 0; j < s.nz; ++j) { const Gap g = gap(i, j, false); k.bar("Beam", {X(i), top - deep * 0.5f, g.mid}, {wide, deep, g.clear}, s.steel, i > 0 && i < s.nx ? deepIn : 0); }
         for (int i = 0; i < s.nx; ++i) for (int j = 0; j < s.nz; ++j) k.part("Floor", {X(i) + s.bay * 0.5f, top + slab * 0.5f, Z(j) + s.bay * 0.5f}, {s.bay, slab, s.bay}, M::Concrete);
         if (s.facade == Facade::None) continue;
         for (int side = 0; side < 4; ++side)

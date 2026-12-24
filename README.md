@@ -1,8 +1,9 @@
 # FRACTURE
 
 A destruction and physics sandbox that runs in the browser, written in C++ without a game engine and compiled to WebAssembly.
-This version has an industrial district and a city: 27 buildings that stand because their parts hold each other up,
+This version has an industrial district and a city: 41 buildings, up to 144 m tall, that stand because their parts hold each other up,
 with cars, trees and street lights between them.
+Downtown has skyscrapers, a hospital, a school, police and fire stations, a mall, a cinema, a train station, a hotel and a stadium.
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
 
 Five vehicles can be driven: a racer, the parked cars, a ram truck, a bulldozer and a rocket truck. They go through walls, as far as their weight and steel allow.
@@ -10,6 +11,10 @@ Five vehicles can be driven: a racer, the parked cars, a ram truck, a bulldozer 
 There are 23 tools: from hammer, jackhammer, cutter and laser to guns, rockets, bombs, boosters, a winch and a flamethrower. Timber burns and the fire spreads.
 
 A job board adds 18 demolition contracts and 5 challenges with stars, money, research and awards. Free play stays open next to it.
+
+![The tallest tower comes down](docs/pictures/tower-falls.jpg)
+
+![Downtown](docs/pictures/downtown.jpg)
 
 ![The city](docs/pictures/city.jpg)
 
@@ -52,7 +57,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/srv.mjs &
     node tests/browser/play.mjs
 
-`drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `career.mjs` plays jobs, `city.mjs` plays through the city, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
+`drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `career.mjs` plays jobs, `city.mjs` plays through the city, `downtown.mjs` visits the new part of it and brings its tallest tower down, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
 `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are

@@ -49,6 +49,19 @@ float crackLine(vec2 p) {
     }
     return sqrt(b) - sqrt(a);
 }
+// Signs: 5 x 5 letters (ACDEFHILMNOPRSTU), and words made of them, six letters to a number.
+const int kLetters[17] = int[17](0, 18415150, 31491134, 16303663, 32554047, 1096767, 18415153, 14815374, 32539681, 18405233, 18667121, 15255086, 1097263, 18136623, 16267326, 4329631, 15255089);
+const int kWords[20] = int[20](0, 0, 511064422, 257, 280336462, 0, 136552812, 0, 144613, 0, 376931822, 10, 270377, 0, 43133154, 0, 8535398, 0, 544310766, 9);
+const int kLength[10] = int[10](0, 8, 6, 6, 4, 7, 4, 6, 5, 7);
+float lettering(vec2 q, vec2 size, int word) {
+    float n = float(kLength[word]), unit = min(size.x / (n * 6.0 + 1.0), size.y / 7.0);
+    vec2 p = q / unit + vec2(n * 6.0 - 1.0, 5.0) * 0.5;
+    if (p.x < 0.0 || p.y < 0.0 || p.y >= 5.0 || p.x >= n * 6.0) return 0.0;
+    int c = int(p.x / 6.0), x = int(mod(p.x, 6.0)), y = 4 - int(p.y);
+    if (x > 4) return 0.0;
+    int letter = (kWords[word * 2 + c / 6] >> (5 * (c % 6))) & 31;
+    return float((kLetters[letter] >> (y * 5 + x)) & 1);
+}
 void main() {
     bool glass = Pi.y == 1;
     vec3 N = normalize(vNormal), V = normalize(F.cam.xyz - vWorld);
@@ -65,16 +78,43 @@ void main() {
     float off = vMisc.y;
     vec2 shift = vec2(off, 0.0625 + floor(off * 16.0) * 0.125); // centres boards on planks, varies per object
     vec4 alb = vec4(0), det = vec4(0); vec3 bump = vec3(0);
-    float layer = vSize.w;
+    float layer = vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
     addAxis(w.x, lp.zy + shift, dx.zy, dy.zy, vec3(0, 0, 1), vec3(0, 1, 0), layer, alb, det, bump);
     addAxis(w.y, lp.zx + shift, dx.zx, dy.zx, vec3(0, 0, 1), vec3(1, 0, 0), layer, alb, det, bump);
     addAxis(w.z, lp.xy + shift, dx.xy, dy.xy, vec3(1, 0, 0), vec3(0, 1, 0), layer, alb, det, bump);
     N = normalize(N + rotate(vRot, bump) * (glass ? 0.0 : 1.0));
 
-    float bare = (layer == 10.0 || layer == 12.0) ? 1.0 - smoothstep(0.02, 0.10, alb.a) : 0.0; // chipped paint shows rust
+    float bare = layer == 10.0 || (layer == 12.0 && vSize.w < 15.0) ? 1.0 - smoothstep(0.02, 0.10, alb.a) : 0.0; // chipped paint shows rust
     vec3 albedo = mix(alb.rgb * vTint.rgb, alb.rgb, bare);
     float metal = vTint.w;
     float rough = clamp(det.z * vMisc.x, 0.045, 1.0);
+
+    // Towers: rows of windows drawn on the outer wall. Signs: a word on both large sides.
+    vec3 lamp = albedo;
+    if (vSize.w > 15.0) {
+        bool alongX = vSize.x > vSize.z;
+        vec2 q = alongX ? vLocal.xy : vLocal.zy, size = alongX ? vSize.xy : vSize.zy, aa = max(alongX ? abs(dx.xy) + abs(dy.xy) : abs(dx.zy) + abs(dy.zy), vec2(0.001)) * 1.5;
+        float side = alongX ? vLocalN.z : -vLocalN.x;
+        if (abs(side) < 0.7) lamp = vec3(0.0);
+        else if (vSize.w > 17.5) {
+            float ink = lettering(vec2(q.x * sign(side), q.y), size, clamp(int(vMisc.x + 0.5), 0, 9));
+            albedo = lamp = mix(vTint.rgb, vec3(0.88, 0.87, 0.82), ink);
+            rough = 0.45;
+        } else {
+            bool curtain = vSize.w < 16.5;
+            vec2 cell = size / max(vec2(1.0), floor(size / vec2(curtain ? 1.4 : 2.1, 3.1) + 0.5)), u = q + size * 0.5, id = floor(u / cell), t = u - id * cell;
+            vec4 pane = curtain ? vec4(0.05, 0.80, cell.x - 0.05, cell.y - 0.05) : vec4(0.42, 0.95, cell.x - 0.42, cell.y - 0.45);
+            vec2 lo = smoothstep(pane.xy - aa, pane.xy + aa, t), hi = vec2(1.0) - smoothstep(pane.zw - aa, pane.zw + aa, t);
+            float win = lo.x * lo.y * hi.x * hi.y, h = hash21(id + off * 131.0 + size);
+            vec3 pale = mix(vec3(0.05, 0.065, 0.08), vec3(0.24, 0.22, 0.19), step(0.86, h));      // a blind is down here and there
+            if (curtain) albedo *= 0.55;
+            albedo = mix(albedo, curtain ? vTint.rgb * (0.85 + 0.3 * h) : pale, win);
+            metal = mix(metal, curtain ? 0.75 : 0.0, win);
+            rough = mix(rough, 0.09, win);
+            N = normalize(mix(N, geoN, win));
+            lamp = vec3(1.0, 0.74, 0.42) * win * step(0.55, fract(h * 7.3));
+        }
+    }
 
     float cracked = 0.0;
     // Large, soft variation in world space hides repetition; grime gathers low down.
@@ -118,7 +158,7 @@ void main() {
     vec3 refl = textureLod(skyTex, skyUV(R), sqrt(rough) * 6.5).rgb;
     if (R.y < 0.1) refl = mix(refl, (skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI) * vec3(0.17, 0.155, 0.13), smoothstep(0.1, -0.25, R.y));
     c += refl * Fe * mix(1.0, env.x, 0.35) * specAO;
-    c += albedo * vMisc.z;
+    c += lamp * vMisc.z;
 
     // Haze thickens with distance and thins with height.
     vec3 ray = vWorld - F.cam.xyz;
