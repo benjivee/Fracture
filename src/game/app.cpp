@@ -59,6 +59,8 @@ void App::load() {
         else if (key == "sensitivity") user_.sensitivity = std::clamp(v, 0.1f, 4.0f);
         else if (key == "show_stats") user_.showStats = v > 0;
         else if (key == "show_map") user_.showMap = v > 0;
+        else if (key == "volume") user_.volume = std::clamp(v, 0.0f, 1.0f);
+        else if (key == "muted") user_.muted = v > 0;
         else if (key == "invert_y") user_.invertY = v > 0;
     }
 }
@@ -67,7 +69,7 @@ void App::save() const {
     const GraphicsSettings& g = user_.gfx;
     f << "msaa " << g.msaa << "\nshadow_size " << g.shadowSize << "\nambient_occlusion " << g.ambientOcclusion << "\nfine " << g.fine << "\nbloom " << g.bloom
       << "\nrender_scale " << g.renderScale << "\nbrightness " << g.brightness << "\nauto_scale " << user_.autoScale << "\ndebris " << user_.debris << "\nfov " << user_.fov
-      << "\nsensitivity " << user_.sensitivity << "\nshow_stats " << user_.showStats << "\nshow_map " << user_.showMap << "\ninvert_y " << user_.invertY << "\n";
+      << "\nsensitivity " << user_.sensitivity << "\nshow_stats " << user_.showStats << "\nshow_map " << user_.showMap << "\nvolume " << user_.volume << "\nmuted " << user_.muted << "\ninvert_y " << user_.invertY << "\n";
     web::store("fracture-settings", f.str());
 }
 
@@ -107,6 +109,7 @@ void App::reset() {
         if (destruction_->sites()[i].name == "Cars") cars_ = static_cast<int>(i);
     }
     parkVehicles();
+    hush();
     say("Everything rebuilt");
 }
 
@@ -383,6 +386,7 @@ void App::frame(float dt, const Input& in) {
     for (const Puff& p : destruction_->takePuffs()) effects_.add(p);
     for (const auto& b : destruction_->takeBlasts()) {
         if (b.fuel && !work_.active()) fire_->heatAround(b.at, 3.2f, 1.6f);        // on a job only the player's own work counts
+        heardBlasts_.push_back(b);
         shake_ = std::min(1.0f, shake_ + 1.6f * std::cbrt(b.kg) / (4 + glm::distance(b.at, player_->eye(1))));
     }
     shake_ = std::max(0.0f, shake_ - dt * 1.8f);
@@ -390,6 +394,7 @@ void App::frame(float dt, const Input& in) {
     showDriving(dt * want.timeScale);
     if (auto s = breaker_->spark(); s && dt > 0) effects_.spark(*s);
     effects_.step(dt * want.timeScale, want.gravity);
+    if (started_ && !frozen_) hear(dt);
     if (dayCycle_) hour_ += dt * want.timeScale / 60.0f;                  // one game hour a minute
     if (hour_ >= 24) hour_ -= 24;
 
@@ -868,5 +873,6 @@ void App::scene(const std::string& name) {
     }
     if (name == "evening") { hour_ = 18.1f; stand({-3, 0.05f, 16}, -0.35f, -0.03f); }
     frozen_ = name != "play";
+    hush();
 }
 } // namespace fr

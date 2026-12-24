@@ -42,6 +42,7 @@ public:
     std::optional<glm::vec3> mark() const { return strikes_.empty() ? std::nullopt : std::optional(mark_); }
     bool reeling() const { return reeling_; }
     float kick() const { return kick_; }                     // 1 just after a shot
+    std::vector<Tool> takeShots() { return std::exchange(shots_, {}); }   // what was fired or put down, for the sounds
     int busy() const { return static_cast<int>(rockets_.size() + timers_.size() + strikes_.size()); }
 
 private:
@@ -62,6 +63,7 @@ private:
     std::vector<Rocket> rockets_;
     std::vector<Timer> timers_;
     std::vector<Trace> traces_;
+    std::vector<Tool> shots_;
     std::vector<std::pair<float, glm::vec3>> strikes_;       // bombs still to come: when, and where they start
     std::optional<glm::vec3> beam_, spray_, chip_;
     glm::vec3 muzzle_{0}, mark_{0};

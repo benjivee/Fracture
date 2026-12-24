@@ -27,6 +27,7 @@ EMSCRIPTEN_KEEPALIVE void fr_scene(const char* name) { guarded([&] { if (gApp) g
 int main() {
     guarded([] {
         if (!fr::web::openCanvas()) throw std::runtime_error("This browser did not provide WebGL 2, which the game needs. Check that hardware acceleration is on, then reload.");
+        if (!fr::Sound::matches()) throw std::runtime_error("The sounds do not fit this version of the game. Reload the page.");
         gApp = new fr::App();
         emscripten_set_main_loop([] { guarded([] { gApp->tick(); }); }, 0, false);
     });

@@ -37,6 +37,9 @@ Grip gripFor(const ObjectDesc& a, const ObjectDesc& b, int above);   // the usua
 
 struct Puff { glm::vec3 at, speed; float size; int count; MaterialId mat; bool blast = false; };   // dust and crumbs, for drawing
 
+// Something that can be heard. size: cubic metres for a break, joules for a knock and for steel that bends.
+struct Noise { enum Kind { Break, Knock, Bend } kind; glm::vec3 at; MaterialId mat; float size; };
+
 class Destruction {
 public:
     static constexpr int kSolveWork = 2500;             // block sums a step, about 2 ms on a slow machine
@@ -80,6 +83,7 @@ public:
     void step();                                        // after Physics::step()
 
     std::vector<Puff> takePuffs() { return std::exchange(puffs_, {}); }
+    std::vector<Noise> takeNoises() { return std::exchange(noises_, {}); }
     struct Blast { glm::vec3 at; float kg; bool fuel; };
     std::vector<Blast> takeBlasts() { return std::exchange(blastsDone_, {}); }
     float wear(ObjectId id) const;                      // 0 = new, 1 = about to break
@@ -172,6 +176,7 @@ private:
     void topple();                                      // big pieces that landed upright do not stay up
     void blasts();
     float jointUse(const Joint& j, const FrameJoint& f) const;
+    void noise(Noise::Kind k, glm::vec3 at, MaterialId m, float size) { if (noises_.size() < 160) noises_.push_back({k, at, m, size}); }
     void puff(glm::vec3 at, glm::vec3 speed, float size, int count, MaterialId m) { if (puffs_.size() < 400) puffs_.push_back({at, speed, size, count, m}); }
     float random() { return static_cast<float>(rng_()) / 4294967296.0f; }
 
@@ -191,6 +196,7 @@ private:
     size_t turn_ = 0;
     std::map<uint32_t, int> upright_;                   // big loose pieces at rest, and for how many looks
     std::vector<Puff> puffs_;
+    std::vector<Noise> noises_;
     std::vector<Blast> blastsDone_;
     std::mt19937 rng_{7};
     bool dirty_ = false;

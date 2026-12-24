@@ -55,7 +55,7 @@ void Destruction::clear() {
     for (Hinge& h : hinges_) if (h.joint) physics_.system().RemoveConstraint(h.joint);
     hinges_.clear();
     parts_.clear(); freeParts_.clear(); joints_.clear(); freeJoints_.clear(); partOf_.clear();
-    torn_.clear(); debris_.clear(); resting_.clear(); puffs_.clear(); squashed_.clear();
+    torn_.clear(); debris_.clear(); resting_.clear(); puffs_.clear(); squashed_.clear(); noises_.clear();
     sites_.assign(1, {}); plans_.clear(); planJoints_.clear(); fuses_.clear();
     turn_ = 0;
     rng_.seed(7);
@@ -122,6 +122,7 @@ void Destruction::breakJoint(int i, bool overload) {
     const Object *a = physics_.get(A.object), *b = physics_.get(B.object);
     if (overload && a && b) {
         const glm::vec3 at = a->curr.pos + a->curr.rot * j.at;
+        noise(Noise::Knock, at, a->desc.mat == MaterialId::Glass ? b->desc.mat : a->desc.mat, 6000 * j.w * j.h);
         if (j.g.ductile && hinges_.size() < 200)
             hinges_.push_back({A.object, B.object, j.at, glm::inverse(b->curr.rot) * (at - b->curr.pos), j.g.cut * 1.0e6f * j.w * j.h, nullptr});
         else puff(at, {0, -0.3f, 0}, 0.25f + 0.3f * std::sqrt(j.w * j.h), 3, a->desc.mat == MaterialId::Steel ? b->desc.mat : a->desc.mat);
@@ -786,6 +787,7 @@ void Destruction::shatter(ObjectId id, glm::vec3 at, float radius, glm::vec3 dir
     if (!crumbs) pieces = cutUp(o, rng_());
     const glm::vec3 dust = dir * std::min(push, 6.0f) * 0.25f;
     puff(o.curr.pos, dust, std::clamp(biggest * 0.5f, 0.2f, 1.6f), std::clamp(static_cast<int>(4 + solidVolume(o) * 60), 4, 26), o.desc.mat);
+    noise(Noise::Break, o.curr.pos, o.desc.mat, solidVolume(o));
 
     if (crumbs) {                                            // already a small piece: it only comes loose
         if (biggest < 0.12f || st.breaks == Breaks::Shards) { remove(id); return; }
@@ -927,6 +929,7 @@ void Destruction::bend(ObjectId id, float energy, glm::vec3 dir) {
     glm::vec2 total = o->desc.bend + glm::normalize(side) * angle;
     if (glm::length(total) > 1.5f) total = glm::normalize(total) * 1.5f;
     o->desc.bend = total;
+    noise(Noise::Bend, o->curr.pos, o->desc.mat, energy);
     std::vector<ObjectId> all = physics_.bodyMembers(id);
     regroup({{all, o->desc.dynamic}});
 }
@@ -996,6 +999,7 @@ bool Destruction::hit(ObjectId id, glm::vec3 at, glm::vec3 dir, float energy, fl
     const MaterialId m = o->desc.mat;
     if (o->desc.dynamic) physics_.bodies().AddImpulse(o->body, toJolt(dir * std::min(energy * 0.12f, 14.0f * o->mass)), toJolt(at));
     puff(at, -dir * 1.2f, 0.12f, 4, m);
+    noise(Noise::Knock, at, m, energy);
     const float used = take(id, energy, at, dir, push);
     release();
     splitBodies();
@@ -1157,6 +1161,8 @@ void Destruction::impacts() {
         const Object *A = physics_.get(top->a), *B = physics_.get(top->b);
         if (!A || !B) continue;
         const bool breakA = A->desc.dynamic || A->desc.structural, breakB = B->desc.dynamic || B->desc.structural;
+        if (breakA) noise(Noise::Knock, top->point, A->desc.mat, energy);
+        if (breakB) noise(Noise::Knock, top->point, B->desc.mat, energy);
         const float share = breakA && breakB ? 0.5f : 0.8f;
         const bool many[2] = {A->shared, B->shared};
         float used = 0;

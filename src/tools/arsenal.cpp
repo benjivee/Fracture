@@ -9,6 +9,7 @@ void Arsenal::clear() {
     rockets_.clear();
     timers_.clear();
     traces_.clear();
+    shots_.clear();
     strikes_.clear();
     beam_.reset(); spray_.reset(); chip_.reset();
     wait_ = kick_ = 0;
@@ -55,9 +56,9 @@ std::string Arsenal::press(Tool t, const Aim& aim) {
     switch (t) {
     case Tool::Scatter:
         for (int i = 0; i < 9; ++i) bullet(aim, scatter(aim.dir, 0.13f), 1500, 45, 1, false);
-        wait_ = 0.55f; kick_ = 1;
+        wait_ = 0.55f; kick_ = 1; shots_.push_back(t);
         break;
-    case Tool::Rifle: bullet(aim, aim.dir, 16000, 200, 5, true); wait_ = 0.7f; kick_ = 1; break;
+    case Tool::Rifle: bullet(aim, aim.dir, 16000, 200, 5, true); wait_ = 0.7f; kick_ = 1; shots_.push_back(t); break;
     case Tool::Cannon: {
         ObjectDesc d;
         d.name = "Cannon ball";
@@ -72,7 +73,7 @@ std::string Arsenal::press(Tool t, const Aim& aim) {
         const ObjectId id = physics_.add(d, true);
         if (id == kNoObject) return "No room for more objects";
         physics_.bodies().SetLinearVelocity(physics_.get(id)->body, toJolt(aim.dir * 42.0f * std::sqrt(power)));
-        wait_ = 0.7f; kick_ = 1;
+        wait_ = 0.7f; kick_ = 1; shots_.push_back(t);
         break;
     }
     case Tool::Grenade: {
@@ -92,10 +93,10 @@ std::string Arsenal::press(Tool t, const Aim& aim) {
         physics_.bodies().SetLinearVelocity(physics_.get(id)->body, toJolt(aim.dir * 17.0f + glm::vec3(0, 2.5f, 0)));
         physics_.bodies().SetAngularVelocity(physics_.get(id)->body, toJolt(glm::vec3(6, 1, 4)));
         timers_.push_back({id, 2.5f, 2.5f});
-        wait_ = 0.35f;
+        wait_ = 0.35f; shots_.push_back(t);
         break;
     }
-    case Tool::Rocket: rockets_.push_back({aim.eye + aim.dir * 0.8f, aim.dir * 45.0f}); wait_ = 0.6f; kick_ = 1; break;
+    case Tool::Rocket: rockets_.push_back({aim.eye + aim.dir * 0.8f, aim.dir * 45.0f}); wait_ = 0.6f; kick_ = 1; shots_.push_back(t); break;
     case Tool::Bomb: case Tool::Nitro: {
         const bool bomb = t == Tool::Bomb;
         const auto h = pick(physics_, aim, kPlace);
@@ -115,7 +116,7 @@ std::string Arsenal::press(Tool t, const Aim& aim) {
         d.at.rot = glm::angleAxis(std::atan2(-aim.dir.x, -aim.dir.z), glm::vec3(0, 1, 0));
         const ObjectId id = physics_.add(d, true);
         if (id == kNoObject) return "No room for more objects";
-        wait_ = 0.25f;
+        wait_ = 0.25f; shots_.push_back(t);
         if (bomb) { timers_.push_back({id, 5, 10}); return "Five seconds. Run!"; }
         break;
     }
@@ -126,17 +127,18 @@ std::string Arsenal::press(Tool t, const Aim& aim) {
         mark_ = h->point;
         const glm::vec3 across = glm::normalize(glm::vec3(-aim.dir.z, 0, aim.dir.x) + glm::vec3(1e-4f, 0, 0));
         for (int i = 0; i < 8; ++i) strikes_.push_back({2.0f + 0.16f * static_cast<float>(i), mark_ + across * (static_cast<float>(i) - 3.5f) * 3.2f + glm::vec3(random() - 0.5f, 0, random() - 0.5f) * 2.0f + glm::vec3(0, 75, 0)});
-        wait_ = 0.5f;
+        wait_ = 0.5f; shots_.push_back(t);
         return "Bombs on the way";
     }
     case Tool::Winch: {
         const auto e = attach(aim, 45);
         if (!e) return "Point at something within 45 m";
-        if (!first_) { if (cables_.size() >= kMaxCables) return "Six cables is all there is. X takes them away"; first_ = e; return "Now click the other end"; }
+        if (!first_) { if (cables_.size() >= kMaxCables) return "Six cables is all there is. X takes them away"; first_ = e; shots_.push_back(t); return "Now click the other end"; }
         if (first_->on == kNoObject && e->on == kNoObject) { first_.reset(); return "One end must be on something that can move or break"; }
         if (first_->on == e->on) { first_.reset(); return "Both ends are on the same thing"; }
         cables_.push_back({*first_, *e, glm::distance(spot(*first_), spot(*e)) * 1.02f});
         first_.reset();
+        shots_.push_back(t);
         return "Cable fixed.  R  reels it in";
     }
     case Tool::Booster: {
@@ -144,7 +146,7 @@ std::string Arsenal::press(Tool t, const Aim& aim) {
         const auto e = attach(aim, kPlace);
         if (!e || e->on == kNoObject) return "Point at something that can move or break";
         boosters_.push_back({*e, glm::inverse(physics_.get(e->on)->curr.rot) * aim.dir});
-        wait_ = 0.15f;
+        wait_ = 0.15f; shots_.push_back(t);
         return std::to_string(boosters_.size()) + (boosters_.size() == 1 ? " booster.  R  ignites it" : " boosters.  R  ignites them");
     }
     default: break;
@@ -226,7 +228,7 @@ void Arsenal::step(Tool t, const Aim& aim, bool held) {
     for (Trace& r : traces_) r.age += dt;
     std::erase_if(traces_, [](const Trace& r) { return r.age > 0.09f; });
     beam_.reset(); spray_.reset(); chip_.reset();
-    if (held && t == Tool::Rotary && beat_ % 4 == 0) { bullet(aim, scatter(aim.dir, 0.028f), 2300, 120, 1, false); kick_ = 0.6f; }
+    if (held && t == Tool::Rotary && beat_ % 4 == 0) { bullet(aim, scatter(aim.dir, 0.028f), 2300, 120, 1, false); kick_ = 0.6f; shots_.push_back(t); }
     if (held && t == Tool::Drill) if (const auto h = pick(physics_, aim, 3.6f)) {
         chip_ = h->point;
         if (beat_ % 6 == 0) { destruction_.hit(h->object, h->point, aim.dir, 1900 * power, 1.2f); kick_ = 0.4f; }

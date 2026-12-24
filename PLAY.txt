@@ -1,10 +1,13 @@
-FRACTURE 0.9.0 - Downtown
+FRACTURE 0.10.0 - Sound
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
 Or open the file index.html in Chrome. It is the whole game and also works without internet.
 
 If it runs slowly: Tab, Graphics, Low, and move Sharpness down. Full screen is in the menu.
+
+SOUND
+Starts when you press Play. Volume and Mute are at the bottom of the menu (Tab). Headphones give the best rumble.
 
 CONTROLS (left hand on W A S D, right hand on the trackpad)
 W A S D ............ walk            Shift ... sprint
@@ -60,6 +63,8 @@ Public buildings: hospital, school with a gym, police station, fire station, tra
 All of them can be knocked down and rebuilt. Police cars, ambulances, fire trucks and buses are parked there: press E to drive one.
 
 TRY THIS
+- Blow up something far away: you see the flash first and hear the bang a moment later.
+- Drive a police car, ambulance or fire truck and hold Shift for the siren.
 - Tab, World, Meridian tower: put charges on the ground-floor columns of one side, run, press R. It can take its neighbours along.
 - Take a fire truck through the front of the shopping mall.
 - Q, Ram truck: hold W and Shift and drive through the middle of a building.
@@ -84,6 +89,6 @@ TRY THIS
 - Tab, Tools sets the hammer force, the power of guns and bombs, the charge size and how easily things break.
 - T for slow motion just before you press R.
 
-NOT IN THIS VERSION: no sound, and street lights glow but do not light the ground.
+NOT IN THIS VERSION: street lights glow but do not light the ground.
 No driving during a job. The buildings outside the walls are scenery.
 There are no stairs inside the buildings.

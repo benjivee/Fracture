@@ -1,7 +1,10 @@
-# Browser build 0.9.0 test report (2026-12-24)
+# Browser build 0.10.0 test report (2026-12-24)
 
 ## Passed
-- 73 simulation tests, 3 of them new. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
+- `sound.mjs`: silent before Play, then the right sound for footsteps, hammer, gun, charges, falling pieces and engines. The output was recorded:
+  the loudest sample while a building is blown up is 0.64 of the limit, so nothing clips. Mute is silent and is remembered.
+- With Chrome slowed down four times, a frame takes as long as before sound was added, also while the tallest tower falls.
+- 74 simulation tests, 1 of them new: what breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
 - Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
   The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 50 m high and reaches more than 40 m from its foot.
 - `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,
@@ -21,6 +24,7 @@
   research, leaving a job, saving and loading, and going back to free play. The older checks of the controls, tools, machines and city still pass.
 
 ## Not tested
+- Real loudspeakers. The deepest part of a blast is below what small laptop speakers can play.
 - A real Chromebook or any real graphics chip. This machine draws in software, so its frame rate says nothing about yours.
 
 ## Known limits
@@ -36,4 +40,5 @@
 - Fire burns timber only, and big explosions have a hitch: the slowest single step measured was about 60 ms, at the foot of a skyscraper.
 - At most 140 parts burn at the same time.
 - Vehicles cannot be used during jobs, and at most 12 can be brought in at once.
-- Rebar and sound do not exist yet.
+- Rebar does not exist yet.
+- The sounds were checked by measuring them. How natural they sound has not been judged by a person.

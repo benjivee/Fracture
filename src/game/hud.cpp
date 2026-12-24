@@ -335,7 +335,7 @@ void App::drawMenu() {
     ImGui::PopStyleVar();
     ImGui::Dummy({0, 2});
     ImGui::Separator();
-    ImGui::BeginChild("page", {0, -112});
+    ImGui::BeginChild("page", {0, -150});
     const float full = ImGui::GetContentRegionAvail().x - kGutter;
 
     if (work_.active() && page_ != Page::Graphics && page_ != Page::Controls) {
@@ -517,6 +517,14 @@ void App::drawMenu() {
     }
     ImGui::EndChild();
     ImGui::Dummy({0, 2});
+    float loud = user_.volume * 100;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Sound");
+    ImGui::SameLine(0, 12);
+    ImGui::SetNextItemWidth(-96);
+    if (ImGui::SliderFloat("##volume", &loud, 0, 100, user_.muted ? "off" : "%.0f %%", ImGuiSliderFlags_AlwaysClamp)) { user_.volume = loud / 100; user_.muted = false; }
+    ImGui::SameLine(0, 8);
+    if (choice(user_.muted ? "Turn on" : "Mute", user_.muted, {88, 0})) user_.muted = !user_.muted;
     if (choice("Jobs, challenges, research and awards", false, {ImGui::GetContentRegionAvail().x, 0})) openBoard(Board::List);
     const float half = (ImGui::GetContentRegionAvail().x - 8) / 2;
     if (choice("Continue", true, {half, 0})) setMenu(false);

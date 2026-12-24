@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(FRACTURE VERSION 0.9.0 LANGUAGES C CXX)
+project(FRACTURE VERSION 0.10.0 LANGUAGES C CXX)
 # With Emscripten this builds the game as one page, index.html. With a normal compiler it builds the tests.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -62,14 +62,14 @@ if(EMSCRIPTEN)
   add_custom_command(OUTPUT ${GEN}/font_ttf.h DEPENDS cmake/embed.cmake VERBATIM
     COMMAND ${CMAKE_COMMAND} -DFONT=${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf -DOUT=${GEN}/font_ttf.h -P ${CMAKE_SOURCE_DIR}/cmake/embed.cmake)
 
-  add_executable(index src/main.cpp src/platform/web.cpp src/game/app.cpp src/game/hud.cpp src/game/board.cpp src/game/armoury.cpp src/game/driving.cpp src/game/effects.cpp src/render/renderer.cpp src/render/meshes.cpp
+  add_executable(index src/main.cpp src/platform/web.cpp src/audio/sound.cpp src/game/app.cpp src/game/hearing.cpp src/game/hud.cpp src/game/board.cpp src/game/armoury.cpp src/game/driving.cpp src/game/effects.cpp src/render/renderer.cpp src/render/meshes.cpp
     ${GEN}/shaders.h ${GEN}/font_ttf.h)
-  set_target_properties(index PROPERTIES SUFFIX .html LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
+  set_target_properties(index PROPERTIES SUFFIX .html LINK_DEPENDS "${CMAKE_SOURCE_DIR}/web/shell.html;${CMAKE_SOURCE_DIR}/web/sound.js")
   target_include_directories(index PRIVATE ${GEN})
   target_compile_definitions(index PRIVATE FRACTURE_VERSION="${PROJECT_VERSION}")
   target_compile_options(index PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
   target_link_libraries(index PRIVATE fracture_sim ui)
-  target_link_options(index PRIVATE --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html -sSINGLE_FILE=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
+  target_link_options(index PRIVATE --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html --pre-js ${CMAKE_SOURCE_DIR}/web/sound.js -sSINGLE_FILE=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
     -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=1048576 -sENVIRONMENT=web -sMINIFY_HTML=0 -sEXIT_RUNTIME=0
     -sGL_ENABLE_GET_PROC_ADDRESS=0 -sEXPORTED_RUNTIME_METHODS=ccall,stringToNewUTF8,UTF8ToString)
 else()

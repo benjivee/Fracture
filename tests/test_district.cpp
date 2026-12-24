@@ -180,3 +180,18 @@ TEST_CASE("the tallest tower falls over instead of sinking into its own rubble")
     CHECK(w.top(s) < 50);
     CHECK(far > 40);
 }
+TEST_CASE("what breaks can be heard: noises come with the right material, and quiet stays quiet") {
+    World w;
+    w.d.takeNoises();
+    w.run(2);
+    CHECK(w.d.takeNoises().empty());                         // nothing happens, nothing sounds
+    const int s = w.site("Workshop");
+    std::map<MaterialId, int> broken;
+    int knocks = 0, seen = 0;
+    for (ObjectId i = 0; i < w.p.objects().size() && seen < 3; ++i) if (w.d.siteOf(i) == s && w.p.objects()[i].desc.mat == MaterialId::Glass) { ++seen; w.d.hit(i, w.p.objects()[i].curr.pos, {0, 0, 1}, 4000); }
+    w.d.explode(w["Workshop"].centre + glm::vec3(0, 1.5f, 0), 6);
+    for (int i = 0; i < 120; ++i) { w.run(1 / 60.0f); for (const Noise& n : w.d.takeNoises()) { n.kind == Noise::Break ? ++broken[n.mat] : ++knocks; CHECK(n.size >= 0); } }
+    CHECK(broken[MaterialId::Glass] >= seen);
+    CHECK(broken[MaterialId::Brick] + broken[MaterialId::Concrete] + broken[MaterialId::Wood] > 5);
+    CHECK(knocks > 10);
+}

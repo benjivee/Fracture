@@ -4,6 +4,7 @@
 #include "platform/input.h"
 #include "game/district.h"
 #include "game/garage.h"
+#include "audio/sound.h"
 #include "game/effects.h"
 #include "game/work.h"
 #include "render/renderer.h"
@@ -26,6 +27,8 @@ struct UserSettings {
     float fov = 75, sensitivity = 1.0f;
     bool showStats = true, showMap = true, invertY = false;
     int debris = 300;           // loose pieces kept
+    float volume = 0.8f;
+    bool muted = false;
     bool autoScale = true;      // lowers the drawing size when the picture is not smooth
 };
 
@@ -40,7 +43,7 @@ public:
     void onWheel(float notches);
     void releaseKeys();
     void setMenu(bool open);
-    void start() { started_ = true; }           // the player pressed Play
+    void start() { started_ = true; sound_.start(); }           // the player pressed Play
     void scene(const std::string& name);
     void unfreeze() { frozen_ = false; }
     std::string state() const;                   // JSON, read by the browser tests
@@ -88,6 +91,9 @@ private:
     void drawVehicles(std::vector<DrawItem>& out, float alpha) const;
     void drawDriving();                          // the panel with speed and condition
     ObjectId ownVehicle(const Grabber::Aim& now) const;   // a vehicle within reach
+    // hearing.cpp
+    void hear(float dt);                         // once a frame, after the physics
+    void hush();
     // hud.cpp
     void styleUi();
     void drawHud(float dt);
@@ -113,6 +119,12 @@ private:
     std::unique_ptr<Grabber> grabber_;
     std::unique_ptr<Breaker> breaker_;
     Effects effects_;
+    Sound sound_;
+    std::vector<Destruction::Blast> heardBlasts_;
+    float rumble_ = 0, swing_ = 0, engine_ = 0.7f, fell_ = 0;     // for the sounds: what was going on in the last frame
+    int placed_ = 0, standing_ = 0;
+    bool leftFoot_ = false, told_ = false;
+    size_t news_ = 0;
     std::unique_ptr<District> district_;
     std::unique_ptr<Builder> builder_;
     std::unique_ptr<Mender> mender_;
