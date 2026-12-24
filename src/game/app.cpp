@@ -505,6 +505,7 @@ void App::tick() {
     frame(dt, readInput(dt));
 }
 
+constexpr float kLamps = 1.7f;                                           // light in the rooms of the towers
 static MeshId meshFor(ShapeKind k) {
     switch (k) {
     case ShapeKind::Box: return MeshId::Box;
@@ -541,10 +542,16 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         }
         const Object& o = objs[i];
         if (!o.alive) continue;
+        float lamps = o.desc.inside == 1 && show_ && !o.debris ? 1.0f : 0.0f;
         if (o.desc.inside && !show_) {                                              // hidden behind the walls of a tower, as long as it is whole
             const int site = o.desc.inside == 1 || glm::distance(o.curr.pos, cam.pos) > 80 ? destruction_->siteOf(i) : -1;
             const auto at = [&](const Destruction::Site& s) { return cam.pos.x > s.lo.x - 6 && cam.pos.x < s.hi.x + 6 && cam.pos.z > s.lo.y - 6 && cam.pos.z < s.hi.y + 6; };       // in it, or at its door
-            if (site >= 0 && !at(destruction_->sites()[static_cast<size_t>(site)]) && destruction_->sites()[static_cast<size_t>(site)].standing == destruction_->sites()[static_cast<size_t>(site)].planned) continue;
+            if (site >= 0) {
+                const auto& own = destruction_->sites()[static_cast<size_t>(site)];
+                const auto& s = own.host >= 0 ? destruction_->sites()[static_cast<size_t>(own.host)] : own;
+                if (!at(s) && s.standing == s.planned) continue;
+                if (o.desc.inside == 1 && !o.debris && s.standing * 20 > s.planned * 19) lamps = 1;       // until the building is badly hurt: then the power is out
+            }
         }
         const Material& m = material(o.desc.mat);
         DrawItem d;
@@ -576,6 +583,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         if (o.desc.dynamic && d.surface == static_cast<int>(Surface::Clay)) d.tint *= 0.82f + 0.045f * static_cast<float>((i * 13u) % 8u);
         if (o.desc.dynamic && d.surface == static_cast<int>(Surface::Wood)) d.tint *= 0.86f + 0.035f * static_cast<float>((i * 11u) % 8u);
         if (o.desc.light > 0 && !o.desc.dynamic) d.glow = o.desc.light * night * 14;
+        if (lamps > 0 && d.glow <= 0) d.glow = -kLamps;
         if (look && look->object == i) d.glow = 0.55f;
         if (press && press->object == i && district_->hint(i)) d.glow = 1.2f;
         if (scan && destruction_->isStanding(i)) {                        // green carries little, red is about to give way

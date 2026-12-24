@@ -132,7 +132,7 @@ public:
     void reshape(ObjectId id);                               // after changing desc.bend
     float bodyMass(ObjectId id) const;                       // of everything that moves together with it
     std::vector<ObjectId> bodyMembers(ObjectId id) const;
-    static constexpr unsigned kMaxBodies = 30000;
+    static constexpr unsigned kMaxBodies = 34000;
     bool crowded() const { return system_.GetNumBodies() > kMaxBodies - 3000; }     // no room for more rubble
     std::vector<Impact> takeImpacts();
     struct Rest { JPH::BodyID body; ObjectId on; };

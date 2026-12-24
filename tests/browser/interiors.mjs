@@ -23,4 +23,6 @@ s=await st(); check('F plants charges inside',s.charges>=2,s.charges,s.aim,s.far
 await g.keyboard.press('r',{delay:200}); s=await until(s=>s.charges===0&&s.standing<all-20,st,20000); check('R blows the building up from inside',s.standing<all-20,all-s.standing); await wait(1500); await g.screenshot({path:'i3.png'});
 await spot('310 0.4 12.2 3.14 0.05'); s=await until(s=>s.aim==='Lift door'||s.aim==='Lift',st,4000); check('a lift in Meridian tower',/^Lift/.test(s.aim),s.aim); const y0=s.y;
 await g.keyboard.press('e',{delay:200}); s=await until(s=>s.y>y0+10,st,8000); check('E rides it up',s.y>y0+10,s.y); await wait(1500); s=await st(); check('onto a floor that carries',s.y>y0+10,s.y); await g.screenshot({path:'i4.png'});
+const button=async(h,name)=>{ const f=(await st()).y; await at(310.76,f+h,15.29); let s=await until(s=>s.aim===name,st,4000); check('the '+name+' button',s.aim===name,s.aim,s.message); await g.keyboard.press('e',{delay:200}); await until(s=>Math.abs(s.y-f)>4,st,8000); await wait(1500); s=await st(); return s.y-f; };
+let d=await button(1.42,'Lift up'); check('goes up one floor',d>6&&d<6.8,d); d=await button(1.14,'Lift down'); check('and the other one down again',d<-6&&d>-6.8,d); await g.screenshot({path:'i5.png'});
 await b.close(); console.log(bad?bad+' failed':'all passed'); process.exit(bad?1:0);

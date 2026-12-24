@@ -68,6 +68,7 @@ int Destruction::site(std::string name, glm::vec3 centre, bool small) {
     sites_.back().name = std::move(name);
     sites_.back().centre = centre;
     sites_.back().small = small;
+    sites_.back().host = -1;
     return static_cast<int>(sites_.size()) - 1;
 }
 
@@ -821,7 +822,7 @@ void Destruction::shatter(ObjectId id, glm::vec3 at, float radius, glm::vec3 dir
 
     // Which pieces stay attached? Everything beyond the reach of the blow, if the part was held by something.
     const int from = p >= 0 ? parts_[size_t(p)].site : 0, plan = p >= 0 ? parts_[size_t(p)].plan : -1;
-    const bool room = pieces.size() > 1 && standing_ < 19000 && (p < 0 || sites_[size_t(from)].standing < 1100);
+    const bool room = pieces.size() > 1 && standing_ < 23000 && (p < 0 || sites_[size_t(from)].standing < 1100);
     std::vector<ObjectId> loose, kept;
     for (Piece& k : pieces) {
         k.id = physics_.addLoose(k.desc, &o);
@@ -1325,7 +1326,7 @@ void Destruction::topple() {
     for (ObjectId id : first) {
         const Object& o = *physics_.get(id);
         const std::vector<ObjectId> all = physics_.bodyMembers(id);
-        if (all.size() < 25 || bi.GetLinearVelocity(o.body).Length() > 0.5f || bi.GetAngularVelocity(o.body).Length() > 0.15f) continue;
+        if (all.size() < 25 || bi.GetLinearVelocity(o.body).Length() > (all.size() > 250 ? 1.5f : 0.5f) || bi.GetAngularVelocity(o.body).Length() > 0.15f) continue;
         float lo = 1e9f, hi = -1e9f;
         glm::vec2 a(1e9f), b(-1e9f);
         ObjectId top = id;

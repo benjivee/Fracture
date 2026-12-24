@@ -1,4 +1,4 @@
-FRACTURE 0.15.0 - Replays
+FRACTURE 0.16.0 - Rooms in the towers
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -44,9 +44,11 @@ Stop it, in the same row, ends a disaster early. Holding G rebuilds everything.
 INSIDE THE BUILDINGS
 Walk in through a door, or make one. Office blocks, flats, shops, the hospital, the school, the police station, the factory and more have
 stairs, rooms with doorways and furniture. Just walk up the steps, no jumping needed.
+- Every floor of the towers is furnished: offices, meeting rooms, lounges, archives, and bedrooms in the Grand hotel. The light goes out when a tower is badly hurt.
 - The towers have lifts with a yellow door: look at it and press E. Each ride goes some floors higher, and from the roof back down.
+  The green button beside the door goes up one floor, the red one down.
 - Everything inside breaks. Plant charges by the columns (4, then click) and set them off with R.
-- Tab, World, Travel has three quick ways in: Inside the Bank, Inside the hospital, Tower lift.
+- Tab, World, Travel has quick ways in: Inside the Bank, Inside the hospital, Tower lift, Tower office, Hotel rooms.
 GOLDEN GEARS: 15 are hidden, five in each new region and five in the city and the district. Each pays $150. Tab, World counts them.
 
 CONTROLS (left hand on W A S D, right hand on the trackpad)

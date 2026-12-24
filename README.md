@@ -21,7 +21,7 @@ Everything can be heard: walls, glass, steel, blasts, engines, fire and the city
 Harbor Bay has water that things float or sink in, boats to drive, cranes, containers and a freighter that goes down when its hull is holed.
 Green Valley has a farm, a windmill, a forest, a brook with bridges and a village. 15 golden gears are hidden in all four regions.
 
-Most city buildings can be walked through: stairs lead from floor to floor, there are rooms with doorways and furniture, and the towers have lifts.
+Most city buildings can be walked through: stairs lead from floor to floor, there are rooms with doorways and furniture, and every floor of the towers has rooms, furniture, light and a lift.
 Plant charges inside, or knock the stairs out from under yourself. All of it breaks like the rest.
 
 A job board adds 18 demolition contracts and 5 challenges with stars, money, research and awards. Free play stays open next to it.
@@ -33,6 +33,8 @@ A job board adds 18 demolition contracts and 5 challenges with stars, money, res
 ![A replay](docs/pictures/replay.jpg)
 
 ![A meteor](docs/pictures/meteor.jpg)
+
+![An office high up in Meridian tower](docs/pictures/tower-office.jpg)
 
 ![Inside the bank](docs/pictures/inside.jpg)
 

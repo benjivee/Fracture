@@ -24,7 +24,8 @@ ObjectId sign(Kit& k, Sign word, glm::vec3 at, glm::vec3 size, glm::vec3 paint) 
 } // namespace
 
 // Each level is two storeys high, which keeps the number of parts down. The outer walls hide the frame completely.
-float addTower(Destruction& d, const TowerSpec& s, glm::vec3 at) {
+using Floors = std::vector<std::vector<Furniture>>;           // the furniture of a tower, a few floors in each list
+float addTower(Destruction& d, const TowerSpec& s, glm::vec3 at, Floors& inside) {
     Kit k{d, at};
     constexpr float slab = 0.25f, deep = 0.55f, wide = 0.30f, skin = 0.12f, gap = 0.05f;
     const float tall = s.level - slab, bay = s.bay;
@@ -91,8 +92,26 @@ float addTower(Destruction& d, const TowerSpec& s, glm::vec3 at) {
             o.inside = covered && l + 1 < s.levels && i >= above.i0 && i < above.i1 && j >= above.j0 && j < above.j1;
             k.add(o);
         }
-        if (l % std::max(2, s.levels / 4) == 0) addLift(k, {bay * 0.5f, y, bay * 0.5f}, covered);
+        addLift(k, {bay * 0.5f, y, bay * 0.5f}, covered);
         if (s.style == Tower::Bare) continue;
+        // Rooms: thin walls, lower than the beams, and in every bay what belongs there.
+        if (l > 0) addRooms(k, p.i1 - p.i0, p.j1 - p.j0, {X0 + f(p.i0) * bay, Z0 + f(p.j0) * bay}, bay, y, 3.0f, l, 1, [&](int i, int j, bool alongX) {
+            i += p.i0, j += p.j0;
+            const glm::vec2 a = spot(i, j), b = alongX ? spot(i + 1, j) : spot(i, j + 1);
+            const float from = (alongX ? a.x : a.y) + thickness(l, i, j) * 0.5f, to = (alongX ? b.x : b.y) - (alongX ? thickness(l, i + 1, j) : thickness(l, i, j + 1)) * 0.5f;
+            return Span{(from + to) * 0.5f, to - from};
+        });
+        if (l % 4 == 0) inside.emplace_back();
+        for (int i = p.i0; i < p.i1; ++i) for (int j = p.j0; j < p.j1; ++j) {
+            const glm::vec3 mid(X0 + (f(i) + 0.5f) * bay, y, Z0 + (f(j) + 0.5f) * bay);
+            const float corner = bay * 0.5f - thickness(l, i + 1, j + 1) * 0.5f - 0.6f;
+            if (i == s.nx / 2 && j == s.nz / 2) { inside.back().push_back({Item::Plant, k.place(mid + glm::vec3(-corner, 0, corner)), true}); continue; }       // the lift is here
+            const int v = i * 3 + j * 5 + l * 7;
+            constexpr Room offices[] = {Room::Office, Room::Office, Room::Meeting, Room::Office, Room::Lounge, Room::Archive, Room::Office};
+            if (l > 0) furnishBay(inside.back(), k, mid, bay, s.beds ? (v % 6 == 4 ? Room::Lounge : Room::Bedroom) : offices[v % 7], v);
+            else if (i == (p.i0 + p.i1) / 2 && j == 0) inside.back().push_back({Item::Counter, k.place(mid + glm::vec3(-bay * 0.5f + 1.9f, 0, 0.4f)), false});         // beside the way in
+            else if ((i + j) % 2 == 0) furnishBay(inside.back(), k, mid, bay, Room::Lobby, 0);
+        }
         for (int side = 0; side < 4; ++side) {
             const bool alongX = side < 2;
             const float out = side % 2 ? 1.0f : -1.0f;
@@ -126,8 +145,9 @@ float addTower(Destruction& d, const TowerSpec& s, glm::vec3 at) {
 }
 
 void buildTower(Destruction& d, const TowerSpec& s, glm::vec3 at) {
-    d.site(s.name, at);
-    const float top = addTower(d, s, at);
+    const int tower = d.site(s.name, at);
+    Floors inside;
+    const float top = addTower(d, s, at, inside);
     Kit k{d, at};
     if (s.mast > 0) {                                        // a steel mast on the roof
         k.painted("Mast foot", {0, top + 0.6f, 0}, {3.0f, 1.2f, 3.0f}, M::Concrete, glm::vec3(0.6f));
@@ -141,14 +161,16 @@ void buildTower(Destruction& d, const TowerSpec& s, glm::vec3 at) {
         k.sheet("Roof unit", {-s.bay * 0.4f, top + 1.0f, s.bay * 0.3f}, {3.6f, 2.0f, 3.0f}, {0.50f, 0.52f, 0.53f});
         k.sheet("Roof unit", {s.bay * 0.45f, top + 0.7f, -s.bay * 0.3f}, {2.4f, 1.4f, 3.4f}, {0.42f, 0.45f, 0.47f});
     }
+    for (const auto& list : inside) furnishTower(d, at, tower, list);
 }
 
 // Two towers in one building: a bridge high up ties them together.
 void buildTwinTowers(Destruction& d, const TowerSpec& s, glm::vec3 at, float apart, int bridge) {
-    d.site(s.name, at);
+    const int both = d.site(s.name, at);
+    Floors inside;
     const float half = f(s.nx) * s.bay * 0.5f;
     for (float e : {-1.0f, 1.0f}) {
-        const float top = addTower(d, s, at + glm::vec3(e * apart * 0.5f, 0, 0));
+        const float top = addTower(d, s, at + glm::vec3(e * apart * 0.5f, 0, 0), inside);
         Kit k{d, at + glm::vec3(e * apart * 0.5f, 0, 0)};
         k.sheet("Roof unit", {-1.4f, top + 0.9f, -1.0f}, {4.0f, 1.8f, 4.0f}, {0.50f, 0.52f, 0.53f});
     }
@@ -162,6 +184,7 @@ void buildTwinTowers(Destruction& d, const TowerSpec& s, glm::vec3 at, float apa
         for (float z : {-1.57f, 1.57f}) k.part("Window", {x, y + 2.01f, z}, {w - 0.10f, 2.5f, 0.05f}, M::Glass);
         k.sheet("Bridge roof", {x, y + 3.31f, 0}, {w - 0.10f, 0.10f, 3.4f}, kWhite);
     }
+    for (const auto& list : inside) furnishTower(d, at, both, list);
 }
 
 namespace {

@@ -39,7 +39,7 @@ float walk(Town& t, Player& me, glm::vec2 to, float seconds = 8) {
 TEST_CASE("buildings with rooms stand still, and so does what is in them") {
     Town t;
     std::map<ObjectId, glm::vec3> loose;
-    for (ObjectId i = 0; i < t.p.objects().size(); ++i) if (const std::string_view n = t.p.objects()[i].desc.name; n == "Desk" || n == "Screen" || n == "Table" || n == "Bed" || n == "Pillow" || n == "Sofa" || n == "Shelf") loose[i] = t.p.objects()[i].curr.pos;
+    for (ObjectId i = 0; i < t.p.objects().size(); ++i) if (const std::string_view n = t.p.objects()[i].desc.name; n == "Desk" || n == "Screen" || n == "Table" || n == "Bed" || n == "Pillow" || n == "Sofa" || n == "Shelf" || n == "Chair" || n == "Plant" || n == "Counter" || n == "Cabinet") loose[i] = t.p.objects()[i].curr.pos;
     t.run(0.05f);
     for (size_t i = 0; i < t.d.sites().size(); ++i) if (const auto& s = t.d.sites()[i]; !s.small && s.worst > 0.8f) {
         std::printf("  at first %s: %d of %d, %.2f\n", s.name.c_str(), s.standing, s.planned, double(s.worst));
@@ -124,6 +124,45 @@ TEST_CASE("lifts go up and round, and not when their tower has come down") {
     for (float x : {-9.0f, -3.0f, 3.0f, 9.0f}) t.d.explode(c + glm::vec3(x, 1, 0), 40);
     t.run(5);
     CHECK((!t.city.hint(door) || t.city.use(door) == "The lift goes nowhere any more"));
+}
+
+TEST_CASE("the buttons beside a lift go one floor at a time, and every floor of a tower is furnished") {
+    Town t;
+    for (const char* name : {"Meridian tower", "Grand hotel", "Crown building", "Twin towers"}) {
+        const int b = t.site(name);
+        const auto& s = t.d.sites()[size_t(b)];
+        auto button = [&](const char* which, float y) {
+            for (ObjectId i = 0; i < t.p.objects().size(); ++i) if (const Object& o = t.p.objects()[i]; o.alive && t.d.siteOf(i) == b && std::string_view(o.desc.name) == which && std::abs(o.curr.pos.y - y - 1.3f) < 0.4f) return i;
+            return kNoObject;
+        };
+        Player me(t.p);
+        float y = 0.15f;
+        int floors = 1;
+        for (;; ++floors) {
+            int things = 0;
+            for (const Object& o : t.p.objects()) if (o.alive && o.curr.pos.y > y - 0.1f && o.curr.pos.y < y + 2 && o.curr.pos.x > s.lo.x && o.curr.pos.x < s.hi.x && o.curr.pos.z > s.lo.y && o.curr.pos.z < s.hi.y)
+                for (const char* n : {"Desk", "Table", "Bed", "Sofa", "Shelf", "Chair", "Counter", "Cabinet"}) things += std::string_view(o.desc.name) == n;
+            const ObjectId up = button("Lift up", y);
+            REQUIRE_MESSAGE(up != kNoObject, name, " at ", y);
+            t.city.use(up);
+            const auto to = t.city.takeRide();
+            REQUIRE(to);
+            if (to->y < y + 1) break;                                    // the roof: nothing above it, and nothing to sit on
+            CHECK_MESSAGE(things >= (floors == 1 ? 1 : 4), name, " floor ", floors, ": ", things);
+            y = to->y - 0.05f;
+            me.teleport(*to, 0);
+            for (int i = 0; i < 40; ++i) { me.step({}); t.run(1.01f / 60); }
+            CHECK(std::abs(me.feet(1).y - to->y) < 0.4f);
+            y = me.feet(1).y;
+        }
+        const ObjectId down = button("Lift down", y);
+        REQUIRE(down != kNoObject);
+        t.city.use(down);
+        const auto to = t.city.takeRide();
+        REQUIRE(to);
+        CHECK(to->y < y - 3);
+        std::printf("  %s: %d floors with the roof\n", name, floors);
+    }
 }
 
 TEST_CASE("the first flight of stairs works in every kind of building") {

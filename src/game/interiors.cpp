@@ -75,20 +75,34 @@ void addLift(Kit& k, glm::vec3 at, bool inside) {
         k.add(o);
     };
     put("Lift", {0, 1.25f, 0}, {1.8f, 2.5f, 1.4f}, {0.30f, 0.32f, 0.34f}, 0.015f, 0);
+    put("Lift up", {0.76f, 1.42f, -0.71f}, {0.17f, 0.17f, 0.03f}, {0.10f, 0.75f, 0.20f}, 1, 0.12f);
+    put("Lift down", {0.76f, 1.14f, -0.71f}, {0.17f, 0.17f, 0.03f}, {0.85f, 0.12f, 0.06f}, 1, 0.12f);
     put("Lift door", {0, 1.10f, -0.72f}, {1.2f, 2.0f, 0.04f}, {0.75f, 0.52f, 0.10f}, 1, 0.05f);
 }
 
+static void place(Destruction& d, const std::vector<Furniture>& list, int hidden);
 void furnish(Destruction& d, glm::vec3 centre, const std::vector<Furniture>& list) {
     d.site("Furniture", centre, true);
+    place(d, list, 0);
+}
+void furnishTower(Destruction& d, glm::vec3 centre, int tower, const std::vector<Furniture>& list) {
+    if (list.empty()) return;
+    d.belongs(d.site("Furniture", centre, true), tower);
+    place(d, list, 1);
+}
+static void place(Destruction& d, const std::vector<Furniture>& list, int hidden) {
     Kit k{d, glm::vec3(0)};
     int n = 0;
     for (const Furniture& s : list) {
         auto put = [&](const char* name, glm::vec3 p, glm::vec3 size, M m, float fill, Surface look, glm::vec3 paint) {
+            if (s.turned) p = {-p.x, p.y, -p.z};
             ObjectDesc o = Kit::desc(name, s.at + glm::vec3(0, 0.003f, 0) + (s.alongX ? p : glm::vec3(p.z, p.y, p.x)), s.alongX ? size : glm::vec3(size.z, size.y, size.x), m);
             o.surface = static_cast<int>(look);
             o.tint = paint;
             o.fill = fill;
-            k.add(o);
+            o.inside = hidden;
+            if (s.item == Item::Plant && m == M::Wood) o.shape = ShapeKind::Rock;
+            return k.add(o);
         };
         const glm::vec3 cloth[] = {{0.10f, 0.22f, 0.42f}, {0.42f, 0.10f, 0.08f}, {0.12f, 0.32f, 0.20f}, {0.40f, 0.32f, 0.14f}};
         const glm::vec3 c = cloth[n++ % 4], oak(0.80f, 0.66f, 0.50f), pale(0.80f, 0.78f, 0.74f);
@@ -96,7 +110,7 @@ void furnish(Destruction& d, glm::vec3 centre, const std::vector<Furniture>& lis
         case Item::Desk:
             for (float e : {-0.62f, 0.62f}) put("Desk", {e, 0.35f, 0}, {0.06f, 0.70f, 0.66f}, M::Wood, 1, Surface::Wood, oak);
             put("Desk", {0, 0.73f, 0}, {1.4f, 0.06f, 0.75f}, M::Wood, 1, Surface::Wood, oak);
-            put("Screen", {0.1f, 0.98f, 0.15f}, {0.62f, 0.42f, 0.07f}, M::Plastic, 0.4f, Surface::PaintedSmooth, {0.03f, 0.035f, 0.04f});
+            put("Screen", {0.1f, 0.98f, 0.15f}, {0.62f, 0.42f, 0.07f}, M::Plastic, 0.4f, Surface::Plastic, {0.03f, 0.035f, 0.04f});
             break;
         case Item::Table:
             for (float e : {-0.5f, 0.5f}) put("Table", {e, 0.35f, 0}, {0.08f, 0.70f, 0.60f}, M::Wood, 1, Surface::Wood, oak);
@@ -110,10 +124,73 @@ void furnish(Destruction& d, glm::vec3 centre, const std::vector<Furniture>& lis
             put("Sofa", {0, 0.21f, 0}, {1.8f, 0.42f, 0.80f}, M::Wood, 0.20f, Surface::Fabric, c);
             put("Sofa", {0, 0.62f, 0.30f}, {1.8f, 0.40f, 0.20f}, M::Wood, 0.20f, Surface::Fabric, c);
             break;
+        case Item::Chair:                                    // its back is on the side of -z
+            put("Chair", {0, 0.22f, 0}, {0.46f, 0.44f, 0.46f}, M::Wood, 0.20f, Surface::Fabric, c);
+            put("Chair", {0, 0.69f, -0.18f}, {0.46f, 0.50f, 0.10f}, M::Wood, 0.40f, Surface::Fabric, c);
+            break;
+        case Item::Plant:
+        {
+            const ObjectId pot = put("Plant", {0, 0.25f, 0}, {0.50f, 0.50f, 0.50f}, M::Plastic, 0.5f, Surface::Plastic, pale), leaves = put("Plant", {0, 0.88f, 0}, {0.62f, 0.90f, 0.62f}, M::Wood, 0.05f, Surface::PaintedSmooth, {0.07f, 0.26f, 0.08f});
+            d.join(pot, leaves, grip::Nailed, 1.5f);         // they grow out of it
+        }
+            break;
+        case Item::Counter:
+            put("Counter", {0, 0.52f, 0}, {2.4f, 1.04f, 0.55f}, M::Wood, 0.25f, Surface::Wood, oak * 0.7f);
+            put("Counter", {0, 1.07f, -0.05f}, {2.6f, 0.06f, 0.75f}, M::Stone, 1, Surface::PaintedSmooth, pale);
+            break;
+        case Item::Cabinet:                                  // drawers of sheet steel, one on the other
+            for (int i = 0; i < 2; ++i) put("Cabinet", {0, 0.35f + 0.70f * f(i), 0}, {0.95f, 0.68f + 0.02f * f(i), 0.50f}, M::Steel, 0.02f, Surface::Plastic, i ? glm::vec3(0.42f, 0.50f, 0.55f) : glm::vec3(0.30f, 0.36f, 0.40f));
+            break;
         case Item::Shelf:
             put("Shelf", {0, 0.90f, 0}, {1.0f, 1.80f, 0.40f}, M::Wood, 0.35f, Surface::Wood, oak * 0.8f);
             break;
         }
+    }
+}
+
+void furnishBay(std::vector<Furniture>& out, const Kit& k, glm::vec3 mid, float bay, Room room, int variant) {
+    const float r = bay * 0.5f - 1.15f;                      // free of the columns, and of whoever walks along the walls
+    const bool flip = variant % 2, large = bay > 7;
+    auto put = [&](Item item, float x, float z, bool alongX = true, bool turned = false) {
+        if (flip) { std::swap(x, z); alongX = !alongX; }
+        out.push_back({item, k.place(mid + glm::vec3(x, 0, z)), alongX, turned});
+    };
+    auto desk = [&](float x, float z) { put(Item::Desk, x, z); put(Item::Chair, x, z - 0.68f); };
+    switch (room) {
+    case Room::Office:
+        for (float x : {-1.0f, 1.0f}) { desk(x * std::min(r - 0.4f, 1.4f), 1.0f); if (large) desk(x * 1.4f, -1.2f); }
+        if (variant % 3 == 0) put(Item::Shelf, 0, r + 0.2f);
+        if (variant % 3 == 1) put(Item::Plant, r, -r);
+        break;
+    case Room::Meeting:
+        for (float x : large ? std::vector<float>{-0.67f, 0.67f} : std::vector<float>{0.0f}) {
+            put(Item::Table, x, 0);
+            for (float e : {-0.32f, 0.32f}) { put(Item::Chair, x + e, -0.80f); put(Item::Chair, x + e, 0.80f, true, true); }
+        }
+        put(Item::Plant, -r, r);
+        break;
+    case Room::Lounge:
+        put(Item::Sofa, 0, 1.25f);
+        put(Item::Sofa, 0, -1.25f, true, true);
+        put(Item::Table, 0, 0);
+        put(Item::Plant, r, r);
+        if (large) put(Item::Shelf, -r, 0, false);
+        break;
+    case Room::Bedroom:
+        put(Item::Bed, -r + 1.0f, -0.9f);
+        if (variant % 3) put(Item::Bed, -r + 1.0f, 0.6f);
+        put(Item::Shelf, r - 0.4f, r);
+        put(Item::Table, r - 0.3f, -0.6f, false);
+        put(Item::Chair, r - 1.05f, -0.6f, false);
+        break;
+    case Room::Archive:
+        for (float z : {-1.3f, 0.0f, 1.3f}) for (float x : {-0.52f, 0.52f}) put(z == 0 ? Item::Cabinet : Item::Shelf, x, z);
+        break;
+    case Room::Lobby:
+        put(Item::Sofa, 0, 1.2f);
+        put(Item::Plant, r, r);
+        put(Item::Plant, -r, r);
+        break;
     }
 }
 

@@ -343,7 +343,7 @@ std::vector<ObjectId> District::stops(ObjectId id) const {
     if (!o || !std::string_view(o->desc.name).starts_with("Lift") || !destruction_.isStanding(id)) return out;
     const auto& all = physics_.objects();
     for (ObjectId i = 0; i < all.size(); ++i)
-        if (all[i].alive && std::abs(all[i].curr.pos.x - o->curr.pos.x) < 0.3f && std::abs(all[i].curr.pos.z - o->curr.pos.z) < 1 && std::string_view(all[i].desc.name) == "Lift" && destruction_.isStanding(i)) out.push_back(i);
+        if (all[i].alive && std::abs(all[i].curr.pos.x - o->curr.pos.x) < 1 && std::abs(all[i].curr.pos.z - o->curr.pos.z) < 1 && std::string_view(all[i].desc.name) == "Lift" && destruction_.isStanding(i)) out.push_back(i);
     std::sort(out.begin(), out.end(), [&](ObjectId a, ObjectId b) { return all[a].curr.pos.y < all[b].curr.pos.y; });
     return out;
 }
@@ -351,13 +351,22 @@ int District::nextStop(ObjectId id, const std::vector<ObjectId>& s) const {
     const float y = physics_.objects()[id].curr.pos.y;
     size_t here = 0;
     while (here + 1 < s.size() && physics_.objects()[s[here + 1]].curr.pos.y < y + 0.5f) ++here;
-    return static_cast<int>((here + 1) % s.size());
+    const int n = static_cast<int>(s.size()), at = static_cast<int>(here);
+    const std::string_view name = physics_.objects()[id].desc.name;
+    if (name == "Lift up") return at + 1 < n ? at + 1 : at;
+    if (name == "Lift down") return std::max(at - 1, 0);
+    // The door itself is the fast one: a quarter of the way at a time, and from the top down to the ground.
+    const int leap = n < 5 ? 1 : std::max(2, (n - 1) / 4);
+    return at == n - 1 ? 0 : std::min((at / leap + 1) * leap, n - 1);
 }
 
 const char* District::hint(ObjectId id) const {
     if (const std::vector<ObjectId> s = stops(id); !s.empty()) {
         if (s.size() < 2) return "The lift goes nowhere any more";
         const int to = nextStop(id, s);
+        const std::string_view name = physics_.objects()[id].desc.name;
+        if (name == "Lift up") return physics_.objects()[s.back()].curr.pos.y < physics_.objects()[id].curr.pos.y + 0.5f ? "This is the top" : "E  one floor up";
+        if (name == "Lift down") return physics_.objects()[s.front()].curr.pos.y > physics_.objects()[id].curr.pos.y - 0.5f ? "This is the ground floor" : "E  one floor down";
         return to == 0 ? "E  lift down to the ground" : to == static_cast<int>(s.size()) - 1 ? "E  lift up to the top" : "E  lift up";
     }
     if (id == kNoObject) return nullptr;
@@ -374,7 +383,7 @@ std::string District::use(ObjectId id) {
         if (s.size() < 2) return "The lift goes nowhere any more";
         const int to = nextStop(id, s);
         ride_ = physics_.objects()[s[static_cast<size_t>(to)]].curr.pos + glm::vec3(0, -1.2f, -1.45f);
-        return to == 0 ? "Ground floor" : "Lift stop " + std::to_string(to + 1) + " of " + std::to_string(s.size());
+        return to == 0 ? "Ground floor" : "Floor " + std::to_string(to + 1) + " of " + std::to_string(s.size());
     }
     if (id == door_.panel || id == door_.button) { door_.want = !door_.want; return door_.want ? "Door opening" : "Door closing"; }
     if (id == crane_.button) { crane_.right = !crane_.right; return "Crane moving. Stand clear of the ball"; }

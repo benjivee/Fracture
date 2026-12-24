@@ -14,7 +14,7 @@ float half(int i) { return static_cast<float>(i) - 0.5f; }   // -0.5, 0.5: the t
 } // namespace
 
 void buildFrameHouse(Destruction& d, const FrameSpec& s, glm::vec3 at, float front) {
-    d.site(s.name, at);
+    const int own = d.site(s.name, at);
     Kit k{d, at, front};
     constexpr float tall = 2.9f, slab = 0.2f, deep = 0.36f, wide = 0.20f;
     const float room = tall - deep, L = static_cast<float>(s.nx) * s.bay, D = static_cast<float>(s.nz) * s.bay;
@@ -79,7 +79,8 @@ void buildFrameHouse(Destruction& d, const FrameSpec& s, glm::vec3 at, float fro
         k.sheet("Roof unit", {X(0) + s.bay * 0.5f, y + 0.8f, Z(0) + s.bay * 0.5f}, {2.4f, 1.6f, 2.4f}, {0.50f, 0.52f, 0.53f});
         k.sheet("Roof unit", {X(s.nx) - s.bay * 0.5f, y + 0.5f, Z(0) + s.bay * 0.5f}, {1.8f, 1.0f, 2.6f}, {0.42f, 0.45f, 0.47f});
     }
-    if (!inside.empty()) furnish(d, at, inside);
+    if (s.facade == Facade::Glass) furnishTower(d, at, own, inside);
+    else if (!inside.empty()) furnish(d, at, inside);
 }
 
 void buildFlats(Destruction& d, const char* name, glm::vec3 at, int cells, int storeys, glm::vec3 paint, float front) {

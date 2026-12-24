@@ -62,6 +62,7 @@ public:
     bool touches(const ObjectDesc& d) const;
     // Restores one missing or damaged thing of a building, nearest first. False when nothing is left to do.
     bool repair(int site, glm::vec3 at, float reach);
+    void belongs(int site, int host) { sites_[size_t(site)].host = host; }
     void rebuild(int site) { for (int i = 0; i < 4000 && repair(site, sites_[size_t(site)].centre, 1000); ++i) {} }
     int missing(int site) const;                        // parts that are not as they were built
     std::vector<int> missing() const;                   // the same for every building at once
@@ -103,6 +104,7 @@ public:
         glm::vec3 centre{0};
         glm::vec2 lo{1e9f}, hi{-1e9f};                  // footprint, for the map
         bool small = false;                             // street furniture and cars: not a building to list or to mark on the map
+        int host = -1;                                  // furniture: the building it stands in
         size_t first = ~size_t(0);                      // no part of it has a lower number
         int planned = 0, standing = 0;                  // parts as built, and parts holding now
         float worst = 0;                                // load of the hardest working part

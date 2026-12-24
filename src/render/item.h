@@ -16,7 +16,7 @@ struct DrawItem {
     float metallic = 0;
     float roughness = 1;      // multiplies the texture's own roughness; on signs: which word
     float offset = 0;         // shifts the texture so neighbours differ
-    float glow = 0;
+    float glow = 0;           // below zero: how brightly the lamps of a room light it
     float wear = 0;           // 0 new, 1 about to break: draws cracks
     bool glass = false;
 };

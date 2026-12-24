@@ -190,7 +190,9 @@ void main() {
 
     // Light from the sky, plus a little bounced off sunlit ground.
     vec3 bounce = vec3(0.17, 0.155, 0.13) * F.sunColor.rgb * max(L.y, 0.0) / PI * max(0.0, 0.5 - 0.5 * N.y) * 0.55;
-    c += diffuse * (skyLight(N) / PI + bounce) * ao;
+    float room = max(0.0, -vMisc.z);        // below zero: lamps in a room light it, and little of the sky gets in
+    c += diffuse * (skyLight(N) / PI + bounce) * ao * (room > 0.0 ? 0.35 : 1.0);
+    c += diffuse * vec3(1.0, 0.90, 0.76) * room * (0.72 + 0.28 * N.y) * ao;
     c += diffuse * vec3(0.7, 0.8, 1.0) * F.weather.x * (0.55 + 0.45 * N.y) * ao;
     vec3 R = reflect(-V, N);
     vec2 env = clamp(1.0 - rough * vec2(1.0, 0.62), 0.0, 1.0);
@@ -199,7 +201,7 @@ void main() {
     vec3 refl = textureLod(skyTex, skyUV(R), sqrt(rough) * 6.5).rgb;
     if (R.y < 0.1) refl = mix(refl, (skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI) * vec3(0.17, 0.155, 0.13), smoothstep(0.1, -0.25, R.y));
     c += refl * Fe * mix(1.0, env.x, 0.35) * specAO;
-    c += lamp * vMisc.z;
+    c += lamp * max(0.0, vMisc.z);
 
     // Haze thickens with distance and thins with height.
     vec3 ray = vWorld - F.cam.xyz;

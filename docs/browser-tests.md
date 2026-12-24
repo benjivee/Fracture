@@ -1,6 +1,9 @@
-# Browser build 0.15.0 test report (2026-12-24)
+# Browser build 0.16.0 test report (2026-12-24)
 
 ## Passed
+- 1 new simulation test for the towers: the green and red buttons of the lifts go one floor at a time through all four towers, and there is furniture on every floor.
+  About 3800 pieces of furniture stand still, and no tower carries more than 78% of what it can with its new rooms.
+- The tallest tower tips over sooner than before: 24 seconds after its base is blown out it has fallen, up to 80 m away.
 - 3 new simulation tests for the replays: a replay ends with every one of the 15000 parts exactly where it is in the world, and starts where it was; so it does after the
   recording has dropped what is older than half a minute; and the biggest collapse is kept, also after a rebuild, until a bigger one comes.
 - `replay.mjs`: a meteor flattens the shops, then Y, F, Z, X, T, C, B, R, W and Q do what they say, the world waits meanwhile, and the game goes on afterwards.
@@ -25,7 +28,7 @@
 - `sound.mjs`: silent before Play, then the right sound for footsteps, hammer, gun, charges, falling pieces and engines. The output was recorded:
   the loudest sample while a building is blown up is 0.64 of the limit, so nothing clips. Mute is silent and is remembered.
 - With Chrome slowed down four times, a frame takes as long as before sound was added, also while the tallest tower falls.
-- 100 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
+- 101 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
 - Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
   The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 60 m high and reaches more than 40 m from its foot.
 - `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,
@@ -62,7 +65,7 @@
 - Street lights glow at night but do not light the ground.
 - The rubble of a skyscraper can keep creeping for a while before it goes to sleep, which costs speed. Hold G to clear it.
 - Police cars, ambulances, fire trucks and buses can be driven where they stand, but not chosen with Q.
-- Windows of the tall towers are drawn on their walls, and most of their floors are empty. Farmhouses, houses and sheds have no stairs. The buildings beyond the walls and the crane frame cannot be broken.
+- Windows of the tall towers are drawn on their walls. Their rooms are lit evenly, not by lamps that can be hit. There are no stairs in them, only lifts. Farmhouses, houses and sheds have no stairs. The buildings beyond the walls and the crane frame cannot be broken.
 - Fire burns timber only, and big explosions have a hitch: the slowest single step measured was about 60 ms, at the foot of a skyscraper.
 - At most 140 parts burn at the same time.
 - Vehicles cannot be used during jobs, and at most 12 can be brought in at once.

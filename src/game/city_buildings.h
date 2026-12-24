@@ -31,6 +31,7 @@ struct TowerSpec {
     glm::vec3 paint;
     std::vector<int> steps;                                  // from these levels on it is a bay narrower on every side
     float mast = 0, heavy = 1;                               // height of the mast on top; how thick the columns are for their load
+    bool beds = false;                                       // a hotel: bedrooms in place of offices
 };
 void buildTower(Destruction& d, const TowerSpec& s, glm::vec3 at);
 void buildTwinTowers(Destruction& d, const TowerSpec& s, glm::vec3 at, float apart, int bridge);
