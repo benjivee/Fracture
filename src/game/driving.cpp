@@ -136,7 +136,7 @@ void App::showDriving(float dt) {
     }
 }
 
-void App::drawVehicles(std::vector<DrawItem>& out, float alpha) const {
+void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Vehicle>& all, const std::vector<Object>& objects, glm::vec3 eye, float alpha) const {
     auto item = [&](MeshId mesh, glm::vec3 pos, glm::quat rot, glm::vec3 size, glm::vec3 tint, Surface s, float metallic = 0) {
         DrawItem d;
         d.mesh = mesh;
@@ -150,14 +150,15 @@ void App::drawVehicles(std::vector<DrawItem>& out, float alpha) const {
         out.push_back(d);
     };
     const glm::quat flat = glm::angleAxis(1.5707963f, glm::vec3(1, 0, 0));                 // a cylinder lying across the vehicle
-    const glm::vec3 eye = player_->eye(1), rubber(0.055f), metal(0.50f);
-    for (const Garage::Vehicle& v : garage_->vehicles()) {
-        if (!physics_->get(v.frame)) continue;
+    const glm::vec3 rubber(0.055f), metal(0.50f);
+    for (const Garage::Vehicle& v : all) {
+        if (v.frame >= objects.size() || !objects[v.frame].alive) continue;
+        const Object& frame = objects[v.frame];
         const VehicleModel& m = *v.model;
-        const glm::quat q = garage_->rotation(v, alpha);
-        const float far = glm::distance(physics_->objects()[v.frame].curr.pos, eye);
+        const glm::quat q = glm::slerp(frame.prev.rot, frame.curr.rot, alpha) * v.turn;
+        const float far = glm::distance(frame.curr.pos, eye);
         if (far > 180) continue;
-        auto spot = [&](glm::vec3 at) { return garage_->place(v, at, alpha); };
+        auto spot = [&](glm::vec3 at) { return glm::mix(frame.prev.pos, frame.curr.pos, alpha) + q * (at - m.pieces[0].at); };
         for (size_t i = 0; i < m.wheels.size(); ++i) {
             const auto& w = m.wheels[i];
             const auto& s = v.wheels[i];

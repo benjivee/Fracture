@@ -38,24 +38,23 @@ void App::showDisasters(float dt) {
     }
 }
 
-void App::drawDisasters(std::vector<DrawItem>& out, std::vector<Dust>& dust) const {
-    for (const Disasters::Meteor& m : disasters_->meteors()) if (m.wait <= 0) {
+void App::drawDisasters(std::vector<DrawItem>& out, std::vector<Dust>& dust, const std::optional<Disasters::Tornado>& t, const std::vector<Disasters::Meteor>& meteors, float time, glm::vec3 eye) const {
+    for (const Disasters::Meteor& m : meteors) if (m.wait <= 0) {
         DrawItem d;
         d.mesh = MeshId::Rock;
         d.pos = glm::mix(m.prev, m.pos, alpha_);
-        d.rot = glm::angleAxis(clock_ * 5, glm::normalize(glm::vec3(0.4f, 1, 0.2f)));
+        d.rot = glm::angleAxis(time * 5, glm::normalize(glm::vec3(0.4f, 1, 0.2f)));
         d.size = glm::vec3(m.size);
         d.surface = static_cast<int>(Surface::Stone);
         d.tint = {1.6f, 0.55f, 0.16f};
         d.glow = 45;
         out.push_back(d);
         // A bright halo, large enough to be seen from far away.
-        const float far = glm::distance(d.pos, player_->eye(1));
-        dust.push_back({d.pos, m.size * 2.4f + far * 0.035f, {9, 3.4f, 0.8f, 0.85f}, clock_});
+        const float far = glm::distance(d.pos, eye);
+        dust.push_back({d.pos, m.size * 2.4f + far * 0.035f, {9, 3.4f, 0.8f, 0.85f}, time});
     }
-    const auto& t = disasters_->tornado();
     if (!t) return;
-    const float grown = std::min({1.0f, t->age / 3, t->left / 2}), time = clock_;
+    const float grown = std::min({1.0f, t->age / 3, t->left / 2});
     constexpr float tall = Disasters::kFunnel;
     // The funnel: rings of dust, narrow at the ground and wide at the clouds, turning faster near the ground.
     constexpr int n = 210;

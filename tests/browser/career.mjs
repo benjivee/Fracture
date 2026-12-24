@@ -11,7 +11,7 @@ const turn=async(yaw,pitch)=>{for(let i=0;i<60;i++){const c=await st(); let dy=M
 const begin=async save=>{await g.evaluate(s=>s?localStorage.setItem('fracture-career',s):localStorage.removeItem('fracture-career'),save); await g.evaluate(()=>localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n')); await g.reload(); await ready(g); await g.mouse.click(700,300); await wait(900);};
 if(part=='all'||part=='1'){
  await begin(''); let c=await st(); ok(c.money==0&&c.stars==0&&c.awards==0,'a new player has nothing',`$${c.money}, ${c.awards} awards`);
- await key('q'); c=await st(); ok(c.picker==1,'Q opens the picker'); await g.screenshot({path:'j0.png'}); await click(680,98); c=await st(); ok(c.board==1,'its button opens the job board'); 
+ await key('q'); c=await st(); ok(c.picker==1,'Q opens the picker'); await g.screenshot({path:'j0.png'}); await click(680,120); c=await st(); ok(c.board==1,'its button opens the job board'); 
  await key('ArrowDown'); c=await st(); ok(c.chosen=='swing','the down arrow chooses the next job',c.chosen);
  await key('Enter'); c=await until(c=>c.jobState==1); ok(c.job=='swing'&&c.jobState==1&&!c.menu,'Enter starts it, and the clock waits'); await g.screenshot({path:'j1.png'});
  await key('2'); c=await st(); ok(c.tool!=2,'the hammer is locked on this job',c.message);

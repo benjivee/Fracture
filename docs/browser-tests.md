@@ -1,6 +1,9 @@
-# Browser build 0.14.0 test report (2026-12-24)
+# Browser build 0.15.0 test report (2026-12-24)
 
 ## Passed
+- 3 new simulation tests for the replays: a replay ends with every one of the 15000 parts exactly where it is in the world, and starts where it was; so it does after the
+  recording has dropped what is older than half a minute; and the biggest collapse is kept, also after a rebuild, until a bigger one comes.
+- `replay.mjs`: a meteor flattens the shops, then Y, F, Z, X, T, C, B, R, W and Q do what they say, the world waits meanwhile, and the game goes on afterwards.
 - 5 new simulation tests for the disasters: the meteor levels an office tower and leaves its stones; the shower damages several buildings; the earthquake
   brings down buildings around it and leaves the tallest tower, far away, untouched; the tornado wrecks one building after another and lifts a crate more than 12 m; and all of them end, also when cleared halfway.
 - `disasters.mjs`: every kind started from the Q screen with real clicks in Chrome. Each does damage, can be heard, and ends by itself, with the button or with a rebuild.
@@ -22,7 +25,7 @@
 - `sound.mjs`: silent before Play, then the right sound for footsteps, hammer, gun, charges, falling pieces and engines. The output was recorded:
   the loudest sample while a building is blown up is 0.64 of the limit, so nothing clips. Mute is silent and is remembered.
 - With Chrome slowed down four times, a frame takes as long as before sound was added, also while the tallest tower falls.
-- 97 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
+- 100 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
 - Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
   The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 60 m high and reaches more than 40 m from its foot.
 - `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,
@@ -65,4 +68,5 @@
 - Vehicles cannot be used during jobs, and at most 12 can be brought in at once.
 - Rebar does not exist yet.
 - While an earthquake or a tornado brings several buildings down at once, up to 3000 pieces move, and the game runs in slow motion on a slow machine.
+- A replay leaves out soot, cracks and the charges and cables you placed. What is on fire goes black again, but not what an explosion blackened.
 - The sounds were checked by measuring them. How natural they sound has not been judged by a person.

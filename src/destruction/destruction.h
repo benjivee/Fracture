@@ -96,6 +96,7 @@ public:
     struct Blast { glm::vec3 at; float kg; bool fuel; };
     std::vector<Blast> takeBlasts() { return std::exchange(blastsDone_, {}); }
     float wear(ObjectId id) const;                      // 0 = new, 1 = about to break
+    float wear(const Object& o) const;
     int standing() const { return standing_; }
     struct Site {
         std::string name;

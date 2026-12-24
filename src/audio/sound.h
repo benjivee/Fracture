@@ -1,5 +1,6 @@
 #pragma once
 // Decides what is heard: how loud, how high, from which side and how muffled. web/sound.js makes the sounds and plays them.
+#include "game/cue.h"
 #include <glm/glm.hpp>
 #include <array>
 #include <vector>
@@ -16,6 +17,7 @@ class Sound {
 public:
     float volume = 0.8f;                                     // player settings
     bool muted = false;
+    std::vector<Cue>* log = nullptr;                         // what is heard from a place is noted here, for the replays
 
     void start();                                            // from a click or a key, or the browser refuses
     void listen(glm::vec3 ear, glm::vec3 right, float time); // once a frame, first. time: 1 normal, less in slow motion

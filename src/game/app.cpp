@@ -41,6 +41,7 @@ App::App() {
     weather_->set(static_cast<WeatherKind>(user_.weather), true);
     arsenal_ = std::make_unique<Arsenal>(*physics_, *destruction_, *fire_);
     for (size_t i = 0; i < toolSets().size(); ++i) lastOf_[i] = toolSets()[i].tools[0];
+    sound_.log = effects_.log = &recorder_.cues;
     reset();
     message_.clear();
     messageTime_ = 0;
@@ -82,6 +83,7 @@ void App::save() const {
 }
 
 void App::setMenu(bool open) {
+    if (open && show_) closeReplay();
     user_.weather = static_cast<int>(weather_->kind());
     user_.weatherChanges = weather_->changes;
     if (menu_ && !open) save();
@@ -171,6 +173,7 @@ void App::onKey(const std::string& k, bool down) {
     if (k == "Tab" || k == "KeyM" || k == "Escape") next_.menu = true;
     if (k == "KeyQ") next_.picker = true;
     if (k == "KeyJ") next_.board = true;
+    if (k == "KeyY") next_.replay = true;
     if (k.size() == 6 && k.starts_with("Digit") && k[5] >= '1' && k[5] <= '6') next_.toolKey = k[5] - '1';
     if (k == "KeyH" || k == "F3") next_.stats = true;
     if (menu_) return;
@@ -217,7 +220,7 @@ Input App::readInput(float dt) {
     in.use = on("KeyF") || on("Mouse");
     // G sits next to F, so rebuilding everything takes a long press.
     const float before = resetTime_;
-    resetTime_ = down_.count("KeyG") ? resetTime_ + dt : 0;
+    resetTime_ = down_.count("KeyG") && !show_ ? resetTime_ + dt : 0;
     in.reset = before < kResetHold && resetTime_ >= kResetHold;
     if (resetTime_ > 0 && resetTime_ < kResetHold) say(work_.active() ? "Keep holding G to start the job again" : "Keep holding G to rebuild everything");
     // Arrow keys look around, for playing without a mouse. They speed up while held.
@@ -281,6 +284,8 @@ void App::useTool(const Grabber::Aim& now) {
 
 void App::frame(float dt, const Input& in) {
     clock_ += dt;
+    if (show_) { replay(dt, in); return; }
+    if (in.replay && !menu_) { openReplay(false); if (show_) return replay(0, {}); }
     if (in.menu) { quick_ = false; setMenu(!menu_); }
     if (in.board && (!menu_ || board_ != Board::None)) { if (menu_) setMenu(false); else openBoard(Board::List); }
     if (in.picker && (!menu_ || quick_)) { quick_ = true; setMenu(!menu_); }
@@ -389,6 +394,7 @@ void App::frame(float dt, const Input& in) {
         destruction_->step();
         seat();
         fire_->step();
+        recorder_.step(*physics_, *destruction_, *fire_, *garage_, *disasters_, walker());
         work_.fly(*physics_);
         if (!menu_) workTime_ += Physics::kStep;
         sinceCrane_ += Physics::kStep;
@@ -411,6 +417,7 @@ void App::frame(float dt, const Input& in) {
         shake_ = std::min(1.0f, shake_ + 1.6f * std::cbrt(b.kg) / (4 + glm::distance(b.at, player_->eye(1))));
     }
     shake_ = std::max(0.0f, shake_ - dt * 1.8f);
+    if (recorder_.takeNews() && !work_.active()) say("Press Y to watch that again in slow motion");
     explore(dt);
     showFire(dt);
     showDisasters(dt * want.timeScale);
@@ -421,6 +428,24 @@ void App::frame(float dt, const Input& in) {
     if (dayCycle_) hour_ += dt * want.timeScale / 60.0f;                  // one game hour a minute
     if (hour_ >= 24) hour_ -= 24;
 
+    const Canvas page = beginPage(dt);
+    if (started_) drawHud(dt);
+    if (menu_) drawMenu();
+    ImGui::Render();
+    items_.clear();
+    dust_.clear();
+    collect(items_, alpha_);
+    Camera cam = player_->camera(alpha_, glm::radians(user_.fov) * 0.72f);
+    if (shake_ > 0) cam.pos += cam.rot * glm::vec3(std::sin(clock_ * 71), std::sin(clock_ * 57 + 1), 0) * 0.07f * std::min(1.4f, shake_ * shake_);
+    drawDisasters(items_, dust_, disasters_->tornado(), disasters_->meteors(), clock_, player_->eye(1));
+    effects_.collect(items_, dust_, cam.pos);                             // sorts all the dust
+    if (!menu_ && started_ && !garage_->driven()) drawTool(items_, cam);
+    drawBolts(items_);
+    drawFinds(items_);
+    paint(cam, page, gloom_);
+}
+
+App::Canvas App::beginPage(float dt) {
     int w = 0, h = 0;
     float pixels = 1;
     web::canvasSize(w, h, pixels);
@@ -430,28 +455,18 @@ void App::frame(float dt, const Input& in) {
     io.DeltaTime = std::max(dt, 1e-4f);
     ImGui_ImplOpenGL3_NewFrame();
     ImGui::NewFrame();
-    if (started_) drawHud(dt);
-    if (menu_) drawMenu();
-    ImGui::Render();
+    return {w, h, pixels};
+}
+
+void App::paint(const Camera& cam, const Canvas& page, float gloom) {
     GraphicsSettings g = user_.gfx;
     if (user_.autoScale) g.renderScale = std::max(0.4f, g.renderScale * autoShare_);
     renderer_->apply(g);
-
-    items_.clear();
-    dust_.clear();
-    collect(items_, alpha_);
-    Camera cam = player_->camera(alpha_, glm::radians(user_.fov) * 0.72f);
-    if (shake_ > 0) cam.pos += cam.rot * glm::vec3(std::sin(clock_ * 71), std::sin(clock_ * 57 + 1), 0) * 0.07f * std::min(1.4f, shake_ * shake_);
-    drawDisasters(items_, dust_);
-    effects_.collect(items_, dust_, cam.pos);                             // sorts all the dust
-    if (!menu_ && started_ && !garage_->driven()) drawTool(items_, cam);
-    drawBolts(items_);
-    drawFinds(items_);
     Weather::State sky = weather_->now();
-    sky.cover = std::max(sky.cover, gloom_);
-    sky.dark = std::max(sky.dark, 0.70f * gloom_);
+    sky.cover = std::max(sky.cover, gloom);
+    sky.dark = std::max(sky.dark, 0.70f * gloom);
     const glm::vec3 blows = weather_->wind(cam.pos);
-    renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_, {sky.cover, sky.dark, sky.fog, sky.rain, sky.snow, sky.wet, sky.white, weather_->flash(), blows}}, items_, dust_, static_cast<int>(static_cast<float>(w) * pixels), static_cast<int>(static_cast<float>(h) * pixels));
+    renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_, {sky.cover, sky.dark, sky.fog, sky.rain, sky.snow, sky.wet, sky.white, weather_->flash(), blows}}, items_, dust_, static_cast<int>(static_cast<float>(page.w) * page.pixels), static_cast<int>(static_cast<float>(page.h) * page.pixels));
 }
 
 // Lowers the drawing size a little when the picture is not smooth, and raises it again when there is room.
@@ -504,19 +519,19 @@ static MeshId meshFor(ShapeKind k) {
 
 void App::collect(std::vector<DrawItem>& out, float alpha) const {
     const ObjectId held = grabber_->held();
-    const auto look = held == kNoObject && !menu_ && !garage_->driven() ? grabber_->look(aim(alpha), tool_ == Tool::Gravity ? Grabber::kGunReach : Grabber::kReach) : std::nullopt;
-    const auto press = held == kNoObject && !menu_ && !garage_->driven() ? pick(*physics_, aim(alpha), 3.4f) : std::nullopt;
-    const bool scan = tool_ == Tool::Scanner && held == kNoObject;
+    const auto look = !show_ && held == kNoObject && !menu_ && !garage_->driven() ? grabber_->look(aim(alpha), tool_ == Tool::Gravity ? Grabber::kGunReach : Grabber::kReach) : std::nullopt;
+    const auto press = !show_ && held == kNoObject && !menu_ && !garage_->driven() ? pick(*physics_, aim(alpha), 3.4f) : std::nullopt;
+    const bool scan = !show_ && tool_ == Tool::Scanner && held == kNoObject;
     const float night = glm::smoothstep(0.10f, -0.02f, sunDirection().y);
-    const glm::vec3 from = player_->eye(alpha);
-    const Camera cam = player_->camera(alpha, 1.2f);
+    const Camera cam = show_ ? showCam_ : player_->camera(alpha, 1.2f);       // a replay shows the recorded world instead
+    const glm::vec3 from = show_ ? cam.pos : player_->eye(alpha);
     const glm::vec3 forward = cam.forward;
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     const float wide = std::tan(glm::radians(user_.fov) * 0.5f), side = wide * std::max(1.0f, screen.x / std::max(1.0f, screen.y));
     const float corner = 0.96f / std::sqrt(1 + wide * wide + side * side);             // cosine of the angle to the corners of the picture
     constexpr float kFarAway = 100;                                                    // beyond the reach of the shadows
-    const auto& objs = physics_->objects();
-    const auto& spots = physics_->spots();
+    const auto& objs = show_ ? show_->world().objects : physics_->objects();
+    const auto& spots = show_ ? show_->world().spots : physics_->spots();
     for (ObjectId i = 0; i < objs.size(); ++i) {
         // Far things matter only when they are in view and big enough to see. Nearer ones may still throw a shadow into it.
         const Physics::Spot& spot = spots[i];
@@ -526,7 +541,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         }
         const Object& o = objs[i];
         if (!o.alive) continue;
-        if (o.desc.inside) {                                              // hidden behind the walls of a tower, as long as it is whole
+        if (o.desc.inside && !show_) {                                              // hidden behind the walls of a tower, as long as it is whole
             const int site = o.desc.inside == 1 || glm::distance(o.curr.pos, cam.pos) > 80 ? destruction_->siteOf(i) : -1;
             const auto at = [&](const Destruction::Site& s) { return cam.pos.x > s.lo.x - 6 && cam.pos.x < s.hi.x + 6 && cam.pos.z > s.lo.y - 6 && cam.pos.z < s.hi.y + 6; };       // in it, or at its door
             if (site >= 0 && !at(destruction_->sites()[static_cast<size_t>(site)]) && destruction_->sites()[static_cast<size_t>(site)].standing == destruction_->sites()[static_cast<size_t>(site)].planned) continue;
@@ -535,7 +550,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         DrawItem d;
         d.mesh = meshFor(o.desc.shape);
         if (o.desc.shape == ShapeKind::Cell) d.cell = o.desc.cell;
-        d.wear = o.damage > 0 && o.desc.shape != ShapeKind::Cell ? destruction_->wear(i) : 0;
+        d.wear = o.damage > 0 && o.desc.shape != ShapeKind::Cell ? destruction_->wear(o) : 0;
         d.pos = glm::mix(o.prev.pos, o.curr.pos, alpha);
         d.rot = glm::slerp(o.prev.rot, o.curr.rot, alpha);
         d.size = o.desc.size;
@@ -550,7 +565,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         d.bevel = o.desc.shape == ShapeKind::Box ? std::max(0.001f, std::min(m.bevel, smallest * 0.12f)) : 0;
         d.surface = o.desc.surface >= 0 ? o.desc.surface : static_cast<int>(o.desc.mat);
         if (d.surface == static_cast<int>(Surface::Brick) && smallest < 0.2f && std::string_view(o.desc.name) == "Brick" && !o.debris) d.surface = static_cast<int>(Surface::Clay);
-        d.tint = o.desc.tint * (1 - 0.88f * fire_->soot(i));
+        d.tint = o.desc.tint * (1 - 0.88f * (show_ ? show_->world().soot[i] : fire_->soot(i)));
         d.metallic = d.surface == static_cast<int>(Surface::Steel) ? 1.0f : 0.0f;
         d.glass = o.desc.mat == MaterialId::Glass && o.desc.surface < 0;    // painted glass is a mirror, not a window
         if (o.desc.mat == MaterialId::Glass && !d.glass) d.roughness = 0.12f;
@@ -621,7 +636,8 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
                 out.push_back(batten);
             }
     }
-    for (const Physics::Rope& r : physics_->ropes()) {
+    for (const Physics::Rope& r : show_ ? show_->tick().ropes : physics_->ropes()) {
+        if (r.object >= objs.size() || !objs[r.object].alive) continue;
         const Object& o = objs[r.object];
         const glm::vec3 end = glm::mix(o.prev.pos, o.curr.pos, alpha) + glm::slerp(o.prev.rot, o.curr.rot, alpha) * glm::vec3(0, o.desc.size.y * 0.5f, 0);
         const glm::vec3 d = r.anchor - end;
@@ -637,6 +653,14 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
     }
     district_->moving(out);
     for (DrawItem d : district_->paint()) { d.glow *= night * 14; out.push_back(d); }
+    if (show_) {
+        const Recorder::Tick& t = show_->tick();
+        drawVehicles(out, t.vehicles, objs, cam.pos, alpha);
+        Walker w = t.walker;
+        w.feet = glm::mix(show_->tickBefore().walker.feet, w.feet, alpha);
+        if (!w.riding && showView_ != ShowView::Eyes) drawAvatar(out, w);
+        return;
+    }
     if (ghost_) {
         DrawItem d;
         d.pos = ghost_->desc.at.pos;
@@ -648,8 +672,8 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         out.push_back(d);
     }
     drawArsenal(out);
-    drawVehicles(out, alpha);
-    if (player_->bodyVisible() && !garage_->driven()) drawAvatar(out, alpha);
+    drawVehicles(out, garage_->vehicles(), objs, player_->eye(1), alpha);
+    if (player_->bodyVisible() && !garage_->driven()) { Walker w = walker(); w.feet = player_->feet(alpha); drawAvatar(out, w); }
 }
 
 // The tool in view, and the charges already placed.
@@ -728,14 +752,14 @@ void App::drawTool(std::vector<DrawItem>& out, const Camera& cam) const {
 }
 
 // A worker figure posed from the walk cycle: hips, knees, shoulders and elbows are worked out every frame.
-void App::drawAvatar(std::vector<DrawItem>& out, float alpha) const {
+void App::drawAvatar(std::vector<DrawItem>& out, const Walker& w) const {
     const glm::vec3 up(0, 1, 0), X(1, 0, 0);
-    const glm::quat face = glm::angleAxis(player_->bodyYaw(), up);
-    const glm::vec3 v = player_->velocity();
+    const glm::quat face = glm::angleAxis(w.bodyYaw, up);
+    const glm::vec3 v = w.velocity;
     const float speed = glm::length(glm::vec2(v.x, v.z)), go = std::clamp(speed / 3.8f, 0.0f, 1.0f), run = std::clamp((speed - 3.8f) / 3.0f, 0.0f, 1.0f);
-    const float s = player_->stride(), crouch = player_->crouchAmount();
-    const bool air = !player_->onGround(), carry = grabber_->held() != kNoObject;
-    const glm::vec3 feet = player_->feet(alpha);
+    const float s = w.stride, crouch = w.crouch;
+    const bool air = !w.ground, carry = w.carry;
+    const glm::vec3 feet = w.feet;
     const float bob = std::abs(std::cos(s)) * 0.035f * go;
     const float thigh = 0.43f, shin = 0.43f;
     const float bend = crouch * 1.05f;                                    // half the knee angle when crouched
@@ -780,8 +804,8 @@ void App::drawAvatar(std::vector<DrawItem>& out, float alpha) const {
     for (float side : {-1.0f, 1.0f}) part(on({side * 0.105f, 0.36f, 0}), lean, {0.045f, 0.36f, 0.253f}, 0.02f, strip, Surface::Fabric, 0.6f);
     part(on({0, 0.60f, 0}), lean, {0.115f, 0.13f, 0.115f}, 0.055f, skin);
 
-    const glm::quat headRot = glm::angleAxis(player_->bodyYaw() + std::clamp(std::remainder(player_->yaw() - player_->bodyYaw(), 6.2831853f), -1.0f, 1.0f), up)
-                            * glm::angleAxis(std::clamp(player_->pitch(), -0.7f, 0.6f) * 0.7f, X);
+    const glm::quat headRot = glm::angleAxis(w.bodyYaw + std::clamp(std::remainder(w.yaw - w.bodyYaw, 6.2831853f), -1.0f, 1.0f), up)
+                            * glm::angleAxis(std::clamp(w.pitch, -0.7f, 0.6f) * 0.7f, X);
     const glm::vec3 head = on({0, 0.725f, 0});
     part(head, headRot, {0.165f, 0.225f, 0.195f}, 0.080f, skin);
     part(head + headRot * glm::vec3(0, 0.075f, 0.008f), headRot, {0.235f, 0.155f, 0.275f}, 0.077f, helmet, Surface::Plastic);
@@ -793,11 +817,11 @@ void App::drawAvatar(std::vector<DrawItem>& out, float alpha) const {
         float swing = std::sin(ph) * (0.42f + 0.38f * run) * go + 0.04f, elbow = 0.22f + 0.30f * go + 0.75f * run;
         if (air) { swing = 0.35f; elbow = 0.7f; }
         glm::quat base = lean;
-        if (carry) { swing = 1.0f + player_->pitch() * 0.8f; elbow = 0.55f; base = glm::angleAxis(player_->yaw(), up); }
+        if (carry) { swing = 1.0f + w.pitch * 0.8f; elbow = 0.55f; base = glm::angleAxis(w.yaw, up); }
         const glm::quat a = base * glm::angleAxis(side * (carry ? -0.10f : 0.10f), glm::vec3(0, 0, 1)) * glm::angleAxis(swing, X), b = a * glm::angleAxis(elbow, X);
         const glm::vec3 e = limb(on({side * 0.235f, 0.49f, 0}), a, 0.275f, 0.105f, shirt);
-        const glm::vec3 w = limb(e, b, 0.255f, 0.085f, shirt);
-        part(w + b * glm::vec3(0, -0.055f, 0), b, {0.080f, 0.135f, 0.065f}, 0.032f, glove);
+        const glm::vec3 wrist = limb(e, b, 0.255f, 0.085f, shirt);
+        part(wrist + b * glm::vec3(0, -0.055f, 0), b, {0.080f, 0.135f, 0.065f}, 0.032f, glove);
     }
 }
 
@@ -811,7 +835,7 @@ std::string App::state() const {
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
       << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
       << ",\"planned\":" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].planned : 0) << ",\"message\":\"" << message_ << "\",\"byGun\":" << (grabber_->held() != kNoObject && grabber_->byGun()) 
-      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disasterAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : disasterAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
+      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"replay\":" << (show_ ? show_->at() : -1.0f) << ",\"replayEnd\":" << (show_ ? show_->end() : 0.0f) << ",\"replayBest\":" << (show_ && showBest_) << ",\"replayView\":" << static_cast<int>(showView_) << ",\"replaySpeed\":" << showSpeed_ << ",\"paused\":" << paused_ << ",\"replayCam\":[" << showCam_.pos.x << "," << showCam_.pos.y << "," << showCam_.pos.z << "],\"bestLost\":" << (recorder_.best() ? recorder_.best()->lost : 0) << ",\"replayAt\":[" << replayAt_[0].x << "," << replayAt_[0].y << "," << replayAt_[1].x << "," << replayAt_[1].y << "],\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disasterAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : disasterAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
       << ",\"job\":\"" << (work_.job() ? work_.job()->id : "") << "\",\"jobState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"jobTime\":" << work_.time()
       << ",\"money\":" << career_.money << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
       << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"region\":\"" << region_ << "\",\"swimming\":" << player_->swimming() << ",\"gears\":" << career_.found.size() << ",\"vehicles\":" << garage_->vehicles().size() << "}";
@@ -820,6 +844,7 @@ std::string App::state() const {
 
 // Sets up a fixed view for test pictures and stops time there.
 void App::scene(const std::string& full) {
+    if (show_) closeReplay();
     const std::string name = full.find_first_of("@!") == std::string::npos ? full : full.substr(full.find_first_of("@!") + 1);
     frozen_ = false;
     started_ = true;

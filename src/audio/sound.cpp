@@ -34,6 +34,7 @@ Sound::Heard Sound::hear(glm::vec3 at, float loud, float reach) const {
 }
 
 void Sound::play(Snd s, glm::vec3 at, float loud, float pitch, float reach) {
+    if (log && loud > 0.08f) log->push_back({Cue::Note, static_cast<int>(s), 0, false, at, glm::vec3(0), loud, pitch, {reach, 0, 0, 0}});
     const Heard h = hear(at, loud, reach);
     if (h.gain > 0.012f) notes_.push_back({s, h.gain, pitch, h.pan, h.cutoff, h.delay});
 }
@@ -41,6 +42,7 @@ void Sound::here(Snd s, float loud, float pitch) { notes_.push_back({s, loud, pi
 
 void Sound::hum(Loop l, float loud, float pitch) { hum(l, ear_, loud, pitch); }
 void Sound::hum(Loop l, glm::vec3 at, float loud, float pitch, float reach) {
+    if (log && (l == Loop::Rumble || l == Loop::Booster || l == Loop::Fire || (l == Loop::Wind && at != ear_))) log->push_back({Cue::Hum, static_cast<int>(l), 0, false, at, glm::vec3(0), loud, pitch, {l == Loop::Rumble ? 60.0f : reach, 0, 0, 0}});
     const Heard h = hear(at, loud, reach);
     Run& r = runs_[static_cast<size_t>(l)];
     if (r.on && r.gain >= h.gain) return;                    // two of the same kind: the louder one counts

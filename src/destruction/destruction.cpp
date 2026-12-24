@@ -688,8 +688,8 @@ void Destruction::splitBodies() {
 float Destruction::capacity(const Object& o) const {
     return std::max(8.0f, strength(o.desc.mat).toughness * std::min(solidVolume(o), 0.12f)) / std::max(energyScale, 0.01f);
 }
-float Destruction::wear(ObjectId id) const {
-    const Object& o = physics_.objects()[id];
+float Destruction::wear(ObjectId id) const { return wear(physics_.objects()[id]); }
+float Destruction::wear(const Object& o) const {
     if (o.damage <= 0) return 0;
     if (o.desc.armour > 0) return std::min(1.0f, o.damage / o.desc.armour);
     return std::clamp(o.damage / capacity(o), 0.0f, 1.0f);

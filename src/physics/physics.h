@@ -162,6 +162,9 @@ public:
     struct Spot { glm::vec3 pos{0}; float reach = 0, across = 0; };       // longest side; middle side
     const std::vector<Spot>& spots() const { return spots_; }            // by object number; numbers not in use hold old values
     const std::vector<ObjectId>& movers() const { return movers_; }      // what was awake in the last step
+    // For the replays: what was added, removed or changed its looks since the last call, and how often everything was cleared.
+    std::vector<ObjectId> takeTouched() const { return std::exchange(touched_, {}); }
+    int era() const { return era_; }
     int spawnedCount() const { return static_cast<int>(spawnOrder_.size()); }
     int movingCount() const { return moving_; }
     JPH::BodyInterface& bodies() { return system_.GetBodyInterface(); }
@@ -180,6 +183,8 @@ private:
     JPH::PhysicsSystem system_;
     std::vector<Object> objects_;
     std::vector<Spot> spots_;
+    mutable std::vector<ObjectId> touched_;
+    int era_ = 0;
     std::vector<ObjectId> movers_;                           // what moved in the last step, in order
     std::vector<ObjectId> free_, limbo_;                     // limbo: numbers that may be reused from the next step
     std::deque<ObjectId> spawnOrder_;

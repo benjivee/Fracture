@@ -222,6 +222,7 @@ private:
 std::vector<Physics::Rest> Physics::takeRests() { return listener_->takeRests(); }
 void Physics::discard(ObjectId id) {
     objects_[id].alive = false;
+    touched_.push_back(id);
     limbo_.push_back(id);
 }
 std::vector<Impact> Physics::takeImpacts() { return listener_->take(); }
@@ -284,6 +285,7 @@ ObjectId Physics::addLoose(const ObjectDesc& d, const Object* from) {
     const float volume = d.shape == ShapeKind::Cell ? cellMesh(d.cell).volume * d.size.x * d.size.y * d.size.z : shapeVolume(d.shape, d.size);
     o.mass = d.dynamic || d.structural ? material(d.mat).density * volume * d.fill : 0;
     objects_[id] = o;
+    touched_.push_back(id);
     spots_.resize(objects_.size());
     const glm::vec3 e = d.size;
     spots_[id] = {d.at.pos, std::max({e.x, e.y, e.z}), std::max(std::min(e.x, e.y), std::min(std::max(e.x, e.y), e.z))};
@@ -335,6 +337,7 @@ void Physics::regroup(const std::vector<Group>& groups) {
         for (ObjectId id : g.members) {
             Object& o = objects_[id];
             o.shared = many;
+            if (o.desc.dynamic != g.dynamic) touched_.push_back(id);
             o.desc.dynamic = g.dynamic;
             o.local = many ? Transform{o.curr.pos - base.pos, o.curr.rot} : Transform{};
             const Material& m = material(o.desc.mat);
@@ -372,7 +375,7 @@ void Physics::regroup(const std::vector<Group>& groups) {
         }
         const BodyID body = bi.CreateAndAddBody(bc, g.dynamic ? EActivation::Activate : EActivation::DontActivate);
         if (body.IsInvalid()) {                              // the world is full
-            for (ObjectId id : g.members) { objects_[id].alive = false; free_.push_back(id); }
+            for (ObjectId id : g.members) { objects_[id].alive = false; touched_.push_back(id); free_.push_back(id); }
             continue;
         }
         if (g.dynamic) {
@@ -387,6 +390,7 @@ void Physics::regroup(const std::vector<Group>& groups) {
 }
 
 void Physics::reshape(ObjectId id) {
+    if (get(id)) touched_.push_back(id);
     if (get(id) && !objects_[id].shared) regroup({{{id}, objects_[id].desc.dynamic}});
     else if (get(id)) regroup({{bodyMembers(id), objects_[id].desc.dynamic}});
 }
@@ -412,6 +416,7 @@ void Physics::remove(ObjectId id) {
     }
     o = &objects_[id];
     o->alive = false;
+    touched_.push_back(id);
     if (o->spawned) std::erase(spawnOrder_, id);
     free_.push_back(id);
 }
@@ -419,6 +424,8 @@ void Physics::remove(ObjectId id) {
 void Physics::clear() {
     for (ObjectId i = 0; i < objects_.size(); ++i) remove(i);
     objects_.clear();
+    touched_.clear();
+    ++era_;
     spots_.clear();
     movers_.clear();
     owner_.clear();

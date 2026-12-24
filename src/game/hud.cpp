@@ -217,7 +217,7 @@ void App::drawHud(float) {
             d->PathArcTo(mid, 16, -1.5708f, -1.5708f + 6.2832f * breaker_->cutting(), 32);
             d->PathStroke(col(kAccent), 4.0f);
         }
-        const char* keys = work_.active() ? "Q  tools, leave job\nC  camera\nT  slow motion\nHold G  start again\nTab  menu" : "Q  tools, objects, jobs\nC  camera\nT  slow motion\nHold G  rebuild\nTab  menu";
+        const char* keys = work_.active() ? "Q  tools, leave job\nC  camera\nT  slow motion\nHold G  start again\nTab  menu" : "Q  tools, objects, jobs\nC  camera\nT  slow motion\nY  replay\nHold G  rebuild\nTab  menu";
         const float low = sz.x > 1180 ? 24.0f : 102.0f;         // above the two rows of tools on a narrow window
         if (sz.x > 760) keyList(keys, low);
         drawTools();
@@ -304,6 +304,15 @@ void App::drawPicker() {
             if (i % 3) ImGui::SameLine(0, 8);
             if (choice(vehicleModel(static_cast<VehicleKind>(i)).name, false, {w, 0})) { setMenu(false); bring(static_cast<VehicleKind>(i)); }
         }
+        ImGui::EndGroup();
+        bottom = std::max(bottom, ImGui::GetCursorPosY());
+    }
+    {                                                        // the replays, under the short lists on the left
+        const bool wide = columns == static_cast<int>(sets.size());
+        ImGui::SetCursorPos({left, wide ? top + (bottom - top) * 0.75f : bottom + 6});
+        ImGui::BeginGroup();
+        ImGui::TextColored(kQuiet, "Replay: watch it again from any side, in slow motion");
+        replayButtons(wide ? 3 * cell + 16 : full);
         ImGui::EndGroup();
         bottom = std::max(bottom, ImGui::GetCursorPosY());
     }

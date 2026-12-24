@@ -8,6 +8,7 @@
 #include "game/disasters.h"
 #include "audio/sound.h"
 #include "game/effects.h"
+#include "game/recorder.h"
 #include "game/work.h"
 #include "render/renderer.h"
 #include "tools/breaker.h"
@@ -59,7 +60,7 @@ private:
     void adapt();
     void collect(std::vector<DrawItem>& out, float alpha) const;
     void drawTool(std::vector<DrawItem>& out, const Camera& cam) const;
-    void drawAvatar(std::vector<DrawItem>& out, float alpha) const;
+    void drawAvatar(std::vector<DrawItem>& out, const Walker& w) const;
     Grabber::Aim aim(float alpha) const;
     glm::vec3 sunDirection() const;
     void reset();
@@ -92,7 +93,7 @@ private:
     void driveInput(const Input& in, float dt);  // once a frame, in place of the tools
     void seat();                                 // every physics step, after it
     void showDriving(float dt);
-    void drawVehicles(std::vector<DrawItem>& out, float alpha) const;
+    void drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Vehicle>& all, const std::vector<Object>& objects, glm::vec3 eye, float alpha) const;
     void drawDriving();                          // the panel with speed and condition
     ObjectId ownVehicle(const Grabber::Aim& now) const;   // a vehicle within reach
     // hearing.cpp
@@ -104,9 +105,22 @@ private:
     // disaster_view.cpp
     void startDisaster(Disasters::Kind k);
     void showDisasters(float dt);
-    void drawDisasters(std::vector<DrawItem>& out, std::vector<Dust>& dust) const;
+    void drawDisasters(std::vector<DrawItem>& out, std::vector<Dust>& dust, const std::optional<Disasters::Tornado>& t, const std::vector<Disasters::Meteor>& meteors, float time, glm::vec3 eye) const;
     void hearDisasters();
     void disasterButtons(float full);            // in hud.cpp
+    // replay.cpp
+    enum class ShowView { Circle, Fly, Eyes };
+    struct Canvas { int w, h; float pixels; };
+    Walker walker() const;
+    void openReplay(bool best);                  // or else the last half minute
+    void closeReplay();
+    void seek(float to);
+    void aimReplay(float dt, const Input& in);
+    void replay(float dt, const Input& in);      // one frame, in place of the game
+    void drawReplay();
+    void replayButtons(float full);
+    Canvas beginPage(float dt);                  // app.cpp: starts the interface of this frame
+    void paint(const Camera& cam, const Canvas& page, float gloom);     // app.cpp: draws items_ and dust_
     // hud.cpp
     void styleUi();
     void drawHud(float dt);
@@ -149,6 +163,18 @@ private:
     float gloom_ = 0;                            // how much a tornado darkens the sky
     size_t meteors_ = 0;
     std::array<glm::ivec2, 5> disasterAt_{};     // where the buttons are, for the browser tests
+    Recorder recorder_;
+    std::optional<Playback> show_;               // the replay on the screen
+    Effects shown_;                              // its dust and flames
+    std::vector<Cue> showHums_;
+    int humAt_ = 0, showSpeed_ = 0;
+    bool showBest_ = false, paused_ = false;
+    ShowView showView_ = ShowView::Circle;
+    Camera showCam_;
+    glm::vec2 orbit_{0}, showTurn_{0};           // yaw and pitch: of the circling camera round its middle, and of where it looks
+    glm::vec3 flight_{0};
+    float away_ = 40, lift_ = 0, showGloom_ = 0;
+    std::array<glm::ivec2, 2> replayAt_{};       // where its buttons are, for the browser tests
     std::unique_ptr<Water> water_;
     std::vector<Water::Splash> splashes_;       // to be heard
     float stroke_ = 0;
