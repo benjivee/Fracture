@@ -167,8 +167,8 @@ void District::city() {
     buildShops(d, "Shops", {138, 0, 20}, 7, {1.0f, 0.92f, 0.85f}, -1);
     buildFrameHouse(d, {"Bank", 3, 3, 4, 4.4f, 0.45f, Facade::Banded, steel, {0.62f, 0.50f, 0.36f}}, {128, 0, -7}, -1);
     buildFlats(d, "Mill flats", {149, 0, -8}, 4, 4, {0.52f, 0.26f, 0.18f});
-    buildFrameHouse(d, {"Skyline tower", 3, 3, 8, 5, 0.55f, Facade::Glass, steel, {0.09f, 0.17f, 0.24f}}, {194, 0, 8}, -1);
-    buildFrameHouse(d, {"Harbour tower", 2, 2, 10, 5, 0.60f, Facade::Banded, steel, {0.16f, 0.26f, 0.34f}}, {262, 0, 15}, -1);
+    buildFrameHouse(d, {"Skyline tower", 3, 3, 8, 5, 0.70f, Facade::Glass, steel, {0.09f, 0.17f, 0.24f}}, {194, 0, 8}, -1);
+    buildFrameHouse(d, {"Harbour tower", 2, 2, 10, 5, 0.74f, Facade::Banded, steel, {0.16f, 0.26f, 0.34f}}, {262, 0, 15}, -1);
     buildFrameHouse(d, {"Parking garage", 5, 3, 3, 5, 0.45f, Facade::Barrier, {0.20f, 0.20f, 0.20f}, {0.7f, 0.7f, 0.7f}}, {246, 0, -5}, -1);
     // South of it.
     buildCityHall(d, {138, 0, 67});
@@ -215,7 +215,7 @@ void District::city() {
     for (int i = 0; i < 3; ++i) pallet({232.0f + 2.0f * static_cast<float>(i), 0, -48}, i == 1 ? 3 : 2);
     for (int i = 0; i < 4; ++i) drum({256.0f + 0.8f * static_cast<float>(i), 0.452f, -50.5f}, true, {0.62f, 0.05f, 0.03f});
     for (int r = 0; r < 3; ++r) for (int i = 0; i < 3; ++i) loose(2, M::Steel, {228.0f, 0.102f + 0.203f * static_cast<float>(r), -52.0f + 0.35f * static_cast<float>(i)});
-    const std::vector<Place> city{{"City gate", {100, 0.2f, 32}, -1.5708f}, {"Downtown", {282, 0.2f, 32}, -1.45f, 0.22f}, {"Meridian tower", {312, 0.2f, 39}, 0.22f, 0.62f}, {"Twin towers", {362, 0.2f, 40}, 0, 0.45f}, {"Crown building", {350, 0.2f, 30}, -2.76f, 0.50f},
+    const std::vector<Place> city{{"City gate", {100, 0.2f, 32}, -1.5708f}, {"Inside the Bank", {128, 0.2f, -0.5f}, 0, 0}, {"Inside the hospital", {304, 0.2f, -56.5f}, 1.3f, 0}, {"Tower lift", {310, 0.4f, 12.0f}, 3.14f, 0}, {"Downtown", {282, 0.2f, 32}, -1.45f, 0.22f}, {"Meridian tower", {312, 0.2f, 39}, 0.22f, 0.62f}, {"Twin towers", {362, 0.2f, 40}, 0, 0.45f}, {"Crown building", {350, 0.2f, 30}, -2.76f, 0.50f},
                                   {"Hospital", {300, 0.2f, -27}, 0.10f, 0.12f}, {"School", {347, 0.2f, -28.5f}, -0.78f, 0.08f}, {"Police station", {286, 0.2f, 33}, -2.44f, 0.10f}, {"Fire station", {326, 0.2f, 33}, 2.60f, 0.12f}, {"Stadium", {418, 0.2f, -52}, 1.2f, 0.10f},
                                   {"Train station", {402, 0.2f, 33}, -0.75f, 0.10f}, {"Shopping mall", {404, 0.2f, 34}, -2.60f, 0.08f}, {"Tower crane", {446, 0.2f, 88}, 0.67f, 0.55f},
                                   {"Skyline tower", {210, 0.1f, 41}, 0.45f, 0.30f}, {"Footbridge", {192, 0.2f, 38}, 1.35f, 0.10f}, {"City square", {139, 0.1f, 46}, 3.10f, 0.08f}, {"Clock tower", {142, 0.1f, 41}, 1.92f, 0.30f},

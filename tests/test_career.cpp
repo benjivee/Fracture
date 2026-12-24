@@ -177,7 +177,10 @@ JOB("pumps") { s.blast(s.p.objects()[s.find("Petrol pump", {258, 1, -40})].curr.
 JOB("house") { s.labour("House 1", Tool::Hammer, 0.45f, 300); } STARS(3)
 JOB("corner") { blastWeak(s, j, 3, 4); } STARS(3)
 JOB("bridge") { s.labour("Footbridge", Tool::Cutter, 0.75f, 200); } STARS(3)
-JOB("rush") { const auto& q = s.d.sites()[size_t(s.site("Mill flats"))]; s.lob("Car body", {q.centre.x, 1.65f, q.hi.y + 7}, {q.centre.x, 1.5f, q.centre.z}, 0, 8); } STARS(3)
+JOB("rush") {                                                // three cars each at one wall after the other
+    const auto& q = s.d.sites()[size_t(s.site("Mill flats"))];
+    for (float x : {0.0f, -4.0f, 4.0f}) s.lob("Car body", {q.centre.x + x, 1.65f, q.hi.y + 7}, {q.centre.x + x, 1.2f, q.centre.z}, 0, 3);
+} STARS(3)
 JOB("clock") { blastWeak(s, j, 1, 2); } STARS(3)
 JOB("hall") { blastWeak(s, j, 6, 2); } STARS(3)
 JOB("bank") { blastWeak(s, j, 5, 4); } STARS(3)
@@ -186,7 +189,7 @@ JOB("harbour") { blastWeak(s, j, 6, 4); } STARS(3)
 JOB("skyline") { blastWeak(s, j, 5, 4); } STARS(3)
 JOB("sixty") { for (const char* n : {"Shops", "Bank", "Corner shops"}) for (auto at : s.weak(n, 4, glm::vec3(0), 4)) { s.run(2); if (s.w.active()) s.blast(at); } } STARS(3)
 JOB("single") { s.blast({62.8f, 1.2f, 4.0f}); } STARS(3)
-JOB("arms") { s.labour("House 1", Tool::Hammer, 0.05f + 0.05f * float(dice), 60); } STARS(3)        // how well blind blows do hangs on luck: other rhythms earn 1 to 3 stars
+JOB("arms") { s.labour("House 1", Tool::Hammer, 0.20f + 0.03f * float(dice), 60); } STARS(3)        // how well blind blows do hangs on luck: other rhythms earn 1 to 3 stars
 JOB("throw") { s.lob("Car body", {198, 1.65f, 32}, {170, 1.65f, 32}, 24, 1); CHECK(s.w.thrown() > 10); } STARS(3)
 JOB("rebuild") { mend(s, {"Factory"}); } STARS(3)
 

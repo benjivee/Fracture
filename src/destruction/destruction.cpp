@@ -190,7 +190,7 @@ bool Destruction::join(ObjectId ia, ObjectId ib, const Grip& g, float reach) {
     return true;
 }
 
-int Destruction::joinTouching(ObjectId id, bool sameSite) {
+int Destruction::joinTouching(ObjectId id, bool sameSite, const Grip* steel) {
     const int p = partOf(id);
     if (p < 0) return 0;
     const ObjectDesc d = physics_.get(id)->desc;
@@ -202,7 +202,7 @@ int Destruction::joinTouching(ObjectId id, bool sameSite) {
         if (!o || o->desc.shape == ShapeKind::Cell || o->desc.bend != glm::vec2(0)) continue;
         const glm::vec3 gap = glm::abs(o->curr.pos - d.at.pos) - h - worldHalf(o->desc);
         if (std::max({gap.x, gap.y, gap.z}) > 0.03f) continue;
-        n += join(id, parts_[q].object, gripFor(d, o->desc, gap.y <= -0.03f ? 0 : d.at.pos.y > o->curr.pos.y ? 1 : -1));
+        n += join(id, parts_[q].object, steel && strength(o->desc.mat).breaks == Breaks::Bends ? *steel : gripFor(d, o->desc, gap.y <= -0.03f ? 0 : d.at.pos.y > o->curr.pos.y ? 1 : -1));
     }
     return n;
 }
@@ -794,6 +794,11 @@ void Destruction::shatter(ObjectId id, glm::vec3 at, float radius, glm::vec3 dir
     puff(o.curr.pos, dust, std::clamp(biggest * 0.5f, 0.2f, 1.6f), std::clamp(static_cast<int>(4 + solidVolume(o) * 60), 4, 26), o.desc.mat);
     noise(Noise::Break, o.curr.pos, o.desc.mat, solidVolume(o));
 
+    // Many blasts at once would throw out more pieces than the physics can carry, only for tidy() to take them away again.
+    // So past the limit hollow things go up in dust, and further on so do the pieces that a blow knocks out of solid ones.
+    const int flying = static_cast<int>(debris_.size());
+    if (!crumbs && (physics_.crowded() || (o.desc.fill < 0.5f && flying > maxDebris))) { remove(id); return; }
+    const bool enough = flying > maxDebris * 3 / 2;
     if (crumbs) {                                            // already a small piece: it only comes loose
         if (biggest < 0.12f || st.breaks == Breaks::Shards) { remove(id); return; }
         physics_.get(id)->damage = 0;
@@ -806,12 +811,13 @@ void Destruction::shatter(ObjectId id, glm::vec3 at, float radius, glm::vec3 dir
 
     // Which pieces stay attached? Everything beyond the reach of the blow, if the part was held by something.
     const int from = p >= 0 ? parts_[size_t(p)].site : 0, plan = p >= 0 ? parts_[size_t(p)].plan : -1;
-    const bool room = pieces.size() > 1 && standing_ < 16000 && (p < 0 || sites_[size_t(from)].standing < 1100);
+    const bool room = pieces.size() > 1 && standing_ < 19000 && (p < 0 || sites_[size_t(from)].standing < 1100);
     std::vector<ObjectId> loose, kept;
     for (Piece& k : pieces) {
         k.id = physics_.addLoose(k.desc, &o);
         Object& q = *physics_.get(k.id);
         const bool keep = attached && room && glm::distance(nearestOn(q, at), at) > radius;
+        if (!keep && enough) { physics_.discard(k.id); continue; }
         q.desc.structural = keep;
         if (keep) { k.part = newPart(k.id, wasStanding, from, plan); kept.push_back(k.id); }
         else { loose.push_back(k.id); debris_.push_back(k.id); }
@@ -1350,6 +1356,7 @@ void Destruction::topple() {
     for (ObjectId id = 0; id < physics_.objects().size(); ++id) {
         const Object* o = physics_.get(id);
         if (!o || !o->desc.structural || !o->desc.dynamic || o->shared || o->desc.shape != ShapeKind::Box || o->desc.size.y < 1.4f || o->desc.size.y < 3 * std::min(o->desc.size.x, o->desc.size.z)) continue;
+        if (o->desc.fill < 0.5f && o->desc.size.y < 2) continue;           // a shelf carries nothing
         if ((o->curr.rot * glm::vec3(0, 1, 0)).y < 0.97f || bi.GetLinearVelocity(o->body).Length() > 0.3f) continue;
         const uint32_t key = o->body.GetIndexAndSequenceNumber();
         const auto seen = upright_.find(key);

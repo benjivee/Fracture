@@ -1,4 +1,4 @@
-FRACTURE 0.12.0 - Harbor Bay and Green Valley
+FRACTURE 0.13.0 - Inside the buildings
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -30,6 +30,12 @@ and a lighthouse. The water is real: wood, boats and closed containers float, st
 - Blow four holes in the freighter below the water line and it sinks.
 Green Valley, north of the city: a farm with silos, barns and greenhouses, a windmill that turns with the wind, a brook with two
 bridges, a forest with a cabin, and a village with a church. Its bell has a green button.
+INSIDE THE BUILDINGS
+Walk in through a door, or make one. Office blocks, flats, shops, the hospital, the school, the police station, the factory and more have
+stairs, rooms with doorways and furniture. Just walk up the steps, no jumping needed.
+- The towers have lifts with a yellow door: look at it and press E. Each ride goes some floors higher, and from the roof back down.
+- Everything inside breaks. Plant charges by the columns (4, then click) and set them off with R.
+- Tab, World, Travel has three quick ways in: Inside the Bank, Inside the hospital, Tower lift.
 GOLDEN GEARS: 15 are hidden, five in each new region and five in the city and the district. Each pays $150. Tab, World counts them.
 
 CONTROLS (left hand on W A S D, right hand on the trackpad)
@@ -122,4 +128,3 @@ TRY THIS
 
 NOT IN THIS VERSION: street lights glow but do not light the ground.
 No driving during a job. The buildings outside the walls are scenery.
-There are no stairs inside the buildings.

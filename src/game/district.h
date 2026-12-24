@@ -28,6 +28,7 @@ public:
     void moving(std::vector<DrawItem>& out) const;           // things that turn, for drawing
     void wind(float speed) { mill_.speed = 0.25f + 0.09f * speed; }
     std::string takeNews() { return std::exchange(news_, {}); }
+    std::optional<glm::vec3> takeRide() { return std::exchange(ride_, std::nullopt); }     // where the lift lets the player out
     std::optional<glm::vec3> takeRing() { return std::exchange(rang_, std::nullopt); }     // the church bell
     static const std::vector<glm::vec3>& finds();            // golden gears hidden about the map
     static const char* regionAt(glm::vec3 p);
@@ -68,7 +69,9 @@ private:
     struct Mill { ObjectId axle = kNoObject; glm::vec3 at{0}; float turn = 0, speed = 0.4f; } mill_;
     Freighter ship_{-1, {}};
     ObjectId bell_ = kNoObject, ring_ = kNoObject;
-    std::optional<glm::vec3> rang_;
+    std::vector<ObjectId> stops(ObjectId id) const;
+    int nextStop(ObjectId id, const std::vector<ObjectId>& s) const;
+    std::optional<glm::vec3> ride_, rang_;
     std::string news_;
     int tick_ = 0;
     struct Door { ObjectId panel = kNoObject, button = kNoObject, lintel = kNoObject; glm::vec3 shut{0}, slide{0}; float open = 0; bool want = false; } door_;

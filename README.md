@@ -16,9 +16,14 @@ Everything can be heard: walls, glass, steel, blasts, engines, fire and the city
 Harbor Bay has water that things float or sink in, boats to drive, cranes, containers and a freighter that goes down when its hull is holed.
 Green Valley has a farm, a windmill, a forest, a brook with bridges and a village. 15 golden gears are hidden in all four regions.
 
+Most city buildings can be walked through: stairs lead from floor to floor, there are rooms with doorways and furniture, and the towers have lifts.
+Plant charges inside, or knock the stairs out from under yourself. All of it breaks like the rest.
+
 A job board adds 18 demolition contracts and 5 challenges with stars, money, research and awards. Free play stays open next to it.
 
 ![The tallest tower comes down](docs/pictures/tower-falls.jpg)
+
+![Inside the bank](docs/pictures/inside.jpg)
 
 ![Harbor Bay](docs/pictures/harbor.jpg)
 
@@ -72,7 +77,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/play.mjs
 
 `drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `career.mjs` plays jobs, `city.mjs` plays through the city, `downtown.mjs` visits the new part of it and brings its tallest tower down, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
-`regions.mjs` drives a boat, swims and finds a gear, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
+`interiors.mjs` climbs stairs, plants charges inside and rides a lift, `regions.mjs` drives a boat, swims and finds a gear, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
 
@@ -87,7 +92,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/audio` | The mixer: distance, direction, slow motion, and what is left out when too much happens at once |
 | `src/player` | Walking, jumping, crouching, swimming, the three cameras |
 | `src/tools` | `toolbox` lists the tools and their sets, `arsenal` has guns, rockets, bombs, boosters, winch, laser and flames, `breaker` the hammer, charges and cutter |
-| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of jobs, research and awards, `work` runs a job, `board` shows them. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
+| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of jobs, research and awards, `work` runs a job, `board` shows them. `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
 | `src/render` | WebGL 2 renderer |
 | `shaders` | Lighting, sky, generated material textures |
 | `tests` | Simulation tests; `tests/browser` plays the page |

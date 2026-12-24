@@ -338,7 +338,7 @@ void App::frame(float dt, const Input& in) {
     if (in.grab && !riding) {
         const auto near = pick(*physics_, now, 3.4f);
         if (holding) grabber_->release();
-        else if (near && district_->hint(near->object)) { if (district_->isCrane(near->object)) { sinceCrane_ = 0; acted_ = true; } say(district_->use(near->object)); }
+        else if (near && district_->hint(near->object)) { if (district_->isCrane(near->object)) { sinceCrane_ = 0; acted_ = true; } say(district_->use(near->object)); if (const auto to = district_->takeRide()) player_->teleport(*to, 0, 0); }
         else if (const ObjectId car = ownVehicle(now); car != kNoObject) board(car);
         else grabber_->grab(now, player_->yaw());
     }
@@ -520,7 +520,8 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         if (!o.alive) continue;
         if (o.desc.inside) {                                              // hidden behind the walls of a tower, as long as it is whole
             const int site = o.desc.inside == 1 || glm::distance(o.curr.pos, cam.pos) > 80 ? destruction_->siteOf(i) : -1;
-            if (site >= 0 && destruction_->sites()[static_cast<size_t>(site)].standing == destruction_->sites()[static_cast<size_t>(site)].planned) continue;
+            const auto at = [&](const Destruction::Site& s) { return cam.pos.x > s.lo.x - 6 && cam.pos.x < s.hi.x + 6 && cam.pos.z > s.lo.y - 6 && cam.pos.z < s.hi.y + 6; };       // in it, or at its door
+            if (site >= 0 && !at(destruction_->sites()[static_cast<size_t>(site)]) && destruction_->sites()[static_cast<size_t>(site)].standing == destruction_->sites()[static_cast<size_t>(site)].planned) continue;
         }
         const Material& m = material(o.desc.mat);
         DrawItem d;
@@ -836,6 +837,7 @@ void App::scene(const std::string& full) {
     if (const size_t cut = full.find_first_of("@!"); cut != std::string::npos)
         for (int k = 0; k < static_cast<int>(WeatherKind::Count); ++k) if (full.substr(0, cut) == Weather::kNames[k]) weather_->set(static_cast<WeatherKind>(k), true);
     for (const auto& p : district_->places()) if (name == p.name || name == std::string("scan ") + p.name) { stand(p.at, p.yaw, p.pitch + 0.04f); if (name != p.name) tool_ = Tool::Scanner; }
+    if (float x, y, z, yaw, pitch; std::sscanf(name.c_str(), "spot %f %f %f %f %f", &x, &y, &z, &yaw, &pitch) == 5) stand({x, y, z}, yaw, pitch);
     if (name == "third") { player_->setView(Player::View::Behind); MoveInput m; m.move = {0.3f, 1}; skip(40, m); }
     if (name == "materials") stand({0, 0.05f, -0.8f}, 0, -0.18f);
     if (name == "steel") stand({-6, 0.05f, -1.5f}, 0.62f, -0.02f);

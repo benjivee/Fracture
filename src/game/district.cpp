@@ -336,7 +336,30 @@ void District::goods() {
     }
 }
 
+// All stops of the lift that this door belongs to, from the ground up. A stop that fell is not one any more.
+std::vector<ObjectId> District::stops(ObjectId id) const {
+    std::vector<ObjectId> out;
+    const Object* o = physics_.get(id);
+    if (!o || !std::string_view(o->desc.name).starts_with("Lift") || !destruction_.isStanding(id)) return out;
+    const auto& all = physics_.objects();
+    for (ObjectId i = 0; i < all.size(); ++i)
+        if (all[i].alive && std::abs(all[i].curr.pos.x - o->curr.pos.x) < 0.3f && std::abs(all[i].curr.pos.z - o->curr.pos.z) < 1 && std::string_view(all[i].desc.name) == "Lift" && destruction_.isStanding(i)) out.push_back(i);
+    std::sort(out.begin(), out.end(), [&](ObjectId a, ObjectId b) { return all[a].curr.pos.y < all[b].curr.pos.y; });
+    return out;
+}
+int District::nextStop(ObjectId id, const std::vector<ObjectId>& s) const {
+    const float y = physics_.objects()[id].curr.pos.y;
+    size_t here = 0;
+    while (here + 1 < s.size() && physics_.objects()[s[here + 1]].curr.pos.y < y + 0.5f) ++here;
+    return static_cast<int>((here + 1) % s.size());
+}
+
 const char* District::hint(ObjectId id) const {
+    if (const std::vector<ObjectId> s = stops(id); !s.empty()) {
+        if (s.size() < 2) return "The lift goes nowhere any more";
+        const int to = nextStop(id, s);
+        return to == 0 ? "E  lift down to the ground" : to == static_cast<int>(s.size()) - 1 ? "E  lift up to the top" : "E  lift up";
+    }
     if (id == kNoObject) return nullptr;
     if (id == door_.panel || id == door_.button) return physics_.objects()[door_.panel].desc.dynamic ? nullptr : door_.want ? "E  close the door" : "E  open the door";
     if (id == crane_.button) return "E  run the crane";
@@ -347,6 +370,12 @@ const char* District::hint(ObjectId id) const {
 
 std::string District::use(ObjectId id) {
     if (!hint(id)) return {};
+    if (const std::vector<ObjectId> s = stops(id); !s.empty()) {
+        if (s.size() < 2) return "The lift goes nowhere any more";
+        const int to = nextStop(id, s);
+        ride_ = physics_.objects()[s[static_cast<size_t>(to)]].curr.pos + glm::vec3(0, -1.2f, -1.45f);
+        return to == 0 ? "Ground floor" : "Lift stop " + std::to_string(to + 1) + " of " + std::to_string(s.size());
+    }
     if (id == door_.panel || id == door_.button) { door_.want = !door_.want; return door_.want ? "Door opening" : "Door closing"; }
     if (id == crane_.button) { crane_.right = !crane_.right; return "Crane moving. Stand clear of the ball"; }
     if (id == ring_) { rang_ = physics_.objects()[bell_].curr.pos; return "The bell rings"; }

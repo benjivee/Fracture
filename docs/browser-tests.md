@@ -1,6 +1,10 @@
-# Browser build 0.12.0 test report (2026-12-24)
+# Browser build 0.13.0 test report (2026-12-24)
 
 ## Passed
+- 4 new simulation tests for the interiors: all buildings still stand with their stairs, rooms and 668 pieces of furniture, none loaded above 80%;
+  a player walks from the door of the Bank to its roof, and up the first stairs of seven other kinds of building; lifts stop where there is a floor, and not once their tower has fallen.
+- `interiors.mjs`: in through the door, up the stairs, charges planted upstairs and set off, and a lift, with real key presses in Chrome.
+- Several big blasts at once no longer make the simulation stop for a moment: the slowest step in the test on the Skyline tower went from 54 ms (0.12.0) to 23 ms.
 - 7 new simulation tests for the regions: all their buildings stand still and carry less than 80% of what they can; wood and closed hulls
   float, stone and iron sink, and water puts out fire; a boat floats, drives and turns, and a car that drives in drowns; the freighter goes
   down when its hull is holed; the windmill turns until it falls and the bell rings; the player swims, dives and climbs out; and all 15 golden gears hang free.
@@ -15,9 +19,9 @@
 - `sound.mjs`: silent before Play, then the right sound for footsteps, hammer, gun, charges, falling pieces and engines. The output was recorded:
   the loudest sample while a building is blown up is 0.64 of the limit, so nothing clips. Mute is silent and is remembered.
 - With Chrome slowed down four times, a frame takes as long as before sound was added, also while the tallest tower falls.
-- 88 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
+- 92 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
 - Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
-  The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 50 m high and reaches more than 40 m from its foot.
+  The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 60 m high and reaches more than 40 m from its foot.
 - `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,
   with real key presses in Chrome.
 - Processor time with Chrome slowed down four times: 8 to 12 ms a frame while nothing moves (0.8.0: 12 to 15 ms, with a city half the size),
@@ -52,7 +56,7 @@
 - Street lights glow at night but do not light the ground.
 - The rubble of a skyscraper can keep creeping for a while before it goes to sleep, which costs speed. Hold G to clear it.
 - Police cars, ambulances, fire trucks and buses can be driven where they stand, but not chosen with Q.
-- Buildings have no stairs inside. The buildings beyond the walls and the crane frame cannot be broken.
+- Windows of the tall towers are drawn on their walls, and most of their floors are empty. Farmhouses, houses and sheds have no stairs. The buildings beyond the walls and the crane frame cannot be broken.
 - Fire burns timber only, and big explosions have a hitch: the slowest single step measured was about 60 ms, at the foot of a skyscraper.
 - At most 140 parts burn at the same time.
 - Vehicles cannot be used during jobs, and at most 12 can be brought in at once.

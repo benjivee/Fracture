@@ -24,13 +24,14 @@ constexpr Grip Cast{1.6f, 30, 3, 2.5f, 12000};                          // concr
 constexpr Grip Bolted{25, 200, 10, 2.5f, 90000, 0.5f, true};           // steel beam to column
 constexpr Grip Seat{0.015f, 30, 0.6f, 0.1f, 2500, 0.6f};              // floor resting on a beam
 constexpr Grip Studs{0.40f, 30, 1.0f, 1.0f, 4000, 0.5f};             // concrete floor poured onto a steel beam, with studs in it
+constexpr Grip Cleats{0.40f, 30, 1.0f, 1.0f, 4000, 0.03f};            // the same for half a floor beside stairs: it gives as the frame settles
 constexpr Grip Seam{0.08f, 30, 0.20f, 0.25f, 800, 0.01f};             // two floor slabs side by side, with filler between them
 constexpr Grip Mortar{0.35f, 10, 0.5f, 0.7f, 900, 0.5f};             // brick to brick
 constexpr Grip Tie{0.25f, 10, 0.4f, 0.5f, 700, 0.004f};              // wall to frame: steadies it, carries little
 constexpr Grip Nailed{1.6f, 12, 1.8f, 6, 2600, 0.6f};                // timber to timber, or timber to a wall
 constexpr Grip Screwed{1.2f, 20, 1.2f, 2.0f, 350, 0.02f};            // sheet metal on its frame
 constexpr Grip Hung{3, 20, 3, 6, 350, 0.002f};             // the outer skin of a tower on its frame: it carries only itself
-constexpr Grip Putty{0.4f, 10, 0.4f, 0.6f, 150, 0.01f};              // glass in its frame
+constexpr Grip Putty{0.4f, 10, 0.4f, 0.6f, 150, 0.007f};              // glass in its frame
 }
 
 Grip gripFor(const ObjectDesc& a, const ObjectDesc& b, int above);   // the usual way to fix two such parts; above: 1 = a lies on b, -1 = b on a, 0 = side by side
@@ -52,7 +53,8 @@ public:
     int site(std::string name, glm::vec3 centre, bool small = false);   // starts a new building. Every building balances its own loads
     ObjectId part(ObjectDesc d, bool anchored = false);
     bool join(ObjectId a, ObjectId b, const Grip& g, float reach = 0.03f);   // where two boxes touch
-    int joinTouching(ObjectId id, bool sameSite = false);   // fixes a part to every standing part it touches; returns how many
+    int joinTouching(ObjectId id, bool sameSite = false, const Grip* steel = nullptr);     // steel: how to fix it to steel parts, when not in the usual way
+      // fixes a part to every standing part it touches; returns how many
     void settle();                                      // lets go of what stands on nothing, such as cars, and balances the loads without breaking anything
     // Adds a part during play. It must touch something that stands, or the ground.
     ObjectId build(const ObjectDesc& d, bool onGround);

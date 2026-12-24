@@ -239,7 +239,7 @@ Physics::Physics() : bpLayers_((joltInit(), layer::Count), 2), pairs_(layer::Cou
     bpFilter_ = std::make_unique<ObjectVsBroadPhaseLayerFilterTable>(bpLayers_, 2, pairs_, layer::Count);
     temp_ = std::make_unique<TempAllocatorImpl>(48 * 1024 * 1024);
     jobs_ = std::make_unique<JobSystemSingleThreaded>(cMaxPhysicsJobs);   // web pages like this one get a single thread
-    system_.Init(24000, 0, 24000, 12000, bpLayers_, *bpFilter_, pairs_);
+    system_.Init(kMaxBodies, 0, 24000, 12000, bpLayers_, *bpFilter_, pairs_);
     JPH::PhysicsSettings ps = system_.GetPhysicsSettings();
     ps.mPenetrationSlop = 0.004f;
     ps.mSpeculativeContactDistance = 0.01f;
@@ -293,7 +293,8 @@ ObjectId Physics::addLoose(const ObjectDesc& d, const Object* from) {
 std::vector<ObjectId> Physics::bodyMembers(ObjectId id) const {
     if (id >= objects_.size() || !objects_[id].alive) return {};
     if (!objects_[id].shared) return {id};
-    return shared_.at(objects_[id].body.GetIndexAndSequenceNumber());
+    const auto it = shared_.find(objects_[id].body.GetIndexAndSequenceNumber());
+    return it != shared_.end() ? it->second : std::vector<ObjectId>{id};
 }
 
 float Physics::bodyMass(ObjectId id) const {
@@ -523,7 +524,7 @@ void Physics::step() {
         bi.GetPositionAndRotation(o.body, p, q);
         const Transform t{toGlm(p), toGlm(q)};
         // Rubble that only sways or creeps is slowed a little, so the whole heap can go to sleep.
-        if ((o.debris || o.shared) && (!o.shared || shared_.at(o.body.GetIndexAndSequenceNumber()).front() == i)) {
+        if ((o.debris || o.shared) && (!o.shared || owner_[o.body.GetIndex()] == i)) {
             Vec3 v, w;
             bi.GetLinearAndAngularVelocity(o.body, v, w);
             if (v.LengthSq() < 1 && w.LengthSq() < 2) bi.SetLinearAndAngularVelocity(o.body, v * 0.97f, w * 0.97f);

@@ -1,5 +1,6 @@
 // The high buildings and the public buildings in the east of the city.
 #include "game/city_buildings.h"
+#include "game/interiors.h"
 #include "game/kit.h"
 #include <algorithm>
 #include <cmath>
@@ -90,6 +91,7 @@ float addTower(Destruction& d, const TowerSpec& s, glm::vec3 at) {
             o.inside = covered && l + 1 < s.levels && i >= above.i0 && i < above.i1 && j >= above.j0 && j < above.j1;
             k.add(o);
         }
+        if (l % std::max(2, s.levels / 4) == 0) addLift(k, {bay * 0.5f, y, bay * 0.5f}, covered);
         if (s.style == Tower::Bare) continue;
         for (int side = 0; side < 4; ++side) {
             const bool alongX = side < 2;
@@ -119,6 +121,7 @@ float addTower(Destruction& d, const TowerSpec& s, glm::vec3 at) {
             }
         }
     }
+    addLift(k, {bay * 0.5f, kBase + s.level * f(s.levels), bay * 0.5f}, false);
     return kBase + s.level * f(s.levels);
 }
 
@@ -147,7 +150,7 @@ void buildTwinTowers(Destruction& d, const TowerSpec& s, glm::vec3 at, float apa
     for (float e : {-1.0f, 1.0f}) {
         const float top = addTower(d, s, at + glm::vec3(e * apart * 0.5f, 0, 0));
         Kit k{d, at + glm::vec3(e * apart * 0.5f, 0, 0)};
-        k.sheet("Roof unit", {0, top + 0.9f, 0}, {4.0f, 1.8f, 4.0f}, {0.50f, 0.52f, 0.53f});
+        k.sheet("Roof unit", {-1.4f, top + 0.9f, -1.0f}, {4.0f, 1.8f, 4.0f}, {0.50f, 0.52f, 0.53f});
     }
     Kit k{d, at};
     // It hangs between the facades, on steel that reaches the columns through a gap in them.
@@ -164,8 +167,8 @@ void buildTwinTowers(Destruction& d, const TowerSpec& s, glm::vec3 at, float apa
 namespace {
 // Columns, beams and floors as in the office blocks, but with wide bays and walls that can be brick, plaster or glass.
 struct Block { int nx, nz, storeys; float bay, storey; glm::vec3 wall, frame, pillar; bool brick; int mirrored; };   // from storey `mirrored` on the windows are mirror glass
-float addBlock(Kit& k, const Block& b, int door) {
-    constexpr float slab = 0.2f, deep = 0.40f, wide = 0.22f, col = 0.42f, low = 0.95f, thick = 0.16f;
+float addBlock(Kit& k, const Block& b, int door, std::vector<Furniture>* inside = nullptr, Item main = Item::Desk) {
+    constexpr float slab = 0.2f, deep = 0.40f, wide = 0.22f, col = 0.48f, low = 0.95f, thick = 0.16f;
     const float tall = b.storey - slab, room = tall - deep, L = f(b.nx) * b.bay, D = f(b.nz) * b.bay;
     auto X = [&](int i) { return f(i) * b.bay - L * 0.5f; };
     auto Z = [&](int i) { return f(i) * b.bay - D * 0.5f; };
@@ -173,16 +176,25 @@ float addBlock(Kit& k, const Block& b, int door) {
     for (int s = 0; s < b.storeys; ++s) {
         const float y = kBase + b.storey * f(s), top = y + tall, clear = b.bay - col;
         const int deepIn = s >= b.mirrored ? 1 : 2;
+        const bool climb = b.nx > 1 && b.nz > 1;
+        const int stairs = s % 2;                            // they change bays from floor to floor, always along the back
+        Column own[2];
         for (int i = 0; i <= b.nx; ++i) for (int j = 0; j <= b.nz; ++j) {
             ObjectDesc o = Kit::desc("Column", k.place({X(i), y + tall * 0.5f, Z(j)}), {col, tall, col}, M::Concrete);
             o.surface = static_cast<int>(Surface::PaintedSmooth);
             o.tint = b.pillar;
             if (i > 0 && i < b.nx && j > 0 && j < b.nz) o.inside = deepIn;
-            k.add(o);
+            const ObjectId id = k.add(o);
+            if (j == b.nz && (i == stairs || i == stairs + 1)) own[i - stairs] = {id, col, i == 0 || i == b.nx};
         }
         for (int i = 0; i < b.nx; ++i) for (int j = 0; j <= b.nz; ++j) k.bar("Beam", {X(i) + b.bay * 0.5f, top - deep * 0.5f, Z(j)}, {clear, deep, wide}, b.frame, j > 0 && j < b.nz ? deepIn : 0);
         for (int i = 0; i <= b.nx; ++i) for (int j = 0; j < b.nz; ++j) k.bar("Beam", {X(i), top - deep * 0.5f, Z(j) + b.bay * 0.5f}, {wide, deep, clear}, b.frame, i > 0 && i < b.nx ? deepIn : 0);
-        for (int i = 0; i < b.nx; ++i) for (int j = 0; j < b.nz; ++j) k.part("Floor", {X(i) + b.bay * 0.5f, top + slab * 0.5f, Z(j) + b.bay * 0.5f}, {b.bay, slab, b.bay}, M::Concrete);
+        if (climb) {
+            addStairBay(k, {X(stairs) + b.bay * 0.5f, y, Z(b.nz - 1) + b.bay * 0.5f}, b.bay, tall, slab, col * 0.5f + 0.06f, stairs ? -1.0f : 1.0f, deepIn, own[0], own[1]);
+            addRooms(k, b.nx, b.nz, {X(0), Z(0)}, b.bay, y, room, s, deepIn, [&](int i, int j, bool alongX) { return Span{(alongX ? X(i) : Z(j)) + b.bay * 0.5f, clear}; });
+            if (inside) officeFloor(*inside, k, b.nx, b.nz, {X(0), Z(0)}, b.bay, y, s, main);
+        }
+        for (int i = 0; i < b.nx; ++i) for (int j = 0; j < b.nz; ++j) if (!climb || i != stairs || j != b.nz - 1) k.d.joinTouching(k.d.part(Kit::desc("Floor", k.place({X(i) + b.bay * 0.5f, top + slab * 0.5f, Z(j) + b.bay * 0.5f}), {b.bay, slab, b.bay}, M::Concrete), false), true, b.storeys > 4 ? &grip::Cleats : nullptr);
         for (int side = 0; side < 4; ++side) for (int i = 0; i < (side < 2 ? b.nx : b.nz); ++i) {
             if (s == 0 && side == 0 && i == door) continue;
             const bool alongX = side < 2;
@@ -221,7 +233,8 @@ void buildHospital(Destruction& d, glm::vec3 at, float front) {
     d.site("Hospital", at);
     Kit k{d, at, front};
     const Block b{5, 2, 5, 6, 3.4f, glm::vec3(1.02f), kGrey, glm::vec3(1.02f), false, 1};
-    const float top = addBlock(k, b, 2), L = 30, D = 12;
+    std::vector<Furniture> inside;
+    const float top = addBlock(k, b, 2, &inside, Item::Bed), L = 30, D = 12;
     parapet(k, L, D, top, 0.8f, kWhite, 6);
     // A helicopter pad on the roof: a round slab with an H, on a thick stump.
     k.part("Column", {9, top + 0.5f, 0}, {1.6f, 1.0f, 1.6f}, M::Concrete);
@@ -239,13 +252,15 @@ void buildHospital(Destruction& d, glm::vec3 at, float front) {
     for (float x : {-1.0f, 1.0f}) k.painted("Red cross", {-9 + x * 1.3f, top + 3.0f, 0}, {1.4f, 1.2f, 0.5f}, M::Plastic, {0.80f, 0.02f, 0.02f}, 0.5f, 0.3f);
     sign(k, Sign::Hospital, {0, kBase + 2 * 3.4f + 0.30f, zf}, {12, 1.4f, 0.2f}, {0.05f, 0.20f, 0.42f});
     canopy(k, {0, 0, -D * 0.5f - 3.2f}, 7, 4.4f, 3.0f, kWhite);
+    furnish(d, at, inside);
 }
 
 void buildSchool(Destruction& d, glm::vec3 at, float front) {
     d.site("School", at);
     Kit k{d, at, front, {1.05f, 0.80f, 0.62f}};
     const Block b{6, 2, 2, 5.5f, 3.4f, kWhite, kGrey, {0.86f, 0.80f, 0.70f}, true, 1};
-    const float top = addBlock(k, b, 3), L = 33, D = 11;
+    std::vector<Furniture> inside;
+    const float top = addBlock(k, b, 3, &inside, Item::Table), L = 33, D = 11;
     parapet(k, L, D, top, 0.6f, {0.78f, 0.74f, 0.66f}, 5.5f);
     sign(k, Sign::School, {2.75f, kBase + 3.4f - 0.30f, -D * 0.5f - 0.10f}, {6, 1.0f, 0.2f}, {0.30f, 0.10f, 0.05f});
     // A bell turret over the door.
@@ -265,18 +280,21 @@ void buildSchool(Destruction& d, glm::vec3 at, float front) {
     for (int r = 0; r < 4; ++r) for (int i = 0; i < 3; ++i) if (i != 1 || r > 1) k.part("Brickwork", {gx + (f(i) - 1) * (W - 2 * t) / 3, kBase + (f(r) + 0.5f) * high / 4, gz + (G - t) * 0.5f}, {(W - 2 * t) / 3, high / 4, t}, M::Brick);
     for (int i = 0; i < 5; ++i) k.bar("Rafter", {gx, kBase + high + 0.2f, gz + (f(i) - 2) * (G - 0.4f) / 4}, {W, 0.4f, 0.24f}, kGrey);
     for (int i = 0; i < 4; ++i) for (int q = 0; q < 2; ++q) k.sheet("Roof sheet", {gx + (f(q) - 0.5f) * W * 0.5f, kBase + high + 0.43f, gz + (f(i) - 1.5f) * (G - 0.4f) / 4}, {W * 0.5f, 0.06f, (G - 0.4f) / 4}, {0.40f, 0.46f, 0.44f});
+    furnish(d, at, inside);
 }
 
 void buildPoliceStation(Destruction& d, glm::vec3 at, float front) {
     d.site("Police station", at);
     Kit k{d, at, front};
     const glm::vec3 blue(0.05f, 0.13f, 0.34f);
-    const float top = addBlock(k, {3, 2, 3, 5, 3.3f, blue, kGrey, glm::vec3(0.95f), false, 1}, 1), L = 15, D = 10;
+    std::vector<Furniture> inside;
+    const float top = addBlock(k, {3, 2, 3, 5, 3.3f, blue, kGrey, glm::vec3(0.95f), false, 1}, 1, &inside), L = 15, D = 10;
     parapet(k, L, D, top, 0.7f, kWhite, 5);
     sign(k, Sign::Police, {0, kBase + 3.3f - 0.30f, -D * 0.5f - 0.10f}, {6, 1.0f, 0.2f}, blue);
     for (float x : {-3.6f, 3.6f}) k.painted("Lamp", {x, kBase + 3.3f - 0.3f, -D * 0.5f - 0.17f}, {0.5f, 0.6f, 0.34f}, M::Plastic, {0.08f, 0.25f, 0.95f}, 1);
     k.bar("Radio mast", {4, top + 3.5f, 2}, {0.3f, 7, 0.3f}, kRed);
-    k.sheet("Roof unit", {-3.5f, top + 0.7f, 1.5f}, {2.6f, 1.4f, 2.6f}, {0.50f, 0.52f, 0.53f});
+    k.sheet("Roof unit", {-3.5f, top + 0.7f, -1.8f}, {2.6f, 1.4f, 2.6f}, {0.50f, 0.52f, 0.53f});
+    furnish(d, at, inside);
 }
 
 void buildFireStation(Destruction& d, glm::vec3 at, float front) {

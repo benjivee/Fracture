@@ -1,3 +1,4 @@
+#include "game/interiors.h"
 #include "game/kit.h"
 #include "game/structures.h"
 #include <algorithm>
@@ -18,10 +19,13 @@ void buildFactory(Destruction& d, glm::vec3 at) {
     k.ground({nx * bay + 1, 0.5f, nz * bay + 1});
     for (int s = 0; s < storeys; ++s) {
         const float y = base + (tall + slab) * static_cast<float>(s), top = y + tall;
-        for (int i = 0; i <= nx; ++i) for (int j = 0; j <= nz; ++j) k.part("Column", {X(i), y + tall * 0.5f, Z(j)}, {col, tall, col}, M::Concrete);
+        const int stairs = s % 2;
+        Column own[2];
+        for (int i = 0; i <= nx; ++i) for (int j = 0; j <= nz; ++j) { const ObjectId id = k.part("Column", {X(i), y + tall * 0.5f, Z(j)}, {col, tall, col}, M::Concrete); if (j == nz && (i == stairs || i == stairs + 1)) own[i - stairs] = {id, col, i == 0 || i == nx}; }
         for (int i = 0; i < nx; ++i) for (int j = 0; j <= nz; ++j) k.bar("Beam", {X(i) + bay * 0.5f, top - deep * 0.5f, Z(j)}, {bay - col, deep, wide}, paint);
         for (int i = 0; i <= nx; ++i) for (int j = 0; j < nz; ++j) k.bar("Beam", {X(i), top - deep * 0.5f, Z(j) + bay * 0.5f}, {wide, deep, bay - col}, paint);
-        for (int i = 0; i < nx; ++i) for (int j = 0; j < nz; ++j) k.part("Floor", {X(i) + bay * 0.5f, top + slab * 0.5f, Z(j) + bay * 0.5f}, {bay, slab, bay}, M::Concrete);
+        addStairBay(k, {X(stairs) + bay * 0.5f, y, Z(nz - 1) + bay * 0.5f}, bay, tall, slab, col * 0.5f + 0.06f, stairs ? -1.0f : 1.0f, 0, own[0], own[1]);
+        for (int i = 0; i < nx; ++i) for (int j = 0; j < nz; ++j) if (i != stairs || j != nz - 1) k.part("Floor", {X(i) + bay * 0.5f, top + slab * 0.5f, Z(j) + bay * 0.5f}, {bay, slab, bay}, M::Concrete);
         // Outer walls: a brick band with a wide window above it, or brick all the way up.
         const float room = tall - deep, clear = bay - col, low = 0.9f;
         for (int side = 0; side < 4; ++side)

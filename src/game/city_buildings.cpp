@@ -1,6 +1,8 @@
 #include "game/city_buildings.h"
+#include "game/interiors.h"
 #include "game/kit.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace fr {
@@ -30,18 +32,27 @@ void buildFrameHouse(Destruction& d, const FrameSpec& s, glm::vec3 at, float fro
         return Gap{(alongX ? X(i) : Z(j)) + s.bay * 0.5f + (a - b) * 0.5f, s.bay - a - b};
     };
     k.ground({L + 1, 0.5f, D + 1});
+    std::vector<Furniture> inside;
     const int deepIn = s.facade == Facade::Glass ? 1 : s.facade == Facade::Banded ? 2 : 0;      // the middle of the frame, which mirror glass hides
     for (int f = 0; f < s.storeys; ++f) {
         const float y = kBase + (tall + slab) * static_cast<float>(f), top = y + tall;
+        const int stairs = f % 2;                            // they change bays from floor to floor, always along the back
+        Column col[2];
         for (int i = 0; i <= s.nx; ++i) for (int j = 0; j <= s.nz; ++j) {
             const float c = thickness(i, j);
             ObjectDesc o = Kit::desc("Column", k.place({X(i), y + tall * 0.5f, Z(j)}), {c, tall, c}, M::Concrete);
             if (i > 0 && i < s.nx && j > 0 && j < s.nz) o.inside = deepIn;
-            k.add(o);
+            const ObjectId id = k.add(o);
+            if (j == s.nz && (i == stairs || i == stairs + 1)) col[i - stairs] = {id, c, i == 0 || i == s.nx};
         }
         for (int i = 0; i < s.nx; ++i) for (int j = 0; j <= s.nz; ++j) { const Gap g = gap(i, j, true); k.bar("Beam", {g.mid, top - deep * 0.5f, Z(j)}, {g.clear, deep, wide}, s.steel, j > 0 && j < s.nz ? deepIn : 0); }
         for (int i = 0; i <= s.nx; ++i) for (int j = 0; j < s.nz; ++j) { const Gap g = gap(i, j, false); k.bar("Beam", {X(i), top - deep * 0.5f, g.mid}, {wide, deep, g.clear}, s.steel, i > 0 && i < s.nx ? deepIn : 0); }
-        for (int i = 0; i < s.nx; ++i) for (int j = 0; j < s.nz; ++j) k.part("Floor", {X(i) + s.bay * 0.5f, top + slab * 0.5f, Z(j) + s.bay * 0.5f}, {s.bay, slab, s.bay}, M::Concrete);
+        for (int i = 0; i < s.nx; ++i) for (int j = 0; j < s.nz; ++j) if (i != stairs || j != s.nz - 1) k.d.joinTouching(k.d.part(Kit::desc("Floor", k.place({X(i) + s.bay * 0.5f, top + slab * 0.5f, Z(j) + s.bay * 0.5f}), {s.bay, slab, s.bay}, M::Concrete), false), true, s.storeys > 4 ? &grip::Cleats : nullptr);      // a high frame settles more
+        addStairBay(k, {X(stairs) + s.bay * 0.5f, y, Z(s.nz - 1) + s.bay * 0.5f}, s.bay, tall, slab, s.col * 0.39f + 0.06f, stairs ? -1.0f : 1.0f, deepIn, col[0], col[1]);
+        if (s.facade == Facade::Glass || s.facade == Facade::Banded) {
+            addRooms(k, s.nx, s.nz, {X(0), Z(0)}, s.bay, y, room, f, deepIn, [&](int i, int j, bool alongX) { const Gap g = gap(i, j, alongX); return Span{g.mid, g.clear}; });
+            officeFloor(inside, k, s.nx, s.nz, {X(0), Z(0)}, s.bay, y, f, Item::Desk);
+        }
         if (s.facade == Facade::None) continue;
         for (int side = 0; side < 4; ++side)
             for (int i = 0; i < (side < 2 ? s.nx : s.nz); ++i) {
@@ -66,8 +77,9 @@ void buildFrameHouse(Destruction& d, const FrameSpec& s, glm::vec3 at, float fro
     if (s.facade == Facade::Glass || s.facade == Facade::Banded) {                        // machinery on the roof
         const float y = kBase + (tall + slab) * static_cast<float>(s.storeys);
         k.sheet("Roof unit", {X(0) + s.bay * 0.5f, y + 0.8f, Z(0) + s.bay * 0.5f}, {2.4f, 1.6f, 2.4f}, {0.50f, 0.52f, 0.53f});
-        k.sheet("Roof unit", {X(s.nx) - s.bay * 0.5f, y + 0.5f, Z(s.nz) - s.bay * 0.5f}, {1.8f, 1.0f, 2.6f}, {0.42f, 0.45f, 0.47f});
+        k.sheet("Roof unit", {X(s.nx) - s.bay * 0.5f, y + 0.5f, Z(0) + s.bay * 0.5f}, {1.8f, 1.0f, 2.6f}, {0.42f, 0.45f, 0.47f});
     }
+    if (!inside.empty()) furnish(d, at, inside);
 }
 
 void buildFlats(Destruction& d, const char* name, glm::vec3 at, int cells, int storeys, glm::vec3 paint, float front) {
@@ -75,13 +87,41 @@ void buildFlats(Destruction& d, const char* name, glm::vec3 at, int cells, int s
     Kit k{d, at, front};
     constexpr float cell = 4, deep = 4.5f, tall = 2.6f, slab = 0.2f, t = 0.18f, low = 0.9f;
     const float L = static_cast<float>(cells) * cell;
+    std::vector<Furniture> inside;
     k.ground({L + 1, 0.5f, 2 * deep + 1});
     for (int f = 0; f < storeys; ++f) {
         const float y = kBase + (tall + slab) * static_cast<float>(f);
-        for (int i = 0; i <= cells; ++i) for (int q = 0; q < 2; ++q)
-            k.painted("Wall", {static_cast<float>(i) * cell - L * 0.5f, y + tall * 0.5f, half(q) * deep}, {t, tall, deep}, M::Concrete, i == 0 || i == cells ? paint : glm::vec3(0.62f, 0.60f, 0.56f));
-        for (int i = 0; i < cells; ++i) for (int q = 0; q < 2; ++q)
-            k.part("Floor", {(static_cast<float>(i) + 0.5f) * cell - L * 0.5f, y + tall + slab * 0.5f, half(q) * deep}, {cell, slab, deep}, M::Concrete);
+        // Walls between the flats have a doorway behind the middle of the house.
+        constexpr float door = 1.1f, high = 2.1f, gone = 0.4f;
+        const int hall = cells / 2, back = f % 2 == 0;       // the stairs are behind the front door: at the back of the house on even floors, at the front on odd ones
+        ObjectId side[2]{kNoObject, kNoObject};
+        for (int i = 0; i <= cells; ++i) for (int q = 0; q < 2; ++q) {
+            const float x = static_cast<float>(i) * cell - L * 0.5f;
+            const bool outer = i == 0 || i == cells;
+            const glm::vec3 colour = outer ? paint : glm::vec3(0.62f, 0.60f, 0.56f);
+            ObjectId* const own = q == back && (i == hall || i == hall + 1) ? &side[i - hall] : nullptr;
+            if (outer || q == 0) { const ObjectId id = k.painted("Wall", {x, y + tall * 0.5f, half(q) * deep}, {t, tall, deep}, M::Concrete, colour); if (own) *own = id; continue; }
+            k.painted("Wall", {x, y + tall * 0.5f, gone * 0.5f}, {t, tall, gone}, M::Concrete, colour);
+            const ObjectId id = k.painted("Wall", {x, y + tall * 0.5f, (gone + door + deep) * 0.5f}, {t, tall, deep - gone - door}, M::Concrete, colour);
+            if (own) *own = id;
+            k.painted("Wall", {x, y + (high + tall) * 0.5f, gone + door * 0.5f}, {t, tall - high, door}, M::Concrete, colour);
+        }
+        constexpr float strip = 1.62f;
+        for (int i = 0; i < cells; ++i) for (int q = 0; q < 2; ++q) {
+            const float x = (static_cast<float>(i) + 0.5f) * cell - L * 0.5f, e = q ? 1.0f : -1.0f;
+            const bool open = i == hall && q == back;
+            const float wide = open ? deep - strip : deep;
+            k.part("Floor", {x, y + tall + slab * 0.5f, e * wide * 0.5f}, {cell, slab, wide}, M::Concrete);
+            if (open) for (float w : {-1.0f, 1.0f}) addPad(k, side[w > 0], {x + w * (cell * 0.5f - t * 0.25f), y + tall + slab * 0.5f, e * (deep - strip * 0.5f)}, {t * 0.5f, slab, strip});
+            if (open) addSteps(k, {x, y, e * (deep - 0.16f - (strip - 0.21f) * 0.5f)}, {cell - t - 0.12f, strip - 0.21f}, tall + slab, back ? 1.0f : -1.0f);
+        }
+        for (int i = 0; i < cells; ++i) if (i != hall) {
+            const float x = (static_cast<float>(i) + 0.5f) * cell - L * 0.5f;
+            addRoomWall(k, true, {x, y, -0.06f}, cell - t, tall, (i + f) % 2, 0, {0.70f, 0.66f, 0.58f});
+            inside.push_back({Item::Bed, k.place({x + (i % 2 ? 0.6f : -0.6f), y, -deep * 0.62f}), true});
+            if ((i + f) % 2) inside.push_back({Item::Sofa, k.place({x, y, deep * 0.62f}), true});
+            else inside.push_back({Item::Table, k.place({x, y, deep * 0.6f}), true});
+        }
         for (float side : {-1.0f, 1.0f}) for (int i = 0; i < cells; ++i) {
             if (f == 0 && side < 0 && i == cells / 2) continue;                           // the front door
             const float x = (static_cast<float>(i) + 0.5f) * cell - L * 0.5f, z = side * (deep - 0.07f), clear = cell - t;
@@ -89,6 +129,7 @@ void buildFlats(Destruction& d, const char* name, glm::vec3 at, int cells, int s
             for (int q = 0; q < 2; ++q) k.part("Window", {x + half(q) * clear * 0.5f, y + low + (tall - low) * 0.5f, z}, {clear * 0.5f, tall - low, 0.03f}, M::Glass);
         }
     }
+    furnish(d, at, inside);
 }
 
 void buildShops(Destruction& d, const char* name, glm::vec3 at, int units, glm::vec3 brick, float front) {
@@ -97,11 +138,13 @@ void buildShops(Destruction& d, const char* name, glm::vec3 at, int units, glm::
     constexpr float unit = 5, deep = 8, tall = 3, slab = 0.2f, t = 0.32f, clear = unit - t;
     const float L = static_cast<float>(units) * unit;
     const glm::vec3 signs[] = {{0.55f, 0.06f, 0.05f}, {0.05f, 0.24f, 0.42f}, {0.70f, 0.42f, 0.04f}, {0.07f, 0.32f, 0.16f}, {0.36f, 0.10f, 0.34f}};
+    std::vector<Furniture> inside;
     k.ground({L + 0.8f, 0.5f, deep + 0.8f});
     for (int f = 0; f < 2; ++f) {
         const float y = kBase + (tall + slab) * static_cast<float>(f);
+        std::vector<std::array<ObjectId, 4>> wall(static_cast<size_t>(units) + 1);       // the upper row
         for (int r = 0; r < 2; ++r) for (int i = 0; i <= units; ++i) for (int q = 0; q < 4; ++q)
-            k.part("Brickwork", {static_cast<float>(i) * unit - L * 0.5f, y + (static_cast<float>(r) + 0.5f) * tall * 0.5f, (static_cast<float>(q) - 1.5f) * deep * 0.25f}, {t, tall * 0.5f, deep * 0.25f}, M::Brick);
+            wall[i][q] = k.part("Brickwork", {static_cast<float>(i) * unit - L * 0.5f, y + (static_cast<float>(r) + 0.5f) * tall * 0.5f, (static_cast<float>(q) - 1.5f) * deep * 0.25f}, {t, tall * 0.5f, deep * 0.25f}, M::Brick);
         for (int i = 0; i < units; ++i) {
             const float x = (static_cast<float>(i) + 0.5f) * unit - L * 0.5f, z = -deep * 0.5f + 0.1f, w = clear * 0.5f;
             for (int r = 0; r < 2; ++r) for (int q = 0; q < 2; ++q)                       // the back wall
@@ -115,11 +158,28 @@ void buildShops(Destruction& d, const char* name, glm::vec3 at, int units, glm::
                 k.part("Lintel", {x, y + tall - 0.35f, z}, {clear, 0.7f, 0.2f}, M::Concrete);
             }
         }
-        for (int i = 0; i < units; ++i) for (int q = 0; q < 2; ++q)
-            k.part("Floor", {(static_cast<float>(i) + 0.5f) * unit - L * 0.5f, y + tall + slab * 0.5f, half(q) * deep * 0.5f}, {unit, slab, deep * 0.5f}, M::Concrete);
+        for (int i = 0; i < units; ++i) for (int q = 0; q < 2; ++q) {
+            // Stairs at the back of every shop lead to the rooms above it. From there one of them goes on to the roof.
+            constexpr float strip = 1.7f;
+            const float x = (static_cast<float>(i) + 0.5f) * unit - L * 0.5f, e = q ? 1.0f : -1.0f;
+            const bool open = f == 0 ? q == 1 : q == 0 && i == units / 2 && units > 4;
+            const float wide = deep * 0.5f - (open ? strip : 0);
+            k.part("Floor", {x, y + tall + slab * 0.5f, e * wide * 0.5f}, {unit, slab, wide}, M::Concrete);
+            if (open && f == 0) for (float w : {-1.0f, 1.0f}) for (int r = 0; r < 2; ++r) {         // the wall is two stacks of bricks here
+                const float a = deep * 0.25f * static_cast<float>(r + 1), b = std::max(a - deep * 0.25f, deep * 0.5f - strip);
+                if (a - b > 0.05f) addPad(k, wall[i + (w > 0)][q ? 2 + r : 1 - r], {x + w * (unit * 0.5f - t * 0.25f), y + tall + slab * 0.5f, e * (a + b) * 0.5f}, {t * 0.5f, slab, a - b});
+            }
+            if (open) addSteps(k, {x, y, e * (deep * 0.5f - 0.24f - (strip - 0.29f) * 0.5f)}, {clear - 0.12f, strip - 0.29f}, tall + slab, (i + f) % 2 ? 1.0f : -1.0f, 0, {0.52f, 0.40f, 0.28f});
+        }
+        for (int i = 0; i < units; ++i) {
+            const float x = (static_cast<float>(i) + 0.5f) * unit - L * 0.5f;
+            if (f == 0) inside.push_back({Item::Shelf, k.place({x + 1.4f, y, 0.4f}), true});
+            else inside.push_back({i % 2 ? Item::Sofa : Item::Bed, k.place({x, y, i == units / 2 ? 0.4f : -1.6f}), true});
+        }
     }
     const float roof = kBase + 2 * (tall + slab);
     for (int i = 0; i < 2 * units; ++i) k.part("Brickwork", {(static_cast<float>(i) + 0.5f) * unit * 0.5f - L * 0.5f, roof + 0.3f, -deep * 0.5f + 0.12f}, {unit * 0.5f, 0.6f, t}, M::Brick);
+    furnish(d, at, inside);
 }
 
 void buildCityHall(Destruction& d, glm::vec3 at, float front) {
