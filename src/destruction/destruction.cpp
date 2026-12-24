@@ -395,7 +395,7 @@ void Destruction::buildFrame(Site& site, int index) {
         if (!o) continue;
         node[p] = static_cast<int>(frame_.nodes.size());
         frameParts_.push_back(static_cast<int>(p));
-        frame_.nodes.push_back({glm::dvec3(o->curr.pos), {0, k.anchored ? 0.0 : -(o->mass * g + k.extra), 0}, k.anchored});
+        frame_.nodes.push_back({glm::dvec3(o->curr.pos), k.anchored ? glm::dvec3(0) : glm::dvec3(o->mass * g * site.sway.x, -(o->mass * g + k.extra), o->mass * g * site.sway.y), k.anchored});
     }
     for (size_t i = 0; i < joints_.size(); ++i) {
         const Joint& j = joints_[i];
@@ -543,6 +543,16 @@ void Destruction::settle() {
 }
 
 // Every building is balanced on its own. The work is spread over several steps, so no frame stalls.
+void Destruction::sway(int site, glm::vec2 share) {
+    Site& s = sites_[size_t(site)];
+    if (s.sway == share || s.changed || !s.balanced) return;
+    s.sway = share;
+    s.changed = true;
+}
+void Destruction::still() {
+    for (Site& s : sites_) if (s.sway != glm::vec2(0)) { s.sway = glm::vec2(0); s.changed = true; }
+}
+
 void Destruction::loads() {
     if (gravity_ != physics_.settings().gravity) { gravity_ = physics_.settings().gravity; for (Site& s : sites_) s.changed = true; }
     for (Site& s : sites_) if (s.hold > 0 && --s.hold == 0) s.changed = true;

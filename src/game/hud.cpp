@@ -238,6 +238,22 @@ void App::drawHud(float) {
 }
 
 // The quick picker, on Q: everything that is chosen often, on one screen and one click away.
+void App::disasterButtons(float full) {
+    constexpr int n = static_cast<int>(Disasters::Kind::Count);
+    const float w = (full - 8.0f * n) / (n + 1);
+    auto note = [&](int i) { const ImVec2 p = ImGui::GetCursorScreenPos(); disasterAt_[static_cast<size_t>(i)] = {static_cast<int>(p.x + w * 0.5f), static_cast<int>(p.y + 14)}; };
+    for (int i = 0; i < n; ++i) {
+        if (i) ImGui::SameLine(0, 8);
+        note(i);
+        if (choice(Disasters::kNames[i], false, {w, 0})) { setMenu(false); startDisaster(static_cast<Disasters::Kind>(i)); }
+    }
+    ImGui::SameLine(0, 8);
+    note(n);
+    ImGui::BeginDisabled(!disasters_->active());
+    if (choice("Stop it", false, {w, 0})) { disasters_->stop(); setMenu(false); say("It is dying down"); }
+    ImGui::EndDisabled();
+}
+
 void App::drawPicker() {
     const ImVec2 sz = ImGui::GetIO().DisplaySize;
     ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, sz, IM_COL32(4, 6, 9, 90));
@@ -293,6 +309,7 @@ void App::drawPicker() {
     }
     ImGui::SetCursorPos({left, bottom});
     ImGui::PopStyleVar(2);
+    if (!work_.active()) { title("DISASTERS"); disasterButtons(full); }
     if (work_.active()) {
     } else if (tool_ == Tool::Build) {
         title("PIECE TO BUILD");
@@ -488,6 +505,11 @@ void App::drawMenu() {
         }
         ImGui::Checkbox("Weather changes by itself", &weather_->changes);
         slider("Strength of the wind", &weather_->force, 0.0f, 5.0f, "%.1f x", 1.0f);
+        title("DISASTERS");
+        ImGui::BeginDisabled(work_.active());
+        disasterButtons(full);
+        ImGui::EndDisabled();
+        slider("Strength of disasters", &disasters_->power, 0.3f, 3.0f, "%.1f x", 1.0f);
         title("GOLDEN GEARS");
         ImGui::PushTextWrapPos(full);
         ImGui::Text("%d of %d found", static_cast<int>(career_.found.size()), static_cast<int>(District::finds().size()));

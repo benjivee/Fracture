@@ -85,6 +85,10 @@ public:
     void raze(int site, float share);                   // takes the top off a building and leaves this share of its height
     void erase(ObjectId id);                            // the same, and repairs will not bring it back
 
+    // Pushes a whole building sideways, in shares of its weight, as an earthquake or a storm does. Taken over once the solver is done with the last push.
+    void sway(int site, glm::vec2 share);
+    void still();                                       // all buildings: no more swaying
+
     void step();                                        // after Physics::step()
 
     std::vector<Puff> takePuffs() { return std::exchange(puffs_, {}); }
@@ -101,6 +105,7 @@ public:
         size_t first = ~size_t(0);                      // no part of it has a lower number
         int planned = 0, standing = 0;                  // parts as built, and parts holding now
         float worst = 0;                                // load of the hardest working part
+        glm::vec2 sway{0};                              // sideways push, in shares of the weight
         int hold = 0;                                   // steps during which repair props keep it from giving way
         bool changed = false, balanced = true;
         Frame frame;

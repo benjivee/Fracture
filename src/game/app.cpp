@@ -36,6 +36,7 @@ App::App() {
     water_ = std::make_unique<Water>(*physics_, *fire_);
     garage_->water = water_.get();
     weather_ = std::make_unique<Weather>(*physics_, *destruction_, *fire_);
+    disasters_ = std::make_unique<Disasters>(*physics_, *destruction_, *fire_);
     weather_->changes = user_.weatherChanges;
     weather_->set(static_cast<WeatherKind>(user_.weather), true);
     arsenal_ = std::make_unique<Arsenal>(*physics_, *destruction_, *fire_);
@@ -100,6 +101,7 @@ void App::reset() {
     breaker_->clear();
     arsenal_->clear();
     fire_->clear();
+    disasters_->clear();
     destruction_->takeBlasts();
     effects_.clear();
     district_->build();
@@ -378,6 +380,8 @@ void App::frame(float dt, const Input& in) {
         district_->step();
         weather_->calm = work_.active();                                  // on a job only the player's own work counts
         weather_->step(player_->feet(1));
+        disasters_->step();
+        player_->wind = disasters_->wind(player_->feet(1) + glm::vec3(0, 1, 0));
         garage_->road = weather_->grip();
         district_->wind(weather_->now().wind * weather_->force);
         water_->step();
@@ -409,6 +413,7 @@ void App::frame(float dt, const Input& in) {
     shake_ = std::max(0.0f, shake_ - dt * 1.8f);
     explore(dt);
     showFire(dt);
+    showDisasters(dt * want.timeScale);
     showDriving(dt * want.timeScale);
     if (auto s = breaker_->spark(); s && dt > 0) effects_.spark(*s);
     effects_.step(dt * want.timeScale, want.gravity);
@@ -436,12 +441,15 @@ void App::frame(float dt, const Input& in) {
     dust_.clear();
     collect(items_, alpha_);
     Camera cam = player_->camera(alpha_, glm::radians(user_.fov) * 0.72f);
-    if (shake_ > 0) cam.pos += cam.rot * glm::vec3(std::sin(clock_ * 71), std::sin(clock_ * 57 + 1), 0) * 0.07f * shake_ * shake_;
-    effects_.collect(items_, dust_, cam.pos);
+    if (shake_ > 0) cam.pos += cam.rot * glm::vec3(std::sin(clock_ * 71), std::sin(clock_ * 57 + 1), 0) * 0.07f * std::min(1.4f, shake_ * shake_);
+    drawDisasters(items_, dust_);
+    effects_.collect(items_, dust_, cam.pos);                             // sorts all the dust
     if (!menu_ && started_ && !garage_->driven()) drawTool(items_, cam);
     drawBolts(items_);
     drawFinds(items_);
-    const Weather::State& sky = weather_->now();
+    Weather::State sky = weather_->now();
+    sky.cover = std::max(sky.cover, gloom_);
+    sky.dark = std::max(sky.dark, 0.70f * gloom_);
     const glm::vec3 blows = weather_->wind(cam.pos);
     renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_, {sky.cover, sky.dark, sky.fog, sky.rain, sky.snow, sky.wet, sky.white, weather_->flash(), blows}}, items_, dust_, static_cast<int>(static_cast<float>(w) * pixels), static_cast<int>(static_cast<float>(h) * pixels));
 }
@@ -803,7 +811,7 @@ std::string App::state() const {
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
       << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
       << ",\"planned\":" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].planned : 0) << ",\"message\":\"" << message_ << "\",\"byGun\":" << (grabber_->held() != kNoObject && grabber_->byGun()) 
-      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
+      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disasterAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : disasterAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
       << ",\"job\":\"" << (work_.job() ? work_.job()->id : "") << "\",\"jobState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"jobTime\":" << work_.time()
       << ",\"money\":" << career_.money << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
       << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"region\":\"" << region_ << "\",\"swimming\":" << player_->swimming() << ",\"gears\":" << career_.found.size() << ",\"vehicles\":" << garage_->vehicles().size() << "}";

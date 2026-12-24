@@ -96,6 +96,12 @@ void Player::step(const MoveInput& in) {
             if (in.jump && wall && deep < 1.75f) { up = std::sqrt(2 * g * (deep + 1.85f)); climb_ = 60; }   // high enough for the quay
         }
     }
+    // Only a wind far stronger than any weather gets hold of a person.
+    if (const float w = glm::length(wind); w > 18 && !swim_) {
+        const float hold = std::min(1.0f, (w - 18) / 30) * (1.0f - std::exp(-1.6f * dt));
+        flat += (glm::vec3(wind.x, 0, wind.z) - flat) * hold;
+        if (wind.y > 14) up += (wind.y * 0.6f - up) * hold + g * dt;
+    }
     body_->SetLinearVelocity(Vec3(flat.x, up, flat.z));
 
     CharacterVirtual::ExtendedUpdateSettings ext;

@@ -151,6 +151,8 @@ void App::hear(float dt) {
     for (auto& t : thunder_) if ((t.wait -= dt) <= 0) sound_.play(Snd::Thunder, t.at, t.near ? 1.0f : 0.8f, t.near ? 1.0f : 0.72f, 150);
     std::erase_if(thunder_, [](const auto& t) { return t.wait <= 0; });
 
+    hearDisasters();
+
     // The harbour, things falling into the water, and the church bell
     if (const float sea = glm::smoothstep(80.0f, 165.0f, cam.pos.z) * glm::smoothstep(60.0f, 110.0f, cam.pos.x) * glm::smoothstep(400.0f, 330.0f, cam.pos.x); sea > 0.02f) sound_.hum(Loop::Waves, 0.22f * sea * (1 - 0.6f * high));
     for (const Water::Splash& s : splashes_) sound_.play(Snd::Splash, s.at, std::min(0.9f, 0.25f + 0.5f * s.size), 1.3f - 0.35f * std::min(s.size, 2.0f), 8 + 12 * s.size);

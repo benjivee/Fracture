@@ -1,4 +1,4 @@
-FRACTURE 0.13.0 - Inside the buildings
+FRACTURE 0.14.0 - Disasters
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -30,6 +30,13 @@ and a lighthouse. The water is real: wood, boats and closed containers float, st
 - Blow four holes in the freighter below the water line and it sinks.
 Green Valley, north of the city: a farm with silos, barns and greenhouses, a windmill that turns with the wind, a brook with two
 bridges, a forest with a cabin, and a village with a church. Its bell has a green button.
+DISASTERS (free play)
+Press Q and click one, in the row DISASTERS. They are also on Tab, World, with a slider for their strength.
+- Tornado: touches down beside the spot you look at and goes from building to building for a minute. It picks up cars, and you if you get close.
+- Earthquake: shakes everything within about 100 metres of you for a quarter of a minute.
+- Meteor: comes down where you look, straight through the roof. Look up!
+- Meteor shower: twelve smaller ones around that spot.
+Stop it, in the same row, ends a disaster early. Holding G rebuilds everything.
 INSIDE THE BUILDINGS
 Walk in through a door, or make one. Office blocks, flats, shops, the hospital, the school, the police station, the factory and more have
 stairs, rooms with doorways and furniture. Just walk up the steps, no jumping needed.

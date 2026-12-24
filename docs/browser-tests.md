@@ -1,6 +1,9 @@
-# Browser build 0.13.0 test report (2026-12-24)
+# Browser build 0.14.0 test report (2026-12-24)
 
 ## Passed
+- 5 new simulation tests for the disasters: the meteor levels an office tower and leaves its stones; the shower damages several buildings; the earthquake
+  brings down buildings around it and leaves the tallest tower, far away, untouched; the tornado wrecks one building after another and lifts a crate more than 12 m; and all of them end, also when cleared halfway.
+- `disasters.mjs`: every kind started from the Q screen with real clicks in Chrome. Each does damage, can be heard, and ends by itself, with the button or with a rebuild.
 - 4 new simulation tests for the interiors: all buildings still stand with their stairs, rooms and 668 pieces of furniture, none loaded above 80%;
   a player walks from the door of the Bank to its roof, and up the first stairs of seven other kinds of building; lifts stop where there is a floor, and not once their tower has fallen.
 - `interiors.mjs`: in through the door, up the stairs, charges planted upstairs and set off, and a lift, with real key presses in Chrome.
@@ -19,7 +22,7 @@
 - `sound.mjs`: silent before Play, then the right sound for footsteps, hammer, gun, charges, falling pieces and engines. The output was recorded:
   the loudest sample while a building is blown up is 0.64 of the limit, so nothing clips. Mute is silent and is remembered.
 - With Chrome slowed down four times, a frame takes as long as before sound was added, also while the tallest tower falls.
-- 92 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
+- 97 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
 - Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
   The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 60 m high and reaches more than 40 m from its foot.
 - `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,
@@ -61,4 +64,5 @@
 - At most 140 parts burn at the same time.
 - Vehicles cannot be used during jobs, and at most 12 can be brought in at once.
 - Rebar does not exist yet.
+- While an earthquake or a tornado brings several buildings down at once, up to 3000 pieces move, and the game runs in slow motion on a slow machine.
 - The sounds were checked by measuring them. How natural they sound has not been judged by a person.

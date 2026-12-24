@@ -5,6 +5,7 @@
 #include "game/district.h"
 #include "game/garage.h"
 #include "game/weather.h"
+#include "game/disasters.h"
 #include "audio/sound.h"
 #include "game/effects.h"
 #include "game/work.h"
@@ -100,6 +101,12 @@ private:
     void explore(float dt);                      // which region this is, and golden gears
     void drawFinds(std::vector<DrawItem>& out) const;
     void drawBolts(std::vector<DrawItem>& out) const;
+    // disaster_view.cpp
+    void startDisaster(Disasters::Kind k);
+    void showDisasters(float dt);
+    void drawDisasters(std::vector<DrawItem>& out, std::vector<Dust>& dust) const;
+    void hearDisasters();
+    void disasterButtons(float full);            // in hud.cpp
     // hud.cpp
     void styleUi();
     void drawHud(float dt);
@@ -138,6 +145,10 @@ private:
     std::unique_ptr<Arsenal> arsenal_;
     std::unique_ptr<Garage> garage_;
     std::unique_ptr<Weather> weather_;
+    std::unique_ptr<Disasters> disasters_;
+    float gloom_ = 0;                            // how much a tornado darkens the sky
+    size_t meteors_ = 0;
+    std::array<glm::ivec2, 5> disasterAt_{};     // where the buttons are, for the browser tests
     std::unique_ptr<Water> water_;
     std::vector<Water::Splash> splashes_;       // to be heard
     float stroke_ = 0;
