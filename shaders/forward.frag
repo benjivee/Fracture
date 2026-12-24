@@ -78,6 +78,7 @@ void main() {
     float off = vMisc.y;
     vec2 shift = vec2(off, 0.0625 + floor(off * 16.0) * 0.125); // centres boards on planks, varies per object
     vec4 alb = vec4(0), det = vec4(0); vec3 bump = vec3(0);
+    bool water = vSize.w > 18.5;
     float layer = vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
     addAxis(w.x, lp.zy + shift, dx.zy, dy.zy, vec3(0, 0, 1), vec3(0, 1, 0), layer, alb, det, bump);
     addAxis(w.y, lp.zx + shift, dx.zx, dy.zx, vec3(0, 0, 1), vec3(1, 0, 0), layer, alb, det, bump);
@@ -91,7 +92,7 @@ void main() {
 
     // Towers: rows of windows drawn on the outer wall. Signs: a word on both large sides.
     vec3 lamp = albedo;
-    if (vSize.w > 15.0) {
+    if (vSize.w > 15.0 && !water) {
         bool alongX = vSize.x > vSize.z;
         vec2 q = alongX ? vLocal.xy : vLocal.zy, size = alongX ? vSize.xy : vSize.zy, aa = max(alongX ? abs(dx.xy) + abs(dy.xy) : abs(dx.zy) + abs(dy.zy), vec2(0.001)) * 1.5;
         float side = alongX ? vLocalN.z : -vLocalN.x;
@@ -117,6 +118,21 @@ void main() {
     }
 
     float cracked = 0.0;
+    if (water) {
+        // Waves: the slope of three layers of noise that slide over each other. They flatten far away, where they would only flicker.
+        float t = F.opts.z, near = 1.0 / (1.0 + distance(vWorld, F.cam.xyz) * 0.02), wind = 0.6 + 0.10 * length(F.wind.xz);
+        vec2 p = vWorld.xz, e = vec2(0.012, 0.0), s = vec2(0.0);
+        for (int i = 0; i < 3; ++i) {
+            float k = i == 0 ? 0.021 : i == 1 ? 0.053 : 0.17;
+            vec2 q = p * k + t * k * (i == 0 ? vec2(0.9, 0.5) : i == 1 ? vec2(-0.6, 0.9) : vec2(0.5, -0.8));
+            float h = texture(noiseTex, q).r;
+            s += vec2(texture(noiseTex, q + e.xy).r - h, texture(noiseTex, q + e.yx).r - h) * (i == 2 ? 0.9 + 2.0 * F.weather.y : 0.8);
+        }
+        N = normalize(geoN + vec3(s.x, 0.0, s.y) * near * wind * step(0.5, geoN.y));
+        rough = 0.08;
+        albedo = vec3(0.0);
+        metal = 0.0;
+    }
     // Large, soft variation in world space hides repetition; grime gathers low down.
     float broad = texture(noiseTex, vWorld.xz * 0.0145 + vWorld.y * 0.02).r;
     if (!glass) albedo *= 0.80 + 0.40 * broad;
@@ -203,7 +219,8 @@ void main() {
         float lo = min(inside.x, min(inside.y, inside.z)), hi = max(inside.x, max(inside.y, inside.z)), second = inside.x + inside.y + inside.z - lo - hi;
         float edge = vRound > 0.0 ? smoothstep(0.016, 0.004, second) : 0.0;
         vec3 body = (skyLight(N) / PI + F.sunColor.rgb * NoL * shadow * 0.06) * mix(vec3(0.16, 0.24, 0.21), vec3(0.20, 0.55, 0.42), edge);
-        alpha = clamp(mix(0.13, 0.62, edge) + fres, 0.0, 1.0);
+        alpha = water ? mix(0.86, 1.0, fres) : clamp(mix(0.13, 0.62, edge) + fres, 0.0, 1.0);
+        if (water) { body = vTint.rgb * (skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI * 1.4) * 4.0; edge = 1.0; }
         c = refl * fres + sunSpec * F.sunColor.rgb * NoL * shadow + body * (alpha - fres * 0.5) + albedo * vMisc.z * 0.3;
         c += cracked * skyLight(vec3(0, 1, 0)) / PI * 0.8;
         alpha = min(1.0, alpha + cracked * 0.7);

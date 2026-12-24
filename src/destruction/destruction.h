@@ -77,6 +77,9 @@ public:
     void brace(ObjectId id, float times);               // makes everything it is joined to hold on harder, for vehicles
     void adopt(ObjectId id);                            // everything it is joined to stops being part of a plan: no repairs
 
+    void reseed(uint32_t s) { rng_.seed(s); }           // other dice: the same blow breaks things a little differently
+    void letGo(int site);                               // cuts it from the ground: whatever still holds together goes down as one
+    int siteCount() const { return static_cast<int>(sites_.size()); }
     void raze(int site, float share);                   // takes the top off a building and leaves this share of its height
     void erase(ObjectId id);                            // the same, and repairs will not bring it back
 

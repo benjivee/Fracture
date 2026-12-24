@@ -33,6 +33,8 @@ App::App() {
     mender_ = std::make_unique<Mender>(*physics_, *destruction_);
     fire_ = std::make_unique<Fire>(*physics_, *destruction_);
     garage_ = std::make_unique<Garage>(*physics_, *destruction_);
+    water_ = std::make_unique<Water>(*physics_, *fire_);
+    garage_->water = water_.get();
     weather_ = std::make_unique<Weather>(*physics_, *destruction_, *fire_);
     weather_->changes = user_.weatherChanges;
     weather_->set(static_cast<WeatherKind>(user_.weather), true);
@@ -94,13 +96,15 @@ void App::reset() {
     garage_->clear();
     boardSoon_ = kNoObject;
     parkedCars_ = 0;
-    if (player_->riding()) { player_->dismount(); player_->setThirdPerson(onFoot3_); }
+    if (player_->riding()) { player_->dismount(); player_->setView(onFootView_); }
     breaker_->clear();
     arsenal_->clear();
     fire_->clear();
     destruction_->takeBlasts();
     effects_.clear();
     district_->build();
+    water_->clear();
+    for (const Water::Pool& w : district_->pools()) water_->add(w);
     const District::Place& p = district_->places()[0];
     player_->teleport(p.at, p.yaw, 0.04f);
     near_ = -1;
@@ -144,7 +148,7 @@ glm::vec3 App::sunDirection() const {
 }
 
 Grabber::Aim App::aim(float alpha) const {
-    const Camera c = player_->camera(alpha, 1.2f);
+    const Camera c = player_->gaze(alpha);
     return {c.pos, c.forward, player_->eye(alpha)};
 }
 
@@ -172,7 +176,7 @@ void App::onKey(const std::string& k, bool down) {
     if (k == "KeyF") next_.throwIt = true;
     if (k == "KeyR") next_.turn = true;
     if (k == "KeyB") next_.detonate = true;
-    if (k == "KeyV") next_.view = true;
+    if (k == "KeyC") next_.view = true;
     if (k == "KeyZ") next_.spawn = true;
     if (k == "KeyX") next_.remove = true;
     if (k == "KeyT") next_.slow = true;
@@ -205,7 +209,7 @@ Input App::readInput(float dt) {
     auto held = [&](const char* k) { return on(k) ? 1.0f : 0.0f; };
     in.move.move = {held("KeyD") - held("KeyA"), held("KeyW") - held("KeyS")};
     in.move.sprint = on("ShiftLeft") || on("ShiftRight");
-    in.move.crouch = on("KeyC");
+    in.move.crouch = on("KeyV");
     in.move.jump = on("Space");
     in.rotateHeld = on("KeyR");
     in.use = on("KeyF") || on("Mouse");
@@ -282,11 +286,11 @@ void App::frame(float dt, const Input& in) {
     if (in.toolKey >= 0 && !riding && (!menu_ || quick_) && takeSet(in.toolKey) && menu_) setMenu(false);
     if (in.stats) user_.showStats = !user_.showStats;
     if (in.reset) { if (work_.active()) startJob(*work_.job()); else reset(); }
-    if (in.view) player_->toggleView();
+    if (in.view) player_->nextView();
     if (in.slow) { slow_ = !slow_; say(slow_ ? "Slow motion on" : "Slow motion off"); }
 
     const bool holding = grabber_->held() != kNoObject;
-    if (in.rotateHeld && holding) grabber_->rotate(in.look.x * 1.6f, in.look.y * 1.6f, glm::inverse(glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0))) * player_->camera(1, 1).rot);
+    if (in.rotateHeld && holding) grabber_->rotate(in.look.x * 1.6f, in.look.y * 1.6f, glm::inverse(glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0))) * player_->gaze(1).rot);
     else player_->look(in.look.x, in.look.y);
     // Scrolling moves a held object nearer or further, and otherwise changes the tool. A trackpad keeps sending pushes
     // after the fingers have left it, so the tool changes at most a few times a second.
@@ -357,10 +361,11 @@ void App::frame(float dt, const Input& in) {
     const double t0 = emscripten_get_now();
     int steps = 0;
     while (bank_ >= Physics::kStep && steps < 3) {
+        player_->water = water_->level(player_->feet(1));
         if (!garage_->driven()) player_->step(in.move);
         garage_->step();
         grabber_->step(aim(1), player_->yaw());
-        if (!riding) arsenal_->setAim(player_->eye(1) + player_->camera(1, 1).rot * glm::vec3(0.30f, -0.26f, -0.9f));
+        if (!riding) arsenal_->setAim(player_->eye(1) + player_->gaze(1).rot * glm::vec3(0.30f, -0.26f, -0.9f));
         arsenal_->step(holding || menu_ || riding ? Tool::Hands : tool_, aim(1), in.use && !menu_);
         breaker_->step(holding || riding ? Tool::Hands : tool_, aim(1), in.use && !menu_);
         const bool mending = tool_ == Tool::Repair && !holding && !riding && in.use && !menu_;
@@ -374,6 +379,8 @@ void App::frame(float dt, const Input& in) {
         weather_->calm = work_.active();                                  // on a job only the player's own work counts
         weather_->step(player_->feet(1));
         garage_->road = weather_->grip();
+        district_->wind(weather_->now().wind * weather_->force);
+        water_->step();
         physics_->step();
         destruction_->step();
         seat();
@@ -400,6 +407,7 @@ void App::frame(float dt, const Input& in) {
         shake_ = std::min(1.0f, shake_ + 1.6f * std::cbrt(b.kg) / (4 + glm::distance(b.at, player_->eye(1))));
     }
     shake_ = std::max(0.0f, shake_ - dt * 1.8f);
+    explore(dt);
     showFire(dt);
     showDriving(dt * want.timeScale);
     if (auto s = breaker_->spark(); s && dt > 0) effects_.spark(*s);
@@ -432,6 +440,7 @@ void App::frame(float dt, const Input& in) {
     effects_.collect(items_, dust_, cam.pos);
     if (!menu_ && started_ && !garage_->driven()) drawTool(items_, cam);
     drawBolts(items_);
+    drawFinds(items_);
     const Weather::State& sky = weather_->now();
     const glm::vec3 blows = weather_->wind(cam.pos);
     renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_, {sky.cover, sky.dark, sky.fog, sky.rain, sky.snow, sky.wet, sky.white, weather_->flash(), blows}}, items_, dust_, static_cast<int>(static_cast<float>(w) * pixels), static_cast<int>(static_cast<float>(h) * pixels));
@@ -617,6 +626,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         c.tint = glm::vec3(0.4f);
         out.push_back(c);
     }
+    district_->moving(out);
     for (DrawItem d : district_->paint()) { d.glow *= night * 14; out.push_back(d); }
     if (ghost_) {
         DrawItem d;
@@ -787,7 +797,7 @@ std::string App::state() const {
     std::ostringstream o;
     const auto hit = pick(*physics_, aim(1), 8);
     o << "{\"aim\":\"" << (hit ? physics_->objects()[hit->object].desc.name : "") << "\",\"far\":" << (hit ? glm::distance(hit->point, player_->eye(1)) : 0.0f) << ",\"x\":" << f.x << ",\"y\":" << f.y << ",\"z\":" << f.z << ",\"yaw\":" << player_->yaw() << ",\"pitch\":" << player_->pitch()
-      << ",\"third\":" << player_->thirdPerson() << ",\"menu\":" << menu_ << ",\"picker\":" << quick_ << ",\"page\":" << static_cast<int>(page_) << ",\"slow\":" << slow_
+      << ",\"third\":" << static_cast<int>(player_->view()) << ",\"menu\":" << menu_ << ",\"picker\":" << quick_ << ",\"page\":" << static_cast<int>(page_) << ",\"slow\":" << slow_
       << ",\"held\":" << grabber_->held() << ",\"spawned\":" << physics_->spawnedCount() << ",\"moving\":" << physics_->movingCount()
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
       << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
@@ -795,7 +805,7 @@ std::string App::state() const {
       << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
       << ",\"job\":\"" << (work_.job() ? work_.job()->id : "") << "\",\"jobState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"jobTime\":" << work_.time()
       << ",\"money\":" << career_.money << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
-      << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"vehicles\":" << garage_->vehicles().size() << "}";
+      << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"region\":\"" << region_ << "\",\"swimming\":" << player_->swimming() << ",\"gears\":" << career_.found.size() << ",\"vehicles\":" << garage_->vehicles().size() << "}";
     return o.str();
 }
 
@@ -813,7 +823,7 @@ void App::scene(const std::string& full) {
         for (int i = 0; i < n; ++i) { player_->step(m); grabber_->step(aim(1), player_->yaw()); district_->step(); physics_->step(); destruction_->step(); for (const Puff& p : destruction_->takePuffs()) effects_.add(p); effects_.step(Physics::kStep, 9.81f); player_->update(Physics::kStep); }
     };
     auto stand = [&](glm::vec3 p, float yaw, float pitch) { player_->teleport(p, yaw, pitch); skip(8); };
-    player_->setThirdPerson(false);
+    player_->setView(Player::View::First);
     leaveJob();
     board_ = Board::None;
     toasts_.clear();
@@ -826,12 +836,12 @@ void App::scene(const std::string& full) {
     if (const size_t cut = full.find_first_of("@!"); cut != std::string::npos)
         for (int k = 0; k < static_cast<int>(WeatherKind::Count); ++k) if (full.substr(0, cut) == Weather::kNames[k]) weather_->set(static_cast<WeatherKind>(k), true);
     for (const auto& p : district_->places()) if (name == p.name || name == std::string("scan ") + p.name) { stand(p.at, p.yaw, p.pitch + 0.04f); if (name != p.name) tool_ = Tool::Scanner; }
-    if (name == "third") { player_->setThirdPerson(true); MoveInput m; m.move = {0.3f, 1}; skip(40, m); }
+    if (name == "third") { player_->setView(Player::View::Behind); MoveInput m; m.move = {0.3f, 1}; skip(40, m); }
     if (name == "materials") stand({0, 0.05f, -0.8f}, 0, -0.18f);
     if (name == "steel") stand({-6, 0.05f, -1.5f}, 0.62f, -0.02f);
     if (name == "bricks") stand({-9.2f, 0.05f, 5.4f}, 0.55f, -0.25f);
     if (name == "hold") {
-        player_->setThirdPerson(true);
+        player_->setView(Player::View::Behind);
         stand({9.45f, 0.05f, 5.6f}, 0, -0.10f);                           // the camera looks over the right shoulder
         const glm::vec3 to = glm::vec3(10, 3.55f, 3) - player_->eye(1);
         player_->look(0, std::atan2(to.y, -to.z) - player_->pitch());

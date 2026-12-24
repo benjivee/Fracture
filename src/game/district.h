@@ -1,8 +1,11 @@
 #pragma once
 // The world: the Industrial District with its streets, buildings, machines you can use and loose goods, and the city
-// that joins it in the east (city.cpp). The Stage 1 and 2 test yard is one of the blocks of the district.
+// that joins it in the east (city.cpp). Harbor Bay and Green Valley lie south and north of the city (regions.cpp). The Stage 1 and 2 test yard is one of the blocks of the district.
 #include "game/building.h"
+#include "game/region_buildings.h"
+#include "game/water.h"
 #include "render/item.h"
+#include <functional>
 #include <string>
 
 namespace fr {
@@ -21,7 +24,15 @@ public:
     const std::vector<Place>& places() const { return places_; }
     const std::vector<Road>& roads() const { return roads_; }
     Building office;
-    static constexpr glm::vec2 kLo{-44, -80}, kHi{452, 94};                 // the whole map
+    const std::vector<Water::Pool>& pools() const { return pools_; }
+    void moving(std::vector<DrawItem>& out) const;           // things that turn, for drawing
+    void wind(float speed) { mill_.speed = 0.25f + 0.09f * speed; }
+    std::string takeNews() { return std::exchange(news_, {}); }
+    std::optional<glm::vec3> takeRing() { return std::exchange(rang_, std::nullopt); }     // the church bell
+    static const std::vector<glm::vec3>& finds();            // golden gears hidden about the map
+    static const char* regionAt(glm::vec3 p);
+    static constexpr glm::vec2 kLo{-44, -290}, kHi{452, 292};               // the whole map
+    static constexpr glm::vec2 kCityLo{96, -80}, kCityHi{452, 94};
     static constexpr glm::vec2 kDistrictLo{-44, -36}, kDistrictHi{96, 78};
 
 private:
@@ -29,6 +40,12 @@ private:
     void cityGround();
     void cityStreets();
     void downtown();
+    struct Soil { float top; int surface; glm::vec3 tint; bool operator==(const Soil&) const = default; };
+    void pave(std::vector<float> xs, std::vector<float> zs, const std::function<Soil(float, float)>& use);   // regions.cpp, like the rest here
+    void sea(glm::vec2 lo, glm::vec2 hi, float level);
+    void harbour();
+    void valley();
+    void stepRegions();
     void ground();
     void streets();
     void surroundings();
@@ -47,6 +64,13 @@ private:
     std::vector<DrawItem> paint_;
     std::vector<Place> places_;
     std::vector<Road> roads_;
+    std::vector<Water::Pool> pools_;
+    struct Mill { ObjectId axle = kNoObject; glm::vec3 at{0}; float turn = 0, speed = 0.4f; } mill_;
+    Freighter ship_{-1, {}};
+    ObjectId bell_ = kNoObject, ring_ = kNoObject;
+    std::optional<glm::vec3> rang_;
+    std::string news_;
+    int tick_ = 0;
     struct Door { ObjectId panel = kNoObject, button = kNoObject, lintel = kNoObject; glm::vec3 shut{0}, slide{0}; float open = 0; bool want = false; } door_;
     struct Crane { ObjectId ball = kNoObject, trolley = kNoObject, button = kNoObject; float x = 0, speed = 0, lo = 0, hi = 0; bool right = false; } crane_;
     struct Belt { std::vector<ObjectId> belts; ObjectId button = kNoObject; bool on = false; } belt_;

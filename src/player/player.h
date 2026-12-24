@@ -1,5 +1,5 @@
 #pragma once
-// Player movement and the first and third person cameras.
+// Player movement and the three cameras: through the eyes, from behind, and from the front.
 #include "physics/physics.h"
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 
@@ -28,18 +28,22 @@ public:
     void update(float dt);                             // smooth camera values, every frame
     // In a vehicle: the camera hangs behind it or looks out of its cab, and the body on foot is put away.
     struct Ride { Transform prev, curr; glm::vec3 eye; float back, up; };
+    std::optional<float> water;                        // the height of the water here, set before every step
+    bool swimming() const { return swim_; }
     void mount(const Ride& r);
     void dismount() { ride_.reset(); }
     bool riding() const { return ride_.has_value(); }
-    void toggleView() { third_ = !third_; }
-    void setThirdPerson(bool v) { third_ = v; view_ = v ? 1.0f : 0.0f; }
+    enum class View { First, Behind, Front };
+    void nextView();                                   // first person, from behind, from the front, and round again
+    void setView(View v) { mode_ = v; view_ = v == View::First ? 0.0f : 1.0f; }
+    View view() const { return mode_; }
 
-    Camera camera(float alpha, float fovY) const;
+    Camera camera(float alpha, float fovY) const;      // what is on the screen
+    Camera gaze(float alpha) const;                    // where the player looks and aims: the same, except seen from the front
     glm::vec3 feet(float alpha) const { return glm::mix(prev_, curr_, alpha); }
     glm::vec3 eye(float alpha) const;
     glm::vec3 velocity() const { return toGlm(body_->GetLinearVelocity()); }
     bool onGround() const { return body_->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround; }
-    bool thirdPerson() const { return third_; }
     bool bodyVisible() const { return view_ > 0.35f; }
     bool crouching() const { return crouched_; }
     float yaw() const { return yaw_; }
@@ -56,6 +60,8 @@ private:
     glm::vec3 prev_{0}, curr_{0};
     float yaw_ = 0, pitch_ = 0, bodyYaw_ = 0, stride_ = 0;
     float view_ = 0, crouchBlend_ = 0;
-    bool third_ = false, crouched_ = false, jumpHeld_ = false;
+    View mode_ = View::First;
+    bool crouched_ = false, jumpHeld_ = false, swim_ = false;
+    int climb_ = 0;                                    // steps left of pulling oneself out of the water
 };
 } // namespace fr

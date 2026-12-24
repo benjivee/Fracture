@@ -50,6 +50,11 @@ void District::build() {
     door_ = {};
     crane_ = {};
     belt_ = {};
+    pools_.clear();
+    mill_ = {};
+    bell_ = ring_ = kNoObject;
+    rang_.reset();
+    news_.clear();
     destruction_.clear();
     const YardInfo yard = buildYard(physics_, true);
     ground();
@@ -64,6 +69,8 @@ void District::build() {
     buildWaterTower(destruction_, {55, 0, -20});
     buildBrickHouse(destruction_, "Old gatehouse", kCrane, 4, 2);
     city();
+    harbour();
+    valley();
     destruction_.settle();
 
     // The warehouse door runs along the outside of the wall.
@@ -76,7 +83,9 @@ void District::build() {
     goods();
     physics_.settle();
     physics_.system().OptimizeBroadPhase();
-    places_.insert(places_.end(), {{"Street corner", {29, 0.2f, 38.6f}, -0.70f}, {"Test yard", {-2.5f, 0.1f, 8.5f}, 2.06f}, {"Warehouse", {-17, 0.1f, 41}, 2.75f}, {"Workshop", {5, 0.1f, 39.5f}, 3.0f},
+    places_.insert(places_.end(), {{"Harbor Bay", {166, 0.2f, 97}, 3.05f, 0.06f}, {"Container yard", {180, 0.2f, 108}, -2.3f, 0.10f}, {"Freighter", {199, 0.2f, 162.5f}, -2.25f, 0.14f}, {"Fishing pier", {150, 0.2f, 160}, 3.14f, -0.05f}, {"Lighthouse", {337, 0.6f, 236}, 3.14f, 0.25f}, {"Fuel depot", {298, 0.2f, 134}, -2.2f, 0.06f},
+               {"Green Valley", {166, 0.2f, -84}, 0.15f, 0.04f}, {"Farm", {129, 0.2f, -90}, 0.35f, 0.06f}, {"Windmill", {158, 0.2f, -116}, 0.55f, 0.25f}, {"Greenhouses", {176, 0.2f, -92}, -0.75f, 0.02f}, {"Village", {278, 0.2f, -226}, -0.75f, 0.12f}, {"Forest cabin", {128, 0.2f, -250}, 0, 0.02f},
+               {"Street corner", {29, 0.2f, 38.6f}, -0.70f}, {"Test yard", {-2.5f, 0.1f, 8.5f}, 2.06f}, {"Warehouse", {-17, 0.1f, 41}, 2.75f}, {"Workshop", {5, 0.1f, 39.5f}, 3.0f},
                {"Chimney", {22, 0.1f, 46}, 2.6f}, {"Factory", {45, 0.1f, 19}, -0.68f}, {"Water tower", {46, 0.1f, -10}, -0.75f}, {"Wrecking crane", {55, 0.1f, 46.5f}, -2.35f}});
 }
 
@@ -331,6 +340,7 @@ const char* District::hint(ObjectId id) const {
     if (id == kNoObject) return nullptr;
     if (id == door_.panel || id == door_.button) return physics_.objects()[door_.panel].desc.dynamic ? nullptr : door_.want ? "E  close the door" : "E  open the door";
     if (id == crane_.button) return "E  run the crane";
+    if (id == ring_) return destruction_.isStanding(bell_) ? "E  ring the church bell" : nullptr;
     if (id == belt_.button) return belt_.on ? "E  stop the belt" : "E  start the belt";
     return nullptr;
 }
@@ -339,12 +349,14 @@ std::string District::use(ObjectId id) {
     if (!hint(id)) return {};
     if (id == door_.panel || id == door_.button) { door_.want = !door_.want; return door_.want ? "Door opening" : "Door closing"; }
     if (id == crane_.button) { crane_.right = !crane_.right; return "Crane moving. Stand clear of the ball"; }
+    if (id == ring_) { rang_ = physics_.objects()[bell_].curr.pos; return "The bell rings"; }
     belt_.on = !belt_.on;
     for (ObjectId b : belt_.belts) physics_.setBelt(b, {0, 0, belt_.on ? -1.4f : 0.0f});
     return belt_.on ? "Belt running" : "Belt stopped";
 }
 
 void District::step() {
+    stepRegions();
     const float dt = Physics::kStep;
     if (const Object* p = physics_.get(door_.panel); p && !p->desc.dynamic) {
         if (!destruction_.isStanding(door_.lintel)) physics_.loosen(door_.panel);         // nothing left to hang from

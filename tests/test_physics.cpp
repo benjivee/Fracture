@@ -161,7 +161,7 @@ TEST_CASE("the third person camera stays out of walls") {
     fixedBox(p, {0, 2, 1.2f}, {10, 4, 0.3f});
     Player pl(p);
     pl.teleport({0, 0, 0}, 0);
-    pl.setThirdPerson(true);
+    pl.setView(Player::View::Behind);
     CHECK(pl.camera(1, 1.2f).pos.z < 1.0f);
     pl.teleport({0, 0, -10}, 0);
     CHECK(pl.camera(1, 1.2f).pos.z > -7.5f);
@@ -191,7 +191,7 @@ TEST_CASE("third person picks up what the crosshair is on, within reach of the b
     ground(p);
     Player pl(p);
     pl.teleport({0, 0, 0}, 0);
-    pl.setThirdPerson(true);
+    pl.setView(Player::View::Behind);
     for (int i = 0; i < 60; ++i) { pl.step({}); p.step(); pl.update(Physics::kStep); }
     auto aim = [&] { const Camera c = pl.camera(1, 1.2f); return Grabber::Aim{c.pos, c.forward, pl.eye(1)}; };
     const Grabber::Aim now = aim();

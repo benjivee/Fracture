@@ -18,7 +18,7 @@ if(part=='1'){
  await walk(112.6,32,2.2); await at(114.5,.9,29.6); await shot('v1'); await key('e'); c=await st(); ok(c.driving=='Racer','E gets in',c.driving+' '+c.aim); await shot('v2');
  await g.keyboard.down('w'); await g.keyboard.down('d'); await wait(900); await g.keyboard.up('d'); await g.keyboard.down('a'); await wait(700); await g.keyboard.up('a'); c=await until(c=>c.speed>9,20000); await shot('v3'); await g.keyboard.up('w'); ok(c.speed>9,'W drives',c.speed.toFixed(1));
  await g.keyboard.down('Space'); c=await until(c=>Math.abs(c.speed)<.5,30000); await g.keyboard.up('Space'); ok(Math.abs(c.speed)<.5,'Space brakes',c.speed.toFixed(1)+' at '+c.x.toFixed(0)+' '+c.z.toFixed(0)+' condition '+c.condition);
- await key('v'); await wait(900); await shot('v4'); await key('v'); const x=c.x; await key('e'); c=await st(); ok(c.driving==''&&c.y<2.2&&Math.hypot(c.x-x)<6,'E gets out beside it, or onto the roof when hemmed in',[c.x,c.y,c.z].map(v=>v.toFixed(1)).join(' ')); await shot('v5');
+ await key('c'); await wait(900); await shot('v4'); await key('c'); await wait(900); await shot('v4b'); await key('c'); const x=c.x; await key('e'); c=await st(); ok(c.driving==''&&c.y<2.2&&Math.hypot(c.x-x)<6,'E gets out beside it, or onto the roof when hemmed in',[c.x,c.y,c.z].map(v=>v.toFixed(1)).join(' ')); await shot('v5');
  const p=await st(); await g.keyboard.down('w'); await wait(1500); await g.keyboard.up('w'); c=await st(); ok(Math.hypot(c.x-p.x,c.z-p.z)>.7,'and walks on');
 }
 if(part=='2'){

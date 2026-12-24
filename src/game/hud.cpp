@@ -65,6 +65,7 @@ void App::drawMap() {
     const ImVec2 a(24, 20);
     auto at = [&](glm::vec2 p) { return ImVec2(a.x + (std::clamp(p.x, lo.x, hi.x) - lo.x) * scale, a.y + (std::clamp(p.y, lo.y, hi.y) - lo.y) * scale); };
     d->AddRectFilled({a.x - 6, a.y - 6}, {a.x + wide + 6, a.y + tall + 6}, col(kPanel, 0.72f), 8);
+    for (const auto& r : district_->pools()) if (r.lo.x < hi.x && r.hi.x > lo.x && r.lo.y < hi.y && r.hi.y > lo.y) d->AddRectFilled(at(r.lo), at(r.hi), IM_COL32(40, 130, 150, 150));
     for (const auto& r : district_->roads()) if (r.lo.x < hi.x && r.hi.x > lo.x && r.lo.y < hi.y && r.hi.y > lo.y) d->AddRectFilled(at(r.lo), at(r.hi), IM_COL32(255, 255, 255, 34));
     const auto& sites = destruction_->sites();
     for (size_t i = 0; i < sites.size() && i < whole_.size(); ++i) {
@@ -133,9 +134,18 @@ void App::drawHud(float) {
     const ImVec2 sz = ImGui::GetIO().DisplaySize, mid(sz.x * 0.5f, sz.y * 0.5f);
     const float line = 17;
 
+    // Under water everything turns green. Walking into a region shows its name for a moment.
+    if (water_->depth(player_->camera(alpha_, 1.2f).pos) > 0) d->AddRectFilled({0, 0}, sz, IM_COL32(6, 52, 58, 175));
+    if (!menu_ && regionTime_ < 4 && !work_.active()) {
+        const float a = std::min({1.0f, regionTime_ * 2, (4 - regionTime_) * 1.5f});
+        const ImVec2 t = font_->CalcTextSizeA(34, 9999, 0, region_), at{mid.x - t.x * 0.5f, sz.y * 0.17f};
+        d->AddRectFilled({at.x - 22, at.y - 7}, {at.x + t.x + 22, at.y + t.y + 7}, col({0.03f, 0.04f, 0.05f, 0.6f}, a), 8);
+        d->AddText(font_, 34, at, col(kInk, a), region_);
+    }
+
     if (!menu_ && garage_->driven()) {
         drawDriving();
-        if (sz.x > 760) keyList("E  get out\nV  camera\nT  slow motion\nR  put upright\nTab  menu", 24);
+        if (sz.x > 760) keyList("E  get out\nC  camera\nT  slow motion\nR  put upright\nTab  menu", 24);
         if (sz.x > 760 && sz.y > 420 && user_.showMap) drawMap();
         if (slow_) centred(d, font_, 16, {mid.x, 24.0f}, col(kAccent), "SLOW MOTION");
     } else if (!menu_) {
@@ -144,7 +154,7 @@ void App::drawHud(float) {
         const auto near = held == kNoObject ? pick(*physics_, aim(alpha_), 3.4f) : std::nullopt;
         const char* press = near ? district_->hint(near->object) : nullptr;
         const bool hot = look.has_value();
-        if (held == kNoObject) {
+        if (held == kNoObject && player_->view() != Player::View::Front) {
             d->AddCircleFilled(mid, hot ? 4.0f : 2.6f, col({0, 0, 0, 1}, 0.45f), 20);
             d->AddCircleFilled(mid, hot ? 3.0f : 1.7f, hot ? col(kAccent) : col(kInk, 0.95f), 20);
             if (hot) d->AddCircle(mid, 11, col(kAccent, 0.9f), 32, 1.6f);
@@ -207,7 +217,7 @@ void App::drawHud(float) {
             d->PathArcTo(mid, 16, -1.5708f, -1.5708f + 6.2832f * breaker_->cutting(), 32);
             d->PathStroke(col(kAccent), 4.0f);
         }
-        const char* keys = work_.active() ? "Q  tools, leave job\nV  camera\nT  slow motion\nHold G  start again\nTab  menu" : "Q  tools, objects, jobs\nV  camera\nT  slow motion\nHold G  rebuild\nTab  menu";
+        const char* keys = work_.active() ? "Q  tools, leave job\nC  camera\nT  slow motion\nHold G  start again\nTab  menu" : "Q  tools, objects, jobs\nC  camera\nT  slow motion\nHold G  rebuild\nTab  menu";
         const float low = sz.x > 1180 ? 24.0f : 102.0f;         // above the two rows of tools on a narrow window
         if (sz.x > 760) keyList(keys, low);
         drawTools();
@@ -478,6 +488,11 @@ void App::drawMenu() {
         }
         ImGui::Checkbox("Weather changes by itself", &weather_->changes);
         slider("Strength of the wind", &weather_->force, 0.0f, 5.0f, "%.1f x", 1.0f);
+        title("GOLDEN GEARS");
+        ImGui::PushTextWrapPos(full);
+        ImGui::Text("%d of %d found", static_cast<int>(career_.found.size()), static_cast<int>(District::finds().size()));
+        ImGui::TextColored(kQuiet, "Five are hidden in Harbor Bay, five in Green Valley, five in the city and the district. Look inside buildings, on board, high up and under water.");
+        ImGui::PopTextWrapPos();
         title("TRAVEL");
         const auto& places = district_->places();
         for (size_t i = 0; i < places.size(); ++i) {
@@ -509,8 +524,8 @@ void App::drawMenu() {
     } else {
         title("CONTROLS");
         const std::pair<const char*, const char*> keys[] = {
-            {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"C", "Crouch"}, {"Space", "Jump"},
-            {"V", "First or third person"}, {"E", "Pick up, drop, press a button, get in and out"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, and the job board"}, {"Scroll", "Next tool of the set, or distance"},
+            {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"V", "Crouch, dive"}, {"Space", "Jump"},
+            {"C", "Camera: eyes, behind, front"}, {"E", "Pick up, drop, press a button, get in and out"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, and the job board"}, {"Scroll", "Next tool of the set, or distance"},
             {"1 to 6", "A set of tools. Again: the next one"}, {"R", "Set off charges, boosters, winches. Turn a piece"}, {"Hold R + look", "Rotate what you hold"}, {"Z", "Spawn"}, {"X", "Delete an object or a part"},
             {"While driving", "W A S D, Shift boost, Space brake, R upright"}, {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the job again"}, {"H", "Show or hide FPS"}, {"Tab, M or Esc", "Menu"}};
         for (const auto& [k, v] : keys) {

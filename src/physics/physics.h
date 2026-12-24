@@ -53,6 +53,8 @@ struct ObjectDesc {
     float blast = 0;             // kilograms of explosive this goes off with when it is hit hard
     int word = 0;                // a sign: which word, see Sign
     int inside = 0;              // while the building is whole: 1 = hidden behind its walls, 2 = barely seen from afar, through the windows
+    float buoy = 0;              // a closed hull: the share of its box that keeps water out
+    bool sheet = false;      // sheet steel on a frame: a blast close by or one cut takes it off whole
     float light = 0;             // a lamp: glows when it is dark, while it still stands
     glm::vec3 belt{0};           // speed of a moving surface, metres a second
     int cell = -1;               // ShapeKind::Cell: which cut piece this is

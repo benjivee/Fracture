@@ -1,7 +1,7 @@
 # FRACTURE
 
 A destruction and physics sandbox that runs in the browser, written in C++ without a game engine and compiled to WebAssembly.
-This version has an industrial district and a city: 41 buildings, up to 144 m tall, that stand because their parts hold each other up,
+This version has four regions: an industrial district, a city, Harbor Bay and Green Valley. Over 60 buildings, up to 144 m tall, stand because their parts hold each other up,
 with cars, trees and street lights between them.
 Downtown has skyscrapers, a hospital, a school, police and fire stations, a mall, a cinema, a train station, a hotel and a stadium.
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
@@ -13,9 +13,16 @@ There are 23 tools: from hammer, jackhammer, cutter and laser to guns, rockets, 
 There is weather: rain, storms with lightning, fog and snow. Wind pushes loose things, rain puts out fires, and wet roads are slippery.
 Everything can be heard: walls, glass, steel, blasts, engines, fire and the city. Every sound is computed when the page loads, there are no recordings.
 
+Harbor Bay has water that things float or sink in, boats to drive, cranes, containers and a freighter that goes down when its hull is holed.
+Green Valley has a farm, a windmill, a forest, a brook with bridges and a village. 15 golden gears are hidden in all four regions.
+
 A job board adds 18 demolition contracts and 5 challenges with stars, money, research and awards. Free play stays open next to it.
 
 ![The tallest tower comes down](docs/pictures/tower-falls.jpg)
+
+![Harbor Bay](docs/pictures/harbor.jpg)
+
+![Green Valley](docs/pictures/valley.jpg)
 
 ![A storm over the city](docs/pictures/storm.jpg)
 
@@ -65,7 +72,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/play.mjs
 
 `drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `career.mjs` plays jobs, `city.mjs` plays through the city, `downtown.mjs` visits the new part of it and brings its tallest tower down, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
-`weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
+`regions.mjs` drives a boat, swims and finds a gear, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
 
@@ -78,7 +85,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/structure` | Load solver: works out how weight travels through a building |
 | `src/destruction` | What breaks, how it breaks, what falls, and fire |
 | `src/audio` | The mixer: distance, direction, slow motion, and what is left out when too much happens at once |
-| `src/player` | Walking, jumping, crouching, both cameras |
+| `src/player` | Walking, jumping, crouching, swimming, the three cameras |
 | `src/tools` | `toolbox` lists the tools and their sets, `arsenal` has guns, rockets, bombs, boosters, winch, laser and flames, `breaker` the hammer, charges and cutter |
 | `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of jobs, research and awards, `work` runs a job, `board` shows them. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
 | `src/render` | WebGL 2 renderer |

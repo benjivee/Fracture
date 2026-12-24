@@ -97,6 +97,8 @@ private:
     // hearing.cpp
     void hear(float dt);                         // once a frame, after the physics
     void hush();
+    void explore(float dt);                      // which region this is, and golden gears
+    void drawFinds(std::vector<DrawItem>& out) const;
     void drawBolts(std::vector<DrawItem>& out) const;
     // hud.cpp
     void styleUi();
@@ -136,13 +138,18 @@ private:
     std::unique_ptr<Arsenal> arsenal_;
     std::unique_ptr<Garage> garage_;
     std::unique_ptr<Weather> weather_;
+    std::unique_ptr<Water> water_;
+    std::vector<Water::Splash> splashes_;       // to be heard
+    float stroke_ = 0;
+    const char* region_ = "";                    // where the player is, and how long ago that changed
+    float regionTime_ = 99;
     float roofed_ = 0, under_ = 0, lookUp_ = 0;           // how much of a roof the player is under, for the sound of rain
     struct Thunder { glm::vec3 at; float wait; bool near; };
     std::vector<Thunder> thunder_;              // on its way: sound is slow
     std::array<Tool, 8> lastOf_{};              // the tool last used of each set
     float shake_ = 0, lookedAt_ = 0;            // lookedAt_: when the player last turned the camera
     ObjectId boardSoon_ = kNoObject;            // a vehicle just put down, to get into
-    bool onFoot3_ = false;                       // the view to go back to after driving
+    Player::View onFootView_ = Player::View::First;   // the view to go back to after driving
     std::optional<Builder::Ghost> ghost_;
     std::vector<int> whole_;                     // per building: parts still as they were built
     int near_ = -1, recount_ = 0;                // the building the player is at

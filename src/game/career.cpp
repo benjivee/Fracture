@@ -94,6 +94,9 @@ const std::vector<Award>& awards() {
         {"perfect", "Three stars", "Finish a job with three stars", 200},
         {"learn", "Bright idea", "Finish your first research", 100},
         {"stars30", "Professional", "Collect 30 stars", 1000},
+        {"swim", "Man overboard", "Go for a swim in the harbour", 100},
+        {"ship", "That sinking feeling", "Sink the freighter", 500},
+        {"gears", "Gear head", "Find all 15 golden gears", 2000},
         {"all", "Nothing left to prove", "Three stars on every job and challenge", 5000},
     };
     return list;
@@ -150,6 +153,7 @@ std::string Career::write() const {
     for (auto& [id, b] : best_) f << "job " << id << " " << b.stars << " " << b.score << "\n";
     for (auto& id : known_) f << "study " << id << "\n";
     for (auto& id : awards_) f << "award " << id << "\n";
+    for (int n : found) f << "gear " << n << "\n";
     for (auto& name : felled) f << "felled " << name << "\n";
     return f.str();
 }
@@ -161,6 +165,7 @@ void Career::read(const std::string& text) {
         std::string what, id;
         l >> what;
         if (what == "money") { l >> money; money = std::max(money, 0); }
+        else if (what == "gear") { if (int n = -1; l >> n && n >= 0 && n < 64) found.insert(n); }
         else if (what == "job") {
             Best b;
             if (!(l >> id >> b.stars >> b.score) || std::none_of(jobs().begin(), jobs().end(), [&](auto& j) { return id == j.id; })) continue;

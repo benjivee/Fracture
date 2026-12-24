@@ -2,10 +2,11 @@
 // Vehicles: what they are made of, and how they drive. A vehicle is an ordinary bunch of joined parts, so it dents, sheds
 // panels and gets thrown about like anything else. Rays stand in for the wheels: springs, grip and drive act where they touch.
 #include "destruction/destruction.h"
+#include "game/water.h"
 
 namespace fr {
 struct VehicleModel {
-    struct Piece { const char* name; glm::vec3 at, size; MaterialId mat; glm::vec3 tint; float fill = 1; bool tough = false; };   // forward is +x, right is +z, 0 is the ground. A tint below 0 takes the paint
+    struct Piece { const char* name; glm::vec3 at, size; MaterialId mat; glm::vec3 tint; float fill = 1; bool tough = false; float buoy = 0; };   // forward is +x, right is +z, 0 is the ground. A tint below 0 takes the paint
     struct Wheel { glm::vec3 at; float radius, wide; bool steers; };
     const char* name;
     const char* about;
@@ -19,9 +20,9 @@ struct VehicleModel {
     glm::vec2 face;                                          // half the width and half the height of that edge
     glm::vec3 eye;                                           // the view from inside
     float back, up;                                          // where the following camera hangs
-    bool tracks = false, rockets = false;
+    bool tracks = false, rockets = false, boat = false;
 };
-enum class VehicleKind { Racer, Car, RamTruck, Bulldozer, RocketTruck, Count, PoliceCar = Count, Ambulance, FireTruck, Bus };   // up to Count they are on the Q screen, the others stand in the city
+enum class VehicleKind { Racer, Car, RamTruck, Bulldozer, RocketTruck, Count, PoliceCar = Count, Ambulance, FireTruck, Bus, Boat };   // up to Count they are on the Q screen, the others stand in the city
 const VehicleModel& vehicleModel(VehicleKind k);
 
 struct DriveInput { float gas = 0, steer = 0; bool brake = false, boost = false; };   // steer: 1 = right
@@ -36,7 +37,7 @@ public:
         struct Wheel { float drop = 0, before = 0, spin = 0, load = 0; };   // drop: how far it hangs below its usual place
         std::vector<Wheel> wheels;
         float steer = 0, run[2] = {0, 0};                    // run: how far each track has travelled
-        bool boosting = false, grounded = false;
+        bool boosting = false, grounded = false, flooded = false;
         int calm = 0;                                        // steps without moving, with nobody in it
         int over = 0;                                        // steps spent lying on its side
     };
@@ -50,6 +51,7 @@ public:
     glm::vec3 leave();                                       // returns a free spot beside it, for the driver's feet
     void upright();                                          // back on its wheels
     DriveInput input;
+    const Water* water = nullptr;                            // engines stop in deep water, and boats need it
     float road = 1;                                          // grip of the ground: less when it is wet or white
     void step();                                             // before the physics
 

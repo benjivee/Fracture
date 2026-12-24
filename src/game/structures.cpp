@@ -44,8 +44,8 @@ void buildFactory(Destruction& d, glm::vec3 at) {
     }
 }
 
-WarehouseDoor buildWarehouse(Destruction& d, glm::vec3 at) {
-    d.site("Warehouse", at);
+WarehouseDoor buildWarehouse(Destruction& d, glm::vec3 at, const char* name) {
+    d.site(name, at);
     Kit k{d, at};
     constexpr int bays = 6;
     constexpr float bay = 4, half = 6, col = 0.24f, base = 0.15f, tall = 5.0f, deep = 0.34f, low = 1.0f, thick = 0.14f;
@@ -117,8 +117,8 @@ void buildBrickHouse(Destruction& d, const char* name, glm::vec3 at, int longSid
 }
 
 // Posts, plates, boards and a boarded roof, all of it wood.
-void buildBarn(Destruction& d, glm::vec3 at) {
-    d.site("Timber barn", at);
+void buildBarn(Destruction& d, glm::vec3 at, const char* name) {
+    d.site(name, at);
     Kit k{d, at};
     constexpr float L = 8, D = 6, tall = 3, post = 0.2f, base = 0.15f, bay = L / 3;
     const glm::vec3 red(0.42f, 0.09f, 0.05f);

@@ -1,6 +1,11 @@
-# Browser build 0.11.0 test report (2026-12-24)
+# Browser build 0.12.0 test report (2026-12-24)
 
 ## Passed
+- 7 new simulation tests for the regions: all their buildings stand still and carry less than 80% of what they can; wood and closed hulls
+  float, stone and iron sink, and water puts out fire; a boat floats, drives and turns, and a car that drives in drowns; the freighter goes
+  down when its hull is holed; the windmill turns until it falls and the bell rings; the player swims, dives and climbs out; and all 15 golden gears hang free.
+- Three cameras with C: from the front the picture looks back at the player, and tools still work where the player looks. Tested in the simulation and with real key presses.
+- `regions.mjs`: a boat, swimming, diving and a golden gear with real key presses in Chrome.
 - 6 new simulation tests for the weather: every kind arrives and leaves again, the whole city stands through a storm, a light box blows away
   in a storm and a heavy crate only in a gale, which also breaks windows; rain puts out a fire in the open but not under a roof; lightning
   hits high places and breaks things, but never on a job.
@@ -10,7 +15,7 @@
 - `sound.mjs`: silent before Play, then the right sound for footsteps, hammer, gun, charges, falling pieces and engines. The output was recorded:
   the loudest sample while a building is blown up is 0.64 of the limit, so nothing clips. Mute is silent and is remembered.
 - With Chrome slowed down four times, a frame takes as long as before sound was added, also while the tallest tower falls.
-- 80 simulation tests. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
+- 88 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
 - Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
   The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 50 m high and reaches more than 40 m from its foot.
 - `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,
@@ -23,7 +28,7 @@
 - `drive.mjs`: getting in and out, steering, braking, every vehicle from the picker, and rockets, with real key presses in Chrome.
 - Every gun, bomb and power tool is used on a real building and has to do its damage: four grenades
   break 38 of the workshop's 117 parts, four rockets 52, one timed bomb 116. The barn burns down when left alone and loses nothing when the
-  extinguisher comes in time. Brick does not burn. A robot player still wins every job and challenge with three stars.
+  extinguisher comes in time. Brick does not burn. A robot player still wins every job and challenge with three stars, in at most six tries: how things break hangs a little on luck.
 - `cover.mjs`: the start screen is gone for good once the game runs, and only comes back if the game stops with an error.
 - `arms.mjs`: the picker and the new tools with real key presses in Chrome: guns, rockets, grenades, fire, winch, booster, air strike and laser.
 - Checks in Chrome with real key presses: opening the board, a job won with the crane, one with four charges, a challenge lost on time,
@@ -34,6 +39,9 @@
 - A real Chromebook or any real graphics chip. This machine draws in software, so its frame rate says nothing about yours.
 
 ## Known limits
+- The water stays level: there are no waves that lift a boat, and the brook does not flow.
+- The freighter does not fill up slowly. When its hull is holed it lets go of the blocks that hold it and falls apart as it sinks.
+- The lower half of anything in the water is not tinted, and under water the whole picture gets a green cover.
 - Rain and snow do not pile up or flow. The player is not pushed by the wind.
 - Clouds do not drift across the sky, they only close and open.
 - Progress is kept by the browser. It does not move to another computer.

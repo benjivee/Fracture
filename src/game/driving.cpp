@@ -14,7 +14,8 @@ glm::quat facing(glm::vec3 dir) { return glm::rotation(kForward, glm::normalize(
 } // namespace
 
 ObjectId App::ownVehicle(const Grabber::Aim& now) const {
-    if (const auto hit = pick(*physics_, now, 4.6f)) if (const ObjectId f = garage_->frameOf(hit->object); f != kNoObject) return f;
+    if (const auto hit = pick(*physics_, now, 7))      // a boat lies lower than the quay, so it can be reached from further
+        if (const ObjectId f = garage_->frameOf(hit->object); f != kNoObject && glm::distance(hit->point, now.eye) < (std::string_view(physics_->objects()[f].desc.name) == "Boat" ? 7.0f : 4.6f)) return f;
     return kNoObject;
 }
 
@@ -22,8 +23,8 @@ bool App::board(ObjectId part) {
     if (work_.active()) { say("No driving on a job"); return false; }
     const ObjectId frame = garage_->frameOf(part);
     if (frame == kNoObject || !garage_->enter(frame)) return false;
-    onFoot3_ = player_->thirdPerson();
-    player_->setThirdPerson(true);
+    onFootView_ = player_->view();
+    if (player_->view() == Player::View::First) player_->setView(Player::View::Behind);
     seat();
     seat();                                                  // twice, so that nothing is left of where the player stood
     const float yaw = headingOf(garage_->rotation(*garage_->driven(), 1) * kForward);
@@ -39,7 +40,7 @@ void App::getOut() {
     const glm::vec3 at = garage_->leave();
     player_->dismount();
     player_->teleport(at, yaw, 0);
-    player_->setThirdPerson(onFoot3_);
+    player_->setView(onFootView_);
 }
 
 void App::bring(VehicleKind k) {
@@ -91,7 +92,7 @@ void App::driveInput(const Input& in, float dt) {
         player_->look(off * ease, (-0.20f - player_->pitch()) * ease * 0.5f);
     }
     if (v.model->rockets && (in.throwIt || in.use)) {
-        const Camera c = player_->camera(1, 1.2f);
+        const Camera c = player_->gaze(1);
         const glm::vec3 from = garage_->place(v, kMouth, 1);
         const auto hit = physics_->probe(c.pos + c.forward * 2.0f, c.forward, 150, v.frame);
         const glm::vec3 dir = glm::normalize((hit ? hit->point : c.pos + c.forward * 150.0f) - from);
@@ -105,7 +106,7 @@ void App::seat() {
     if (const auto at = garage_->takeWreck()) {
         player_->dismount();
         player_->teleport(*at + glm::vec3(0, 1.2f, 0), player_->yaw(), 0);
-        player_->setThirdPerson(onFoot3_);
+        player_->setView(onFootView_);
         say("It blew up. Q has new ones");
     }
     const Garage::Vehicle* v = garage_->driven();
@@ -187,7 +188,7 @@ void App::drawVehicles(std::vector<DrawItem>& out, float alpha) const {
         }
         if (m.rockets) {
             glm::vec3 dir = q * kForward;
-            if (&v == garage_->driven()) dir = player_->camera(alpha, 1.2f).forward;
+            if (&v == garage_->driven()) dir = player_->gaze(alpha).forward;
             const glm::quat r = facing(dir);
             const glm::vec3 at = spot(kMouth);
             item(MeshId::SoftBox, at, r, {1.0f, 0.42f, 0.86f}, m.paint * 1.2f, Surface::PaintedSmooth);

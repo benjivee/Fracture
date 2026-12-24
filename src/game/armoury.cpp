@@ -37,6 +37,61 @@ const glm::vec3 kDark(0.06f, 0.065f, 0.07f), kOrange(0.85f, 0.42f, 0.04f), kStee
 } // namespace
 
 // Flames where things burn, trails behind rockets and boosters, and what comes out of the nozzles.
+// Which region the player walks into, golden gears picked up on the way, and what happens to the player in the water.
+void App::explore(float dt) {
+    regionTime_ += dt;
+    const glm::vec3 p = player_->feet(1);
+    if (const char* r = District::regionAt(p); std::string_view(r) != region_) { region_ = r; regionTime_ = 0; }
+    if (const std::string s = district_->takeNews(); !s.empty()) { say(s); award("ship"); }
+    if (player_->swimming()) award("swim");
+    for (const Water::Splash& s : water_->takeSplashes()) {
+        splashes_.push_back(s);
+        for (int k = 0; k < 3 + static_cast<int>(9 * s.size); ++k) {
+            const float a = static_cast<float>(k) * 2.4f;
+            effects_.smoke(s.at + glm::vec3(std::cos(a), 0.1f, std::sin(a)) * s.size * 0.6f, glm::vec3(std::cos(a) * 1.4f, 3.0f + 3.0f * s.size, std::sin(a) * 1.4f), 0.25f + 0.5f * s.size, {0.85f, 0.92f, 0.95f, 0.5f}, 0.7f);
+        }
+    }
+    if (const Garage::Vehicle* v = garage_->driven()) {
+        if (v->flooded && messageTime_ <= 0) say("The engine is under water.  E  gets out");
+        const float fast = std::abs(garage_->speed(*v));
+        if (v->model->boat && v->grounded && fast > 2 && dt > 0) for (float side : {-0.8f, 0.8f}) effects_.smoke(garage_->place(*v, {-2.9f, 0.35f, side}, 1), garage_->rotation(*v, 1) * glm::vec3(-0.15f * fast, 0.4f, side), 0.35f + 0.02f * fast, {0.85f, 0.92f, 0.95f, 0.35f}, 0.9f);
+    }
+    const auto& finds = District::finds();
+    for (int i = 0; i < static_cast<int>(finds.size()); ++i) {
+        if (glm::distance(p + glm::vec3(0, 0.9f, 0), finds[static_cast<size_t>(i)]) > 1.7f || !started_ || !career_.found.insert(i).second) continue;
+        career_.money += 150;
+        toasts_.push_back("Golden gear " + std::to_string(career_.found.size()) + " of " + std::to_string(finds.size()) + "   +$150");
+        keep();
+        if (career_.found.size() == finds.size()) award("gears");
+    }
+}
+
+void App::drawFinds(std::vector<DrawItem>& out) const {
+    const auto& finds = District::finds();
+    for (int i = 0; i < static_cast<int>(finds.size()); ++i) {
+        const glm::vec3 at = finds[static_cast<size_t>(i)] + glm::vec3(0, 0.08f * std::sin(clock_ * 2 + static_cast<float>(i)), 0);
+        if (career_.found.count(i) || glm::distance(at, player_->eye(1)) > 90) continue;
+        const glm::quat q = glm::angleAxis(clock_ * 1.4f, glm::vec3(0, 1, 0)) * glm::angleAxis(1.5707963f, glm::vec3(1, 0, 0));
+        DrawItem d;
+        d.surface = static_cast<int>(Surface::PaintedSmooth);
+        d.tint = {1.0f, 0.66f, 0.12f};
+        d.metallic = 0.6f;
+        d.roughness = 0.4f;
+        d.glow = 0.7f;
+        d.mesh = MeshId::Cylinder;
+        d.pos = at;
+        d.rot = q;
+        d.size = {0.40f, 0.10f, 0.40f};
+        out.push_back(d);
+        d.mesh = MeshId::Box;
+        for (int k = 0; k < 4; ++k) {                        // eight teeth
+            d.rot = q * glm::angleAxis(0.7853982f * static_cast<float>(k), glm::vec3(0, 1, 0));
+            d.size = {0.56f, 0.09f, 0.10f};
+            out.push_back(d);
+        }
+    }
+}
+
 // Lightning: a crooked line from the clouds, with a branch or two.
 void App::drawBolts(std::vector<DrawItem>& out) const {
     for (const Weather::Bolt& b : weather_->bolts()) {
@@ -87,7 +142,7 @@ void App::showFire(float dt) {
     for (const auto& r : arsenal_->rockets()) for (int k = times(r.bomb ? 15 : 70); k > 0; --k) effects_.smoke(r.pos - glm::normalize(r.vel) * random(0.3f, 1.0f), glm::vec3(random(-0.4f, 0.4f), 0.3f, random(-0.4f, 0.4f)), 0.22f, {0.5f, 0.5f, 0.5f, 0.45f}, 0.9f);
     for (const auto& b : arsenal_->boosters()) if (b.left > 0) if (const Object* o = physics_->get(b.on.on)) for (int k = times(26); k > 0; --k) effects_.flame(arsenal_->spot(b.on), o->curr.rot * b.dir * -9.0f, 0.24f);
     if (const auto s = arsenal_->spray()) {
-        const glm::vec3 from = eye + player_->camera(1, 1).rot * glm::vec3(0.26f, -0.22f, -0.95f), aimed = glm::normalize(eye + *s * 9.0f - from);
+        const glm::vec3 from = eye + player_->gaze(1).rot * glm::vec3(0.26f, -0.22f, -0.95f), aimed = glm::normalize(eye + *s * 9.0f - from);
         const bool fire = tool_ == Tool::Flame;
         for (int k = times(75); k > 0; --k) {
             const glm::vec3 v = aimed * random(9, 14) + glm::vec3(random(-1, 1), random(-0.6f, 1), random(-1, 1));

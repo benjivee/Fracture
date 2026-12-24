@@ -20,7 +20,7 @@ template <class A> float nearest(const A& lines, float v) { float d = 1e9f; for 
 
 void District::cityGround() {
     // Cut the city along every kerb, then give each rectangle its use.
-    std::vector<float> xs{kWest, kHi.x}, zs{kLo.y, kHi.y};
+    std::vector<float> xs{kWest, kCityHi.x}, zs{kCityLo.y, kCityHi.y};
     for (float a : kAvenues) for (float o : {-kWalk, -kRoad, kRoad, kWalk}) xs.push_back(a + o);
     for (float s : kStreets) for (float o : {-kWalk, -kRoad, kRoad, kWalk}) zs.push_back(s + o);
     std::sort(xs.begin(), xs.end());
@@ -45,30 +45,30 @@ void District::cityGround() {
         fixed("Ground", {xs[i] + w * 0.5f, top - 0.5f, z}, {w, 1, zs[j + 1] - zs[j]}, u == Lawn ? M::Stone : M::Concrete, u == Road ? kAsphalt : u == Lawn ? kDirt : -1, tint);
         i = e;
     }
-    for (float a : kAvenues) roads_.push_back({{a - kRoad, kLo.y}, {a + kRoad, kHi.y}});
-    for (float s : kStreets) roads_.push_back({{s == 32 ? kWest : kAvenues[0], s - kRoad}, {kHi.x, s + kRoad}});
+    for (float a : kAvenues) roads_.push_back({{a - kRoad, kCityLo.y}, {a + kRoad, kCityHi.y}});
+    for (float s : kStreets) roads_.push_back({{s == 32 ? kWest : kAvenues[0], s - kRoad}, {kCityHi.x, s + kRoad}});
     // A low wall along the edge, and a skyline behind it that cannot be reached or broken.
     auto wall = [&](glm::vec3 at, glm::vec3 size) { fixed("City wall", at, size, M::Concrete, -1, glm::vec3(0.85f)); };
-    const float mid = (kWest + kHi.x) * 0.5f, wide = kHi.x - kWest;
-    wall({mid, 1.3f, kLo.y}, {wide, 2.6f, 0.4f});
-    wall({mid, 1.3f, kHi.y}, {wide, 2.6f, 0.4f});
-    wall({kHi.x, 1.3f, 7}, {0.4f, 2.6f, 174});
+    for (float z : {kCityLo.y, kCityHi.y}) for (auto [a, b] : {std::pair{kWest, 160.0f}, {172.0f, 272.0f}, {284.0f, kCityHi.x}})      // open where two avenues go on
+        wall({(a + b) * 0.5f, 1.3f, z}, {b - a, 2.6f, 0.4f});
+    wall({kCityHi.x, 1.3f, 7}, {0.4f, 2.6f, 174});
     wall({kWest, 1.3f, -58}, {0.4f, 2.6f, 44});
     wall({kWest, 1.3f, 86}, {0.4f, 2.6f, 16});
     const glm::vec3 tints[] = {{0.50f, 0.54f, 0.58f}, {0.62f, 0.52f, 0.42f}, {0.44f, 0.50f, 0.54f}, {0.66f, 0.64f, 0.60f}, {0.52f, 0.40f, 0.34f}};
     for (int i = 0; i < 13; ++i) {
         const float x = 112 + 28 * static_cast<float>(i), h = 20 + (i > 6 ? 14 : 9) * static_cast<float>((i * 3) % 5);
+        if (x < 355) continue;                               // Green Valley and Harbor Bay begin there
         hall({x, 0, -98}, {20, h, 18}, tints[i % 5]);
         hall({x - 6, 0, 112}, {21, 14 + 8 * static_cast<float>((i * 2) % 5), 18}, tints[(i + 2) % 5]);
     }
-    for (int i = 0; i < 6; ++i) hall({kHi.x + 20, 0, -66 + 30 * static_cast<float>(i)}, {20, 24 + 10 * static_cast<float>((i * 2) % 4), 21}, tints[(i + 1) % 5]);
+    for (int i = 0; i < 6; ++i) hall({kCityHi.x + 20, 0, -66 + 30 * static_cast<float>(i)}, {20, 24 + 10 * static_cast<float>((i * 2) % 4), 21}, tints[(i + 1) % 5]);
 }
 
 void District::cityStreets() {
     auto clear = [](const auto& lines, float v) { return nearest(lines, v) > 9; };
-    for (float a : kAvenues) for (float z = kLo.y + 3; z < kHi.y; z += 7) if (clear(kStreets, z)) line({a, 0.012f, z}, {0.14f, 0.03f, 2.8f});
-    for (float s : kStreets) for (float x = s == 32 ? 99.0f : 119.0f; x < kHi.x; x += 7) if (clear(kAvenues, x)) line({x, 0.012f, s}, {2.8f, 0.03f, 0.14f});
-    for (float a : kAvenues) for (int i = 0; i < 7 && a < kHi.x - 10; ++i) {                // crossings on the main street
+    for (float a : kAvenues) for (float z = kCityLo.y + 3; z < kCityHi.y; z += 7) if (clear(kStreets, z)) line({a, 0.012f, z}, {0.14f, 0.03f, 2.8f});
+    for (float s : kStreets) for (float x = s == 32 ? 99.0f : 119.0f; x < kCityHi.x; x += 7) if (clear(kAvenues, x)) line({x, 0.012f, s}, {2.8f, 0.03f, 0.14f});
+    for (float a : kAvenues) for (int i = 0; i < 7 && a < kCityHi.x - 10; ++i) {                // crossings on the main street
         const float t = -3.0f + static_cast<float>(i);
         for (float e : {-1.0f, 1.0f}) {
             line({a + e * 6.4f, 0.012f, 32 + t}, {2.4f, 0.03f, 0.5f});
@@ -78,7 +78,7 @@ void District::cityStreets() {
     // Lights and trees. Each stretch of road is a small site, so that damage to one does not make the rest be worked out again.
     for (float a : kAvenues) for (float r : kRows) {
         destruction_.site("Street", {a, 0, r}, true);
-        for (float o : {-14.0f, 10.0f}) { addStreetLight(destruction_, {a - 5, 0, r + o}, {1, 0, 0}); if (a < kHi.x - 10) addStreetLight(destruction_, {a + 5, 0, r + o + 10}, {-1, 0, 0}); }
+        for (float o : {-14.0f, 10.0f}) { addStreetLight(destruction_, {a - 5, 0, r + o}, {1, 0, 0}); if (a < kCityHi.x - 10) addStreetLight(destruction_, {a + 5, 0, r + o + 10}, {-1, 0, 0}); }
     }
     for (float s : kStreets) for (float c : kColumns) {
         destruction_.site("Street", {c, 0, s}, true);

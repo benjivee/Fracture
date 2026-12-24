@@ -137,7 +137,7 @@ void App::hear(float dt) {
     }
 
     // The place itself: traffic far away in the city, wind high up and while falling
-    const float high = glm::smoothstep(6.0f, 90.0f, cam.pos.y), city = glm::smoothstep(40.0f, 130.0f, cam.pos.x), night = glm::smoothstep(0.10f, -0.05f, sunDirection().y);
+    const float high = glm::smoothstep(6.0f, 90.0f, cam.pos.y), city = glm::smoothstep(40.0f, 130.0f, cam.pos.x) * glm::smoothstep(-200.0f, -90.0f, cam.pos.z), night = glm::smoothstep(0.10f, -0.05f, sunDirection().y);
     sound_.hum(Loop::City, (0.07f + 0.13f * city) * (1 - 0.6f * high) * (1 - 0.45f * night));
     sound_.hum(Loop::Wind, 0.035f + 0.30f * high + std::clamp((-v.y - 8) * 0.02f, 0.0f, 0.4f), 0.85f + 0.3f * high);
 
@@ -150,6 +150,13 @@ void App::hear(float dt) {
     for (const auto& b : weather_->takeBolts()) thunder_.push_back({b.at, glm::distance(b.at, cam.pos) / 340, b.near});
     for (auto& t : thunder_) if ((t.wait -= dt) <= 0) sound_.play(Snd::Thunder, t.at, t.near ? 1.0f : 0.8f, t.near ? 1.0f : 0.72f, 150);
     std::erase_if(thunder_, [](const auto& t) { return t.wait <= 0; });
+
+    // The harbour, things falling into the water, and the church bell
+    if (const float sea = glm::smoothstep(80.0f, 165.0f, cam.pos.z) * glm::smoothstep(60.0f, 110.0f, cam.pos.x) * glm::smoothstep(400.0f, 330.0f, cam.pos.x); sea > 0.02f) sound_.hum(Loop::Waves, 0.22f * sea * (1 - 0.6f * high));
+    for (const Water::Splash& s : splashes_) sound_.play(Snd::Splash, s.at, std::min(0.9f, 0.25f + 0.5f * s.size), 1.3f - 0.35f * std::min(s.size, 2.0f), 8 + 12 * s.size);
+    splashes_.clear();
+    if (const auto at = district_->takeRing()) sound_.play(Snd::Bell, *at, 1.0f, 1, 60);
+    if (player_->swimming() && glm::length(v) > 0.8f && (stroke_ -= dt) <= 0) { stroke_ = 0.75f; sound_.here(Snd::Splash, 0.12f, 1.5f); }
 
     // News
     if (toasts_.size() > news_) sound_.here(Snd::Award, 0.6f);
@@ -166,6 +173,7 @@ void App::hush() {
     heardBlasts_.clear();
     weather_->takeBolts();
     thunder_.clear();
+    splashes_.clear();
     rumble_ = 0;
     standing_ = destruction_->standing();
     placed_ = breaker_->placed();

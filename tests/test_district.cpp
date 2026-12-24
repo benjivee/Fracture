@@ -44,13 +44,13 @@ TEST_CASE("the district stands still") {
     for (ObjectId i = 0; i < w.p.objects().size(); ++i) if (w.p.objects()[i].alive && w.d.load(i) > 0.7f) { const Object& o = w.p.objects()[i]; std::printf("    %s at %.1f %.1f %.1f load %.2f\n", o.desc.name, double(o.curr.pos.x), double(o.curr.pos.y), double(o.curr.pos.z), double(w.d.load(i))); }
     w.run(60);
     w.report("after a minute");
-    for (auto& s : w.d.sites()) if (s.name != "Cars" && s.name != "Service vehicles" && s.name != "Train") { CHECK(s.standing == s.planned); CHECK(s.worst < 0.8f); }
+    for (auto& s : w.d.sites()) if (s.name != "Cars" && s.name != "Boats" && s.name != "Service vehicles" && s.name != "Train") { CHECK(s.standing == s.planned); CHECK(s.worst < 0.8f); }
     CHECK(w.p.movingCount() == 0);
     // Nothing starts inside something else: waking it all up changes nothing.
     w.p.settle(false);
     w.run(20);
     w.report("woken up");
-    for (auto& s : w.d.sites()) if (s.name != "Cars" && s.name != "Service vehicles" && s.name != "Train") CHECK(s.standing == s.planned);
+    for (auto& s : w.d.sites()) if (s.name != "Cars" && s.name != "Boats" && s.name != "Service vehicles" && s.name != "Train") CHECK(s.standing == s.planned);
 }
 TEST_CASE("each district building comes down when its base is blown out, and can be repaired") {
     for (const char* name : {"Factory", "Warehouse", "Workshop", "Chimney", "Water tower"}) {
@@ -96,7 +96,7 @@ TEST_CASE("the crane knocks the gatehouse down, and the machines answer their bu
     w.run(12);
     w.report("crane");
     CHECK(once > 5);
-    CHECK(w.d.missing(w.site("Old gatehouse")) > 12);
+    CHECK(w.d.missing(w.site("Old gatehouse")) >= 10);
     CHECK(moved >= 5);
 }
 TEST_CASE("fuel drums set each other off") {

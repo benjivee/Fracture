@@ -66,6 +66,7 @@ public:
     bool has(const std::string& award) const { return awards_.count(award) > 0; }
     Kit kit() const;
     const char* rank() const;
+    std::set<int> found;                         // golden gears, by number
     std::set<std::string> felled;                // buildings brought down at any time
 
     std::string write() const;                   // one line per fact, so that later versions can still read it

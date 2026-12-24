@@ -127,6 +127,18 @@ std::vector<VehicleModel> makeModels() {
         {"Car light", {5.015f, 1.15f, 0}, {0.03f, 0.20f, 2.0f}, M::Plastic, kLamp},
         {"Car light", {-5.015f, 1.15f, 0}, {0.03f, 0.20f, 2.0f}, M::Plastic, kRear}},
         axles({3.20f, -3.00f}, 0.95f, 0.48f, 0.32f, 0), yellow, 22, 6, 1.2f, 1.2e6f, 50, {5.02f, 1.35f, 0}, {1.18f, 0.95f}, {4.20f, 2.30f, 0}, 12.5f, 4.2f});
+    m.push_back({"Boat", "Needs water", {
+        {"Boat", {-0.3f, 0.40f, 0}, {5.0f, 0.80f, 2.30f}, M::Steel, kPaint, 0.030f, true, 0.85f},
+        {"Boat bow", {2.65f, 0.50f, 0}, {0.90f, 0.60f, 1.60f}, M::Steel, kPaint, 0.030f, true, 0.85f},
+        {"Boat bow", {3.35f, 0.58f, 0}, {0.50f, 0.44f, 0.80f}, M::Steel, kPaint, 0.030f, false, 0.85f},
+        {"Boat side", {-0.3f, 0.95f, -1.10f}, {5.0f, 0.30f, 0.10f}, M::Wood, {0.80f, 0.60f, 0.40f}},
+        {"Boat side", {-0.3f, 0.95f, 1.10f}, {5.0f, 0.30f, 0.10f}, M::Wood, {0.80f, 0.60f, 0.40f}},
+        {"Boat side", {2.15f, 0.95f, 0}, {0.10f, 0.30f, 2.10f}, M::Wood, {0.80f, 0.60f, 0.40f}},
+        {"Boat cabin", {0.5f, 1.20f, 0}, {1.50f, 0.80f, 1.50f}, M::Wood, {0.95f, 0.92f, 0.85f}, 0.15f},
+        {"Boat window", {0.5f, 1.90f, 0}, {1.40f, 0.60f, 1.40f}, M::Glass, kGlass, 0.05f},
+        {"Boat roof", {0.4f, 2.24f, 0}, {1.90f, 0.08f, 1.70f}, M::Wood, {0.95f, 0.92f, 0.85f}},
+        {"Boat engine", {-2.55f, 1.05f, 0}, {0.45f, 0.50f, 0.50f}, M::Steel, kDark, 0.25f}},
+        {}, {0.10f, 0.32f, 0.50f}, 17, 5, 1.0f, 500e3f, 30, {3.60f, 0.70f, 0}, {1.10f, 0.50f}, {0.4f, 2.0f, 0}, 9.0f, 3.2f, false, false, true});
     return m;
 }
 const std::vector<VehicleModel>& models() { static const auto m = makeModels(); return m; }
@@ -141,6 +153,7 @@ ObjectDesc describe(const Piece& p, glm::vec3 paint) {
     if (p.mat != M::Wood && p.mat != M::Concrete) o.surface = static_cast<int>(Surface::PaintedSmooth);
     o.tint = p.tint.x < 0 ? paint : p.tint;
     o.fill = p.fill;
+    o.buoy = p.buoy;
     return o;
 }
 glm::quat yawed(float a) { return glm::angleAxis(a, glm::vec3(0, 1, 0)); }
@@ -151,7 +164,7 @@ const VehicleModel& vehicleModel(VehicleKind k) { return models()[static_cast<si
 void addCar(Destruction& d, glm::vec3 at, bool alongX, glm::vec3 paint, VehicleKind kind) {
     Kit k{d, at};
     const VehicleModel& m = vehicleModel(kind);
-    if (kind != VehicleKind::Car) paint = m.paint;
+    if (kind != VehicleKind::Car && kind != VehicleKind::Boat) paint = m.paint;
     auto turn = [&](glm::vec3 v) { return alongX ? v : glm::vec3(v.z, v.y, v.x); };
     for (const Piece& p : m.pieces) {
         ObjectDesc o = describe(p, paint);
@@ -262,7 +275,7 @@ glm::vec3 Garage::leave() {
         out.y = 0;
         const float far = glm::length(out);
         if (far < 0.5f || physics_.probe(mid, out / far, far + 0.4f, v.frame)) continue;
-        if (const auto floor = physics_.probe(mid + out + glm::vec3(0, 0.6f, 0), {0, -1, 0}, 4, v.frame); floor && floor->point.y < place(v, {0, 0.5f, 0}, 1).y) return floor->point + glm::vec3(0, 0.05f, 0);
+        if (const auto floor = physics_.probe(mid + out + glm::vec3(0, 0.6f, 0), {0, -1, 0}, 4, v.frame); floor && floor->point.y < place(v, {0, v.model->boat ? 3.0f : 0.5f, 0}, 1).y) return floor->point + glm::vec3(0, 0.05f, 0);
     }
     return place(v, {0, high, 0}, 1) + glm::vec3(0, 0.3f, 0);                              // hemmed in: on the roof
 }
@@ -310,10 +323,13 @@ void Garage::drive(Vehicle& v, bool on) {
     for (auto& w : v.wheels) w.before = w.drop;
     const glm::quat q = rotation(v, 1);
     const glm::vec3 up = q * glm::vec3(0, 1, 0), ahead = q * glm::vec3(1, 0, 0);
-    const DriveInput in = on ? input : DriveInput{0, 0, true, false};
+    const float deep = water ? water->depth(o.curr.pos) : 0;
+    v.flooded = !m.boat && deep > 0.35f;
+    DriveInput in = on ? input : DriveInput{0, 0, true, false};
+    if (v.flooded || (m.boat && deep < -0.5f)) in.gas = 0;
     if (on && !bi.IsActive(o.body)) bi.ActivateBody(o.body);
     else if (!bi.IsActive(o.body)) {
-        if ((tick_ + static_cast<int>(v.frame)) % 30 == 0 && !physics_.probe(place(v, m.pieces[0].at, 1), -up, m.pieces[0].at.y + 0.4f, v.frame)) bi.ActivateBody(o.body);   // the floor has gone
+        if ((tick_ + static_cast<int>(v.frame)) % 30 == 0 && deep <= 0 && !physics_.probe(place(v, m.pieces[0].at, 1), -up, m.pieces[0].at.y + 0.4f, v.frame)) bi.ActivateBody(o.body);   // the floor has gone
         return;
     }
     // The springs push every step, which keeps the engine from ever putting it to sleep. So that is done here.
@@ -321,7 +337,7 @@ void Garage::drive(Vehicle& v, bool on) {
     if (v.calm > 40) { v.calm = 0; bi.DeactivateBody(o.body); return; }
     bi.SetUserData(o.body, on ? Physics::kUnstoppable : 0);
     v.over = up.y < 0.35f ? v.over + 1 : 0;
-    const float n = static_cast<float>(m.wheels.size()), mass = physics_.bodyMass(v.frame), share = mass / n, dt = Physics::kStep;
+    const float n = std::max(1.0f, static_cast<float>(m.wheels.size())), mass = physics_.bodyMass(v.frame), share = mass / n, dt = Physics::kStep;
     const float g = std::max(1.0f, physics_.settings().gravity);
     const glm::vec3 com = toGlm(bi.GetCenterOfMassPosition(o.body));
     const float fast = glm::dot(toGlm(bi.GetLinearVelocity(o.body)), ahead);
@@ -332,6 +348,15 @@ void Garage::drive(Vehicle& v, bool on) {
     const float target = in.gas * (in.gas > 0 ? m.topSpeed * (v.boosting ? 1.45f : 1.0f) : m.topSpeed * 0.45f), power = m.pull * (v.boosting ? 2.0f : 1.0f);
     constexpr float kRest = 0.12f, kReach = 0.35f;                                         // how far the springs give under its own weight, and where the rays start
     v.grounded = false;
+    if (m.boat && deep > -0.5f && up.y > 0.3f) {                                           // the screw pushes, the keel keeps it from sliding sideways
+        v.grounded = true;
+        const glm::vec3 fwd = glm::normalize(glm::vec3(ahead.x, 0, ahead.z)), side(-fwd.z, 0, fwd.x), vel = toGlm(bi.GetLinearVelocity(o.body));
+        const float push = in.brake ? -fast * 1.5f : in.gas == 0 ? -fast * 0.35f : std::clamp((target - fast) * 1.5f, -power, power);
+        bi.AddForce(o.body, toJolt((fwd * push - side * glm::dot(vel, side) * 2.2f) * mass));
+        glm::vec3 w = toGlm(bi.GetAngularVelocity(o.body));
+        w.y += (-in.steer * 0.95f * std::clamp(fast / 5, -1.0f, 1.0f) - w.y) * 3.0f * dt;
+        bi.SetAngularVelocity(o.body, toJolt(glm::vec3(w.x * 0.98f, w.y, w.z * 0.98f)));
+    }
     for (size_t i = 0; i < m.wheels.size(); ++i) {
         const VehicleModel::Wheel& w = m.wheels[i];
         Vehicle::Wheel& s = v.wheels[i];

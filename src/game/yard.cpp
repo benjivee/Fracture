@@ -37,7 +37,8 @@ YardInfo buildYard(Physics& p, bool inDistrict) {
     using M = MaterialId;
 
     // Ground: compacted dirt with an asphalt pad in the middle.
-    b.fixed({0, -0.55f, 0}, {400, 1, 400}, M::Stone, kDirt);
+    if (inDistrict) b.fixed({-52, -0.55f, 0}, {296, 1, 400}, M::Stone, kDirt);              // up to where the city begins
+    else b.fixed({0, -0.55f, 0}, {400, 1, 400}, M::Stone, kDirt);
     if (!inDistrict) b.fixed({0, -0.50f, 0}, {52, 1, 44}, M::Concrete, kAsphalt);
 
     // Perimeter walls with pillars.

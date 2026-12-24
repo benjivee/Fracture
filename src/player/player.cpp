@@ -79,6 +79,23 @@ void Player::step(const MoveInput& in) {
     if (grounded && in.jump && !jumpHeld_ && !crouched_) up += std::sqrt(2.0f * 9.81f * 1.05f); // 1.05 m on Earth
     jumpHeld_ = in.jump;
     up -= g * dt;
+    // Swimming: the head stays above the surface. Space goes up, V goes down.
+    const float deep = water ? *water - toGlm(body_->GetPosition()).y : 0;
+    swim_ = deep > 1.15f;
+    climb_ = std::max(0, climb_ - 1);
+    if (climb_ > 0) { up = vel.y - g * dt; flat = wish; }
+    else if (deep > 0.4f) {
+        const float slow = swim_ ? 0.55f : 1 - 0.3f * deep;
+        const glm::vec3 push = wish * slow;
+        flat = glm::mix(glm::vec3(vel.x, 0, vel.z), push, 1.0f - std::exp(-6.0f * dt));
+        if (swim_) {
+            const float to = in.crouch ? -2.2f : in.jump ? 2.4f : std::clamp((deep - 1.38f) * 2.5f, -1.0f, 1.6f);
+            up = glm::mix(vel.y, to, 1.0f - std::exp(-5.0f * dt));
+            bool wall = false;                                 // at the edge, Space climbs out
+            for (const auto& c : body_->GetActiveContacts()) wall |= c.mHadCollision && std::abs(c.mSurfaceNormal.GetY()) < 0.5f;
+            if (in.jump && wall && deep < 1.75f) { up = std::sqrt(2 * g * (deep + 1.85f)); climb_ = 60; }   // high enough for the quay
+        }
+    }
     body_->SetLinearVelocity(Vec3(flat.x, up, flat.z));
 
     CharacterVirtual::ExtendedUpdateSettings ext;
@@ -104,7 +121,7 @@ void Player::step(const MoveInput& in) {
 }
 
 void Player::update(float dt) {
-    view_ += ((third_ ? 1.0f : 0.0f) - view_) * (1.0f - std::exp(-14.0f * dt));
+    view_ += ((mode_ == View::First ? 0.0f : 1.0f) - view_) * (1.0f - std::exp(-14.0f * dt));
     crouchBlend_ += ((crouched_ ? 1.0f : 0.0f) - crouchBlend_) * (1.0f - std::exp(-12.0f * dt));
 }
 
@@ -113,12 +130,33 @@ glm::vec3 Player::eye(float alpha) const {
     return feet(alpha) + glm::vec3(0, glm::mix(1.66f, 1.08f, crouchBlend_), 0);
 }
 
+void Player::nextView() {
+    mode_ = static_cast<View>((static_cast<int>(mode_) + 1) % 3);
+    if (mode_ != View::Behind) view_ = mode_ == View::Front ? 1.0f : 0.0f;   // to and from the front the picture jumps: there is no way round in between
+}
+
+Camera Player::gaze(float alpha) const {
+    if (mode_ != View::Front) return camera(alpha, 1.2f);
+    Camera c;
+    c.rot = glm::angleAxis(yaw_, glm::vec3(0, 1, 0)) * glm::angleAxis(pitch_, glm::vec3(1, 0, 0));
+    c.forward = c.rot * glm::vec3(0, 0, -1);
+    c.pos = eye(alpha);
+    return c;
+}
+
 Camera Player::camera(float alpha, float fovY) const {
     Camera c;
     c.fovY = fovY;
     c.rot = glm::angleAxis(yaw_, glm::vec3(0, 1, 0)) * glm::angleAxis(pitch_, glm::vec3(1, 0, 0));
     c.forward = c.rot * glm::vec3(0, 0, -1);
     c.pos = eye(alpha);
+    if (mode_ == View::Front) {                             // ahead of the player, looking back
+        c.rot = glm::angleAxis(yaw_ + 3.1415927f, glm::vec3(0, 1, 0)) * glm::angleAxis(-pitch_, glm::vec3(1, 0, 0));
+        c.forward = c.rot * glm::vec3(0, 0, -1);
+        if (ride_) c.pos = feet(alpha) + glm::vec3(0, ride_->up, 0);
+        c.pos -= c.forward * physics_.cameraClearance(c.pos, -c.forward, ride_ ? ride_->back : 3.1f, 0.18f);
+        return c;
+    }
     if (ride_ && view_ > 0.01f) {
         const glm::vec3 above = feet(alpha) + glm::vec3(0, ride_->up, 0), from = glm::mix(c.pos, above, view_);
         c.pos = from - c.forward * physics_.cameraClearance(from, -c.forward, ride_->back, 0.18f) * view_;

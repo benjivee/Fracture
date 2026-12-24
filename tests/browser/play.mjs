@@ -14,7 +14,7 @@ await press('w',1500); c=await st(); ok('W walks forward', Math.hypot(c.x-a.x,c.
 a=c; await press('ArrowLeft',600); c=await st(); ok('left arrow turns left', turn(c.yaw,a.yaw)>0.1, turn(c.yaw,a.yaw));
 a=c; await press('ArrowUp',400); c=await st(); ok('up arrow looks up', c.pitch>a.pitch+0.05); await press('ArrowDown',400);
 a=await st(); await g.mouse.move(400,200,{steps:6}); await wait(400); c=await st(); ok('trackpad turns right', turn(c.yaw,a.yaw)<-0.05, turn(c.yaw,a.yaw));
-await press('v'); ok('V third person',(await st()).third===1); await press('v'); ok('V back',(await st()).third===0);
+await press('c'); ok('C from behind',(await st()).third===1); await press('c'); ok('C from the front',(await st()).third===2); await press('c'); ok('C through the eyes',(await st()).third===0);
 await press('z'); ok('Z spawns',(await st()).spawned===1);
 await wait(900); await press('ArrowDown',500);
 await press(']'); ok('] changes shape',(await st()).item===1); await press('['); await press('1'); await press('1'); c=await st(); ok('1 and 1 again = a second tool to move with',c.tool===1||c.tool===0,c.tool); a=c; await g.mouse.wheel({deltaY:120}); await wait(500); c=await st(); ok('scroll = next tool in the set',c.tool!==a.tool&&[0,1,8,9].includes(c.tool),c.tool); await press('q'); await wait(500); c=await st(); ok('Q opens the picker',c.menu===1&&c.picker===1); await g.screenshot({path:'picker.png'}); await press('5'); await wait(400); c=await st(); ok('5 in the picker takes the flamethrower',c.menu===0&&c.tool===21,c.tool); ok('pointer back after the picker',await f.evaluate(()=>!!document.pointerLockElement)); await press('g'); await wait(300); ok('a tap on G changes nothing',(await st()).spawned>0); await press('2');

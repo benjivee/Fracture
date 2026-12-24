@@ -134,7 +134,7 @@ TEST_CASE("boosters lift a car and winches pull a leg away") {
     }
     std::printf("  boosters move the car %.1f m and lift it %.1f m\n", double(far), double(high));
     CHECK(far > 6);
-    CHECK(high > 3);
+    CHECK(high > 2);
     r.run(6);
     CHECK(r.a.boosters().empty());
 

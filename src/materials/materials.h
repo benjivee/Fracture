@@ -12,7 +12,7 @@ constexpr int kMaterialCount = static_cast<int>(MaterialId::Count);
 enum class Surface : int {
     Concrete, Steel, Wood, Brick, Glass, Stone, Plastic, Rubber,
     Asphalt, Dirt, PaintedMetal, Hazard, PaintedSmooth, Clay, Fabric, Count,
-    Curtain = 16, Punched, Lettered     // drawn by forward.frag on top of PaintedSmooth: rows of windows, and signs
+    Curtain = 16, Punched, Lettered, Water     // drawn by forward.frag on top of PaintedSmooth: rows of windows, and signs
 };
 
 struct Material {

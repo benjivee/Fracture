@@ -8,9 +8,9 @@ namespace fr {
 // Both lists are in the order of the names in web/sound.js. A browser test compares them.
 enum class Snd {
     Blast, Concrete, Brick, Wood, Steel, Glass, Soft, KnockStone, KnockWood, KnockSteel, KnockGlass, Groan, Scatter, Rifle, Rotary, Cannon, Launch,
-    Swish, Click, Beep, Step, StepSoft, Mend, Award, Lost, Whistle, Thunder, Count
+    Swish, Click, Beep, Step, StepSoft, Mend, Award, Lost, Whistle, Thunder, Splash, Bell, Count
 };
-enum class Loop { City, Wind, Rumble, Engine, Diesel, Tracks, Skid, Fire, Torch, Laser, Cutter, Drill, Booster, Winch, Siren, Rain, Count };
+enum class Loop { City, Wind, Rumble, Engine, Diesel, Tracks, Skid, Fire, Torch, Laser, Cutter, Drill, Booster, Winch, Siren, Rain, Waves, Count };
 
 class Sound {
 public:

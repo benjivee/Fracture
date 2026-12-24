@@ -649,6 +649,11 @@ void Destruction::release() {
         if (g.members.size() == 1) freed(g.members[0]);
 }
 
+void Destruction::letGo(int site) {
+    for (Part& k : parts_) if (k.site == site && k.anchored) k.anchored = false;
+    dirty_ = true;
+}
+
 void Destruction::splitBodies() {
     if (torn_.empty()) return;
     std::vector<Physics::Group> groups;
@@ -1039,6 +1044,7 @@ void Destruction::explode(glm::vec3 at, float kg, bool fuel) {
         const glm::vec3 e = extentOf(*o);
         const float face = std::min(1.0f, std::max({e.x * e.y, e.y * e.z, e.x * e.z})), q = d / (0.75f * size);
         const float energy = 70000.0f * kg * face / (1 + q * q * q);
+        if (const int p = partOf(id); o->desc.sheet && p >= 0 && d < 1.3f * size) for (std::vector<int> js = parts_[size_t(p)].joints; int j : js) breakJoint(j, false);
         take(id, energy, nearestOn(*o, at), safeDir(o->curr.pos - at), std::min(14.0f, 13.0f * size / (1 + 0.6f * d * d)));
     }
     puffs_.push_back({at, {0, 1.5f, 0}, 1.6f * size, 40, MaterialId::Concrete, true});
@@ -1066,6 +1072,7 @@ bool Destruction::cut(ObjectId id, glm::vec3 at) {
             if (d < near) { near = d; best = j; }
         }
         if (best >= 0) { breakJoint(best, false); done = true; }
+        if (o->desc.sheet && p >= 0) for (std::vector<int> js = parts_[size_t(p)].joints; int j : js) breakJoint(j, false);
     } else if (strength(o->desc.mat).breaks != Breaks::Squashes) {
         shatter(id, at, 0.25f, {0, -1, 0}, 0.4f);
         done = true;
