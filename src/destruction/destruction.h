@@ -70,6 +70,9 @@ public:
     void burnUp(ObjectId id);                           // fire has eaten it
     void remove(ObjectId id);                           // takes one object away, building part or not
 
+    void brace(ObjectId id, float times);               // makes everything it is joined to hold on harder, for vehicles
+    void adopt(ObjectId id);                            // everything it is joined to stops being part of a plan: no repairs
+
     void raze(int site, float share);                   // takes the top off a building and leaves this share of its height
     void erase(ObjectId id);                            // the same, and repairs will not bring it back
 

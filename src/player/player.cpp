@@ -34,6 +34,13 @@ void Player::teleport(glm::vec3 feet, float yaw, float pitch) {
     pitch_ = pitch;
 }
 
+void Player::mount(const Ride& r) {
+    if (!ride_) { body_->SetPosition(RVec3(0, -200, 0)); body_->SetLinearVelocity(Vec3::sZero()); }
+    ride_ = r;
+    prev_ = r.prev.pos;
+    curr_ = r.curr.pos;
+}
+
 void Player::look(float dy, float dp) {
     yaw_ = std::remainder(yaw_ + dy, 6.2831853f);
     pitch_ = std::clamp(pitch_ + dp, -1.53f, 1.53f);
@@ -102,6 +109,7 @@ void Player::update(float dt) {
 }
 
 glm::vec3 Player::eye(float alpha) const {
+    if (ride_) return glm::mix(ride_->prev.pos, ride_->curr.pos, alpha) + glm::slerp(ride_->prev.rot, ride_->curr.rot, alpha) * ride_->eye;
     return feet(alpha) + glm::vec3(0, glm::mix(1.66f, 1.08f, crouchBlend_), 0);
 }
 
@@ -111,6 +119,11 @@ Camera Player::camera(float alpha, float fovY) const {
     c.rot = glm::angleAxis(yaw_, glm::vec3(0, 1, 0)) * glm::angleAxis(pitch_, glm::vec3(1, 0, 0));
     c.forward = c.rot * glm::vec3(0, 0, -1);
     c.pos = eye(alpha);
+    if (ride_ && view_ > 0.01f) {
+        const glm::vec3 above = feet(alpha) + glm::vec3(0, ride_->up, 0), from = glm::mix(c.pos, above, view_);
+        c.pos = from - c.forward * physics_.cameraClearance(from, -c.forward, ride_->back, 0.18f) * view_;
+        return c;
+    }
     if (view_ > 0.01f) {
         // Two sweeps, first to the shoulder and then backwards, keep the camera out of walls.
         constexpr float r = 0.18f;

@@ -3,9 +3,11 @@
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -184,6 +186,9 @@ private:
         const ObjectId x = tagged(a.GetShape(), m.mSubShapeID1), y = tagged(b.GetShape(), m.mSubShapeID2);
         const glm::vec3 u = x == kNoObject ? glm::vec3(0) : objects_[x].desc.belt, v = y == kNoObject ? glm::vec3(0) : objects_[y].desc.belt;
         if (u != v) s.mRelativeLinearSurfaceVelocity = toJolt(v - u);
+        // Rubble hardly slows a vehicle, or a heap of bricks would hold up a truck.
+        if (a.GetUserData() == kUnstoppable && b.IsDynamic()) s.mInvMassScale1 = s.mInvInertiaScale1 = 0.15f;
+        if (b.GetUserData() == kUnstoppable && a.IsDynamic()) s.mInvMassScale2 = s.mInvInertiaScale2 = 0.15f;
     }
     void note(const Body& a, const Body& b, const ContactManifold& m, float least) {
         const RVec3 p = m.GetWorldSpaceContactPointOn1(0);
@@ -531,6 +536,39 @@ std::optional<RayHit> Physics::raycast(glm::vec3 from, glm::vec3 dir, float maxD
     BodyLockRead lock(system_.GetBodyLockInterface(), r.mBodyID);
     if (lock.Succeeded()) h.object = tagged(lock.GetBody().GetShape(), r.mSubShapeID2);
     return h;
+}
+
+std::optional<Probe> Physics::probe(glm::vec3 from, glm::vec3 dir, float maxDist, ObjectId own) const {
+    RRayCast ray(toJolt(from), toJolt(dir * maxDist));
+    RayCastResult r;
+    const IgnoreSingleBodyFilter others(own < objects_.size() ? objects_[own].body : BodyID());
+    if (!system_.GetNarrowPhaseQuery().CastRay(ray, r, {}, IgnorePlayer(), others)) return std::nullopt;
+    Probe h;
+    h.distance = r.mFraction * maxDist;
+    h.point = from + dir * h.distance;
+    h.normal = -dir;
+    BodyLockRead lock(system_.GetBodyLockInterface(), r.mBodyID);
+    if (lock.Succeeded()) {
+        h.object = tagged(lock.GetBody().GetShape(), r.mSubShapeID2);
+        if (r.mFraction > 0) h.normal = toGlm(lock.GetBody().GetWorldSpaceSurfaceNormal(r.mSubShapeID2, toJolt(h.point)));
+    }
+    return h;
+}
+
+std::vector<std::pair<ObjectId, glm::vec3>> Physics::inside(glm::vec3 middle, glm::vec3 half, glm::quat rot, ObjectId own) const {
+    const BoxShape box(toJolt(half), 0.01f);
+    box.SetEmbedded();
+    AllHitCollisionCollector<CollideShapeCollector> all;
+    const IgnoreSingleBodyFilter others(own < objects_.size() ? objects_[own].body : BodyID());
+    system_.GetNarrowPhaseQuery().CollideShape(&box, Vec3::sReplicate(1), RMat44::sRotationTranslation(toJolt(rot), toJolt(middle)), CollideShapeSettings(), RVec3::sZero(), all, {}, IgnorePlayer(), others);
+    std::vector<std::pair<ObjectId, glm::vec3>> found;
+    for (const CollideShapeResult& r : all.mHits) {
+        BodyLockRead lock(system_.GetBodyLockInterface(), r.mBodyID2);
+        if (!lock.Succeeded()) continue;
+        const ObjectId id = tagged(lock.GetBody().GetShape(), r.mSubShapeID2);
+        if (id != kNoObject && std::none_of(found.begin(), found.end(), [&](auto& f) { return f.first == id; })) found.push_back({id, toGlm(r.mContactPointOn2)});
+    }
+    return found;
 }
 
 std::vector<RayHit> Physics::raycastAll(glm::vec3 from, glm::vec3 dir, float maxDist) const {

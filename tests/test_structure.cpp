@@ -9,7 +9,7 @@ TEST_CASE("break patterns fill the whole part and every cell is a closed solid")
     for (int m = 0; m < kMaterialCount; ++m)
         for (glm::vec3 size : {glm::vec3(1), glm::vec3(3, 0.3f, 0.3f), glm::vec3(0.02f, 1, 1)})
             for (uint32_t seed = 0; seed < 3; ++seed) {
-                const Cut c = chooseCut(static_cast<MaterialId>(m), size, seed);
+                const Cut c = chooseCut(static_cast<MaterialId>(m), ShapeKind::Box, size, seed);
                 float v = 0;
                 for (const Cell& k : c.pattern->cells) {
                     v += k.volume;
@@ -26,6 +26,35 @@ TEST_CASE("break patterns fill the whole part and every cell is a closed solid")
                 CHECK(glm::distance(t, size) < 1e-4f);
             }
     CHECK(worst < 1e-3f);
+}
+
+TEST_CASE("round things break into round pieces") {
+    Physics world;                               // a rock is measured by the physics
+    struct Thing { const char* name; ShapeKind shape; glm::vec3 size; };
+    for (const Thing& t : {Thing{"ball", ShapeKind::Sphere, glm::vec3(0.8f)}, {"column", ShapeKind::Cylinder, {0.4f, 2.0f, 0.4f}}, {"drum", ShapeKind::Barrel, {0.6f, 0.9f, 0.6f}},
+                           {"wheel", ShapeKind::Cylinder, {0.66f, 0.22f, 0.66f}}, {"rock", ShapeKind::Rock, {0.8f, 0.7f, 0.9f}}})
+        for (int m = 0; m < kMaterialCount; ++m)
+            for (uint32_t seed = 0; seed < 2; ++seed) {
+                const std::string what = std::string(t.name) + " of " + material(static_cast<MaterialId>(m)).name;
+                CAPTURE(what);
+                const Cut c = chooseCut(static_cast<MaterialId>(m), t.shape, t.size, seed);
+                CHECK(glm::distance(glm::abs(c.turn * c.size), t.size) < 1e-4f);
+                float v = 0, out = 0, parts = 0, whole = 0;
+                for (const Cell& k : c.pattern->cells) {
+                    v += k.volume * t.size.x * t.size.y * t.size.z;
+                    for (glm::vec3 q : k.points) {
+                        const glm::vec3 p = c.turn * ((k.center + q) * c.size) / t.size;      // in a 1 m cube, along the thing's own axes
+                        out = std::max(out, t.shape == ShapeKind::Sphere ? glm::length(p) : t.shape == ShapeKind::Rock ? 0 : glm::length(glm::vec2(p.x, p.z)));
+                    }
+                    if (!k.pieces) continue;                                  // broken again, a piece still fills its own shape
+                    whole += k.volume;
+                    for (const Cell& again : k.pieces->cells) parts += again.volume;
+                }
+                CHECK(c.pattern->cells.size() >= 3);
+                CHECK(v == doctest::Approx(shapeVolume(t.shape, t.size)).epsilon(0.04));
+                CHECK(out < 0.52f);
+                CHECK(parts == doctest::Approx(whole).epsilon(0.01));
+            }
 }
 
 static FrameJoint joint(int a, int b, glm::dvec3 at, glm::dvec3 n) {

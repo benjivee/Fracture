@@ -122,6 +122,7 @@ void App::closeJob() {
     grabber_->strength = own_->strength;
     phys_ = own_->phys;
     own_.reset();
+    if (garage_->vehicles().empty()) parkVehicles();
 }
 void App::leaveJob() {
     if (work_.active()) say("Back to free play");
@@ -161,7 +162,7 @@ void App::award(const char* id) {
 // Awards count in free play and on jobs alike.
 void App::watch() {
     const auto& sites = destruction_->sites();
-    if (lowest_.size() != sites.size()) { lowest_ = whole_; losses_.clear(); carParts_ = cars_ >= 0 ? whole_[static_cast<size_t>(cars_)] : 0; }
+    if (lowest_.size() != sites.size()) { lowest_ = whole_; losses_.clear(); }
     const bool restoring = work_.job() && work_.job()->goal == Goal::Restore;          // that damage was done for the player
     int gone = 0;
     for (size_t i = 0; i < sites.size(); ++i) {
@@ -182,7 +183,10 @@ void App::watch() {
     while (losses_.front().first < clock_ - 10) losses_.erase(losses_.begin());
     if (!restoring && gone - losses_.front().second >= 200) award("clean");
     if (std::any_of(pumps_.begin(), pumps_.end(), [&](ObjectId i) { return !physics_->get(i); })) award("boom");
-    if (cars_ >= 0 && carParts_ - whole_[static_cast<size_t>(cars_)] >= 3) award("car");
+    // A car counts as wrecked once its frame is gone.
+    const auto cars = static_cast<int>(std::count_if(physics_->objects().begin(), physics_->objects().end(), [](const Object& o) { return o.alive && std::string_view(o.desc.name) == "Car"; }));
+    if (cars < parkedCars_) award("car");
+    parkedCars_ = cars;
     if (gatehouse_ >= 0 && sinceCrane_ < 9 && whole_[static_cast<size_t>(gatehouse_)] < sites[static_cast<size_t>(gatehouse_)].planned && losses_.size() > 1 && gone > losses_[losses_.size() - 2].second) award("ball");
     if (const ObjectId h = grabber_->held(); h != kNoObject && grabber_->byGun() && cars_ >= 0 && destruction_->siteOf(h) == cars_) award("lift");
     if (const glm::vec3 f = player_->feet(1); f.y > 4.5f && std::abs(f.x - 178) < 12 && std::abs(f.z - 32) < 8) award("view");

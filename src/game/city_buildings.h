@@ -25,5 +25,4 @@ void addStreetLight(Destruction& d, glm::vec3 at, glm::vec3 arm);
 void addTrafficLight(Destruction& d, glm::vec3 at, float front);
 void addTree(Destruction& d, glm::vec3 at, float size, int kind);
 void addBillboard(Destruction& d, glm::vec3 at, float front, glm::vec3 paint);
-void addCar(Destruction& d, glm::vec3 at, bool alongX, glm::vec3 paint);
 } // namespace fr

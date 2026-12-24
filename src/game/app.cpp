@@ -32,6 +32,7 @@ App::App() {
     builder_ = std::make_unique<Builder>(*physics_, *destruction_);
     mender_ = std::make_unique<Mender>(*physics_, *destruction_);
     fire_ = std::make_unique<Fire>(*physics_, *destruction_);
+    garage_ = std::make_unique<Garage>(*physics_, *destruction_);
     arsenal_ = std::make_unique<Arsenal>(*physics_, *destruction_, *fire_);
     for (size_t i = 0; i < toolSets().size(); ++i) lastOf_[i] = toolSets()[i].tools[0];
     reset();
@@ -81,6 +82,10 @@ void App::say(std::string text) { message_ = std::move(text); messageTime_ = 2.6
 
 void App::reset() {
     grabber_->forget();
+    garage_->clear();
+    boardSoon_ = kNoObject;
+    parkedCars_ = 0;
+    if (player_->riding()) { player_->dismount(); player_->setThirdPerson(onFoot3_); }
     breaker_->clear();
     arsenal_->clear();
     fire_->clear();
@@ -101,6 +106,7 @@ void App::reset() {
         if (destruction_->sites()[i].name == "Old gatehouse") gatehouse_ = static_cast<int>(i);
         if (destruction_->sites()[i].name == "Cars") cars_ = static_cast<int>(i);
     }
+    parkVehicles();
     say("Everything rebuilt");
 }
 
@@ -262,7 +268,8 @@ void App::frame(float dt, const Input& in) {
     if (in.menu) { quick_ = false; setMenu(!menu_); }
     if (in.board && (!menu_ || board_ != Board::None)) { if (menu_) setMenu(false); else openBoard(Board::List); }
     if (in.picker && (!menu_ || quick_)) { quick_ = true; setMenu(!menu_); }
-    if (in.toolKey >= 0 && (!menu_ || quick_) && takeSet(in.toolKey) && menu_) setMenu(false);
+    const bool riding = garage_->driven();
+    if (in.toolKey >= 0 && !riding && (!menu_ || quick_) && takeSet(in.toolKey) && menu_) setMenu(false);
     if (in.stats) user_.showStats = !user_.showStats;
     if (in.reset) { if (work_.active()) startJob(*work_.job()); else reset(); }
     if (in.view) player_->toggleView();
@@ -273,7 +280,7 @@ void App::frame(float dt, const Input& in) {
     else player_->look(in.look.x, in.look.y);
     // Scrolling moves a held object nearer or further, and otherwise changes the tool. A trackpad keeps sending pushes
     // after the fingers have left it, so the tool changes at most a few times a second.
-    if (in.wheel != 0 && !holding && clock_ >= nextScroll_) {
+    if (in.wheel != 0 && !holding && !riding && clock_ >= nextScroll_) {
         // Through the set in hand. The number keys and Q reach the others.
         const auto& set = toolSets()[static_cast<size_t>(setOf(tool_))].tools;
         const int n = static_cast<int>(set.size());
@@ -295,14 +302,15 @@ void App::frame(float dt, const Input& in) {
         }
     }
     const Grabber::Aim now = aim(alpha_);
-    if (in.throwIt) {
+    if (riding) driveInput(in, dt);
+    else if (in.throwIt) {
         if (holding) { if (grabber_->byGun()) work_.threw(grabber_->held(), player_->feet(1)); grabber_->throwObject(now.dir); acted_ = true; }
         else useTool(now);
     }
     // R turns what is in hand. With nothing to turn it sets off the charges, like B.
-    const bool turning = in.turn && !holding && tool_ == Tool::Build;
+    const bool turning = !riding && in.turn && !holding && tool_ == Tool::Build;
     if (turning) builder_->turned = !builder_->turned;
-    bool fuse = in.turn && !holding && !turning;
+    bool fuse = !riding && in.turn && !holding && !turning;
     if (fuse && tool_ == Tool::Winch) {
         fuse = false;
         say(arsenal_->cables().empty() ? "Stretch a cable first: click two spots" : arsenal_->reel() ? "Reeling in" : "Winches stopped");
@@ -313,15 +321,18 @@ void App::frame(float dt, const Input& in) {
     }
     const bool fire = in.detonate || (fuse && (tool_ == Tool::Charges || !breaker_->charges().empty()));
     if (fire && breaker_->detonate() == 0) say("No charges placed. Take the charges with Q, then click to place one");
-    if (in.grab) {
+    if (in.grab && !riding) {
         const auto near = pick(*physics_, now, 3.4f);
         if (holding) grabber_->release();
         else if (near && district_->hint(near->object)) { if (district_->isCrane(near->object)) { sinceCrane_ = 0; acted_ = true; } say(district_->use(near->object)); }
+        else if (const ObjectId car = ownVehicle(now); car != kNoObject) board(car);
         else grabber_->grab(now, player_->yaw());
     }
-    if ((in.spawn || in.remove) && work_.active()) say(in.spawn ? "Nothing to spawn on a job" : "Nothing can be deleted on a job");
+    if (riding) {}
+    else if ((in.spawn || in.remove) && work_.active()) say(in.spawn ? "Nothing to spawn on a job" : "Nothing can be deleted on a job");
     else if (in.spawn && spawnAt(*physics_, item_, static_cast<MaterialId>(mat_), scale_, now.eye, now.dir, player_->yaw()) == kNoObject) say("No room for more objects");
-    if (in.remove && !work_.active() && tool_ == Tool::Winch && (!arsenal_->cables().empty() || arsenal_->first())) { arsenal_->dropCables(); say("Cables taken away"); }
+    if (riding) {}
+    else if (in.remove && !work_.active() && tool_ == Tool::Winch && (!arsenal_->cables().empty() || arsenal_->first())) { arsenal_->dropCables(); say("Cables taken away"); }
     else if (in.remove && !work_.active() && tool_ == Tool::Booster && !arsenal_->boosters().empty()) { arsenal_->dropBoosters(); say("Boosters taken away"); }
     else if (in.remove && !work_.active()) {
         if (auto hit = grabber_->look(now)) { if (hit->object == grabber_->held()) grabber_->forget(); std::erase(pumps_, hit->object); destruction_->erase(hit->object); }
@@ -336,12 +347,13 @@ void App::frame(float dt, const Input& in) {
     const double t0 = emscripten_get_now();
     int steps = 0;
     while (bank_ >= Physics::kStep && steps < 3) {
-        player_->step(in.move);
+        if (!garage_->driven()) player_->step(in.move);
+        garage_->step();
         grabber_->step(aim(1), player_->yaw());
-        arsenal_->setAim(player_->eye(1) + player_->camera(1, 1).rot * glm::vec3(0.30f, -0.26f, -0.9f));
-        arsenal_->step(holding || menu_ ? Tool::Hands : tool_, aim(1), in.use && !menu_);
-        breaker_->step(holding ? Tool::Hands : tool_, aim(1), in.use && !menu_);
-        const bool mending = tool_ == Tool::Repair && !holding && in.use && !menu_;
+        if (!riding) arsenal_->setAim(player_->eye(1) + player_->camera(1, 1).rot * glm::vec3(0.30f, -0.26f, -0.9f));
+        arsenal_->step(holding || menu_ || riding ? Tool::Hands : tool_, aim(1), in.use && !menu_);
+        breaker_->step(holding || riding ? Tool::Hands : tool_, aim(1), in.use && !menu_);
+        const bool mending = tool_ == Tool::Repair && !holding && !riding && in.use && !menu_;
         acted_ |= !menu_ && ((mending && mender_->beam()) || (in.use && tool_ == Tool::Cutter && breaker_->cutting() > 0));
         if (mender_->step(aim(1), mending) == Mender::Result::Done) {
             const auto s = static_cast<size_t>(mender_->site());
@@ -351,6 +363,7 @@ void App::frame(float dt, const Input& in) {
         district_->step();
         physics_->step();
         destruction_->step();
+        seat();
         fire_->step();
         work_.fly(*physics_);
         if (!menu_) workTime_ += Physics::kStep;
@@ -365,7 +378,7 @@ void App::frame(float dt, const Input& in) {
     player_->update(dt);
     count();
     workOn(dt);
-    ghost_ = tool_ == Tool::Build && !holding && !menu_ ? builder_->ghost(aim(alpha_), static_cast<MaterialId>(mat_), player_->feet(1)) : std::nullopt;
+    ghost_ = tool_ == Tool::Build && !holding && !garage_->driven() && !menu_ ? builder_->ghost(aim(alpha_), static_cast<MaterialId>(mat_), player_->feet(1)) : std::nullopt;
     destruction_->maxDebris = user_.debris;
     for (const Puff& p : destruction_->takePuffs()) effects_.add(p);
     for (const auto& b : destruction_->takeBlasts()) {
@@ -374,6 +387,7 @@ void App::frame(float dt, const Input& in) {
     }
     shake_ = std::max(0.0f, shake_ - dt * 1.8f);
     showFire(dt);
+    showDriving(dt * want.timeScale);
     if (auto s = breaker_->spark(); s && dt > 0) effects_.spark(*s);
     effects_.step(dt * want.timeScale, want.gravity);
     if (dayCycle_) hour_ += dt * want.timeScale / 60.0f;                  // one game hour a minute
@@ -401,7 +415,7 @@ void App::frame(float dt, const Input& in) {
     Camera cam = player_->camera(alpha_, glm::radians(user_.fov) * 0.72f);
     if (shake_ > 0) cam.pos += cam.rot * glm::vec3(std::sin(clock_ * 71), std::sin(clock_ * 57 + 1), 0) * 0.07f * shake_ * shake_;
     effects_.collect(items_, dust_, cam.pos);
-    if (!menu_ && started_) drawTool(items_, cam);
+    if (!menu_ && started_ && !garage_->driven()) drawTool(items_, cam);
     renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_}, items_, dust_, static_cast<int>(static_cast<float>(w) * pixels), static_cast<int>(static_cast<float>(h) * pixels));
 }
 
@@ -455,8 +469,8 @@ static MeshId meshFor(ShapeKind k) {
 
 void App::collect(std::vector<DrawItem>& out, float alpha) const {
     const ObjectId held = grabber_->held();
-    const auto look = held == kNoObject && !menu_ ? grabber_->look(aim(alpha), tool_ == Tool::Gravity ? Grabber::kGunReach : Grabber::kReach) : std::nullopt;
-    const auto press = held == kNoObject && !menu_ ? pick(*physics_, aim(alpha), 3.4f) : std::nullopt;
+    const auto look = held == kNoObject && !menu_ && !garage_->driven() ? grabber_->look(aim(alpha), tool_ == Tool::Gravity ? Grabber::kGunReach : Grabber::kReach) : std::nullopt;
+    const auto press = held == kNoObject && !menu_ && !garage_->driven() ? pick(*physics_, aim(alpha), 3.4f) : std::nullopt;
     const bool scan = tool_ == Tool::Scanner && held == kNoObject;
     const float night = glm::smoothstep(0.10f, -0.02f, sunDirection().y);
     const glm::vec3 from = player_->eye(alpha);
@@ -590,7 +604,8 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
         out.push_back(d);
     }
     drawArsenal(out);
-    if (player_->bodyVisible()) drawAvatar(out, alpha);
+    drawVehicles(out, alpha);
+    if (player_->bodyVisible() && !garage_->driven()) drawAvatar(out, alpha);
 }
 
 // The tool in view, and the charges already placed.
@@ -755,7 +770,7 @@ std::string App::state() const {
       << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
       << ",\"job\":\"" << (work_.job() ? work_.job()->id : "") << "\",\"jobState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"jobTime\":" << work_.time()
       << ",\"money\":" << career_.money << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
-      << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << "}";
+      << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"vehicles\":" << garage_->vehicles().size() << "}";
     return o.str();
 }
 
@@ -798,6 +813,19 @@ void App::scene(const std::string& name) {
         const ObjectId ball = spawnAt(*physics_, 8, MaterialId::Steel, 1.0f, player_->eye(1), {0, 0, -1}, 0);
         physics_->bodies().SetLinearVelocity(physics_->get(ball)->body, {0, 1.5f, -17});
         skip(26);
+    }
+    if (name == "round" || name == "round broken") {                      // round things, whole and just broken
+        stand({9.5f, 0.05f, 9.5f}, 0, -0.30f);
+        const std::pair<int, MaterialId> things[] = {{6, MaterialId::Concrete}, {7, MaterialId::Steel}, {8, MaterialId::Stone}, {8, MaterialId::Wood}, {9, MaterialId::Stone}};
+        std::vector<ObjectId> ids;
+        for (int i = 0; i < 5; ++i) {
+            ObjectDesc d = describe(things[i].first, things[i].second, 1);
+            d.at.pos = {7.5f + float(i), d.size.y * 0.5f + 0.02f, 6.3f};
+            ids.push_back(physics_->add(d, true));
+        }
+        skip(30);
+        if (name != "round") for (ObjectId id : ids) { const glm::vec3 at = physics_->get(id)->curr.pos; destruction_->hit(id, at, {0, -1, 0}, 60000, 0.8f); }
+        skip(14);
     }
     if (name == "building" || name == "hammer" || name == "charges") stand({-2.5f, 0.05f, 7.0f}, 2.18f, 0.10f);
     if (name == "hammer") {                                               // a wall and a corner column under the hammer

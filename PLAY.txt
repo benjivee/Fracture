@@ -1,4 +1,4 @@
-FRACTURE 0.7.1 - Arsenal
+FRACTURE 0.8.0 - Vehicles
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -24,6 +24,15 @@ V .................. first or third person
 T .................. slow motion     Hold G .. rebuild everything, or start the job again
 Tab or Esc ......... menu            H ....... show FPS
 
+VEHICLES (free play)
+Look at a car and press E to get in, E again to get out. Q has a button for each of the five vehicles: you start in the seat.
+Four stand at the city gate: racer, ram truck, bulldozer, rocket truck.
+W A S D ............ drive           Shift ... more speed        Space ... brake
+Click or F ......... rockets (rocket truck)
+R .................. put it back on its wheels
+V camera, T slow motion and Hold G work as on foot.
+Light cars wreck themselves on a wall. The ram truck and the bulldozer go through it.
+
 THE TOOLS
 1 Move ....... hands, gravity gun, winch (click two points, R reels the cable in), booster (stick it on, R lights it)
 2 Break ...... sledgehammer, jackhammer (hold), cutter (hold), laser (hold, slices from far away)
@@ -45,6 +54,9 @@ Press Q and then the big button at the top, or press J. Arrow keys choose, Enter
 - Progress is kept in this browser only. Another computer, or clearing the browser data, starts from nothing.
 
 TRY THIS
+- Q, Ram truck: hold W and Shift and drive through the middle of a building.
+- Take the bulldozer along the ground floor of a house. It is slow, but walls hardly stop it.
+- Break a ball, a drum and a column with the sledgehammer: the pieces keep their round sides.
 - Tab, World, Park: set fire to the timber barn next to it. Try to save it with the extinguisher.
 - Fix the winch to a leg of the water tower and to the ground, then press R.
 - Put four boosters under a car and press R.
@@ -64,6 +76,6 @@ TRY THIS
 - Tab, Tools sets the hammer force, the power of guns and bombs, the charge size and how easily things break.
 - T for slow motion just before you press R.
 
-NOT IN THIS VERSION: no sound, no vehicles, and street lights glow but do not light the ground.
-Parked cars are things to break, not to drive. The buildings outside the walls are scenery.
+NOT IN THIS VERSION: no sound, and street lights glow but do not light the ground.
+No driving during a job. The buildings outside the walls are scenery.
 There are no stairs inside the buildings.

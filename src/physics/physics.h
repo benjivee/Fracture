@@ -49,6 +49,7 @@ struct ObjectDesc {
     bool structural = false;     // part of a building: stands still until its supports fail
     bool fast = false;           // may never pass through a wall between two steps
     bool profile = false;        // drawn as an I-beam
+    float armour = 0;            // joules a vehicle's frame soaks up in all; other things have none and just break
     float blast = 0;             // kilograms of explosive this goes off with when it is hit hard
     float light = 0;             // a lamp: glows when it is dark, while it still stands
     glm::vec3 belt{0};           // speed of a moving surface, metres a second
@@ -94,6 +95,8 @@ struct RayHit {
     float distance = 0;
 };
 
+struct Probe { ObjectId object = kNoObject; glm::vec3 point{0}, normal{0, 1, 0}; float distance = 0; };
+
 struct PhysicsSettings {
     float gravity = 9.81f;
     float timeScale = 1.0f;
@@ -107,6 +110,7 @@ float shapeVolume(ShapeKind kind, glm::vec3 size);
 class Physics {
 public:
     static constexpr float kStep = 1.0f / 60.0f;
+    static constexpr uint64_t kUnstoppable = 1;              // user data of a body that is being driven
     static constexpr int kMaxSpawned = 800;
 
     Physics();
@@ -142,6 +146,8 @@ public:
 
     std::optional<RayHit> raycast(glm::vec3 from, glm::vec3 dir, float maxDist) const;
     std::vector<RayHit> raycastAll(glm::vec3 from, glm::vec3 dir, float maxDist) const;   // everything in the way, nearest first
+    std::optional<Probe> probe(glm::vec3 from, glm::vec3 dir, float maxDist, ObjectId own) const;   // a ray that passes through everything joined to `own`
+    std::vector<std::pair<ObjectId, glm::vec3>> inside(glm::vec3 middle, glm::vec3 half, glm::quat rot, ObjectId own) const;   // what touches a box, and where, apart from `own`
     float cameraClearance(glm::vec3 from, glm::vec3 dir, float maxDist, float radius) const;
 
     const std::vector<Object>& objects() const { return objects_; }

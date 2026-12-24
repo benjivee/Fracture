@@ -1,7 +1,11 @@
-# Browser build 0.7.1 test report (2026-12-23)
+# Browser build 0.8.0 test report (2026-12-23)
 
 ## Passed
-- 64 simulation tests, 6 of them new. Every gun, bomb and power tool is used on a real building and has to do its damage: four grenades
+- 70 simulation tests, 6 of them new. Every vehicle is driven for four seconds and then into the workshop (117 parts): the racer knocks out 8,
+  a car 7, the ram truck 28, the bulldozer 36 and the rocket truck 32.
+- Balls, drums, columns, wheels and rocks break into pieces that fill their own shape, in all eight materials. Before 0.8.0 the pieces added up to a box.
+- `drive.mjs`: getting in and out, steering, braking, every vehicle from the picker, and rockets, with real key presses in Chrome.
+- Every gun, bomb and power tool is used on a real building and has to do its damage: four grenades
   break 38 of the workshop's 117 parts, four rockets 52, one timed bomb 116. The barn burns down when left alone and loses nothing when the
   extinguisher comes in time. Brick does not burn. A robot player still wins every job and challenge with three stars.
 - `cover.mjs`: the start screen is gone for good once the game runs, and only comes back if the game stops with an error.
@@ -24,4 +28,5 @@
 - Buildings have no stairs inside. The buildings beyond the walls and the crane frame cannot be broken.
 - Fire burns timber only, and big explosions have a hitch: the slowest single step measured was 53 ms.
 - At most 140 parts burn at the same time.
-- Rebar, sound and driving do not exist yet.
+- Vehicles cannot be used during jobs, and at most 12 can be brought in at once.
+- Rebar and sound do not exist yet.

@@ -1,5 +1,6 @@
 // The city east of the Industrial District: nine blocks of 44 m between four avenues and three streets.
 #include "game/city_buildings.h"
+#include "game/garage.h"
 #include "game/district.h"
 #include "game/structures.h"
 #include <algorithm>

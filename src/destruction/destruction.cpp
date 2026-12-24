@@ -292,7 +292,7 @@ void Destruction::raze(int s, float share) {
 }
 std::vector<int> Destruction::missing() const {
     std::vector<int> n(sites_.size(), 0);
-    for (size_t i = 0; i < plans_.size(); ++i) n[size_t(plans_[i].site)] += !whole(static_cast<int>(i));
+    for (size_t i = 0; i < plans_.size(); ++i) if (plans_[i].site >= 0) n[size_t(plans_[i].site)] += !whole(static_cast<int>(i));
     return n;
 }
 int Destruction::siteOf(ObjectId id) const { const int p = partOf(id); return p >= 0 ? parts_[size_t(p)].site : -1; }
@@ -671,6 +671,7 @@ float Destruction::capacity(const Object& o) const {
 float Destruction::wear(ObjectId id) const {
     const Object& o = physics_.objects()[id];
     if (o.damage <= 0) return 0;
+    if (o.desc.armour > 0) return std::min(1.0f, o.damage / o.desc.armour);
     return std::clamp(o.damage / capacity(o), 0.0f, 1.0f);
 }
 
@@ -739,11 +740,10 @@ std::vector<Destruction::Piece> Destruction::cutUp(const Object& o, uint32_t see
         }
         return out;
     }
-    glm::vec3 size = o.desc.size;
-    const bool round = o.desc.shape != ShapeKind::Box;
-    if (round) size *= o.desc.shape == ShapeKind::Cylinder || o.desc.shape == ShapeKind::Barrel ? glm::vec3(0.80f, 0.98f, 0.80f) : glm::vec3(0.74f);
-    if (o.desc.shape == ShapeKind::Cell) size = extentOf(o) * 0.70f;
-    const Cut cut = chooseCut(o.desc.mat, size, seed, o.desc.shape == ShapeKind::Cell);
+    Cut cut;
+    if (o.desc.shape != ShapeKind::Cell) cut = chooseCut(o.desc.mat, o.desc.shape, o.desc.size, seed);
+    else if (const Pattern* own = cellMesh(o.desc.cell).pieces) { cut.pattern = own; cut.size = o.desc.size; }
+    else cut = chooseCut(o.desc.mat, ShapeKind::Cell, extentOf(o) * 0.70f, seed, true);
     for (const Cell& c : cut.pattern->cells) {
         Piece p;
         p.desc = base;
@@ -961,6 +961,7 @@ float Destruction::take(ObjectId id, float energy, glm::vec3 at, glm::vec3 dir, 
     if (!o || (!o->desc.dynamic && !o->desc.structural)) return 0;         // scenery does not break
     const int p = partOf(id);
     if (p >= 0 && parts_[size_t(p)].anchored) return 0;
+    if (o->desc.armour > 0) { o->damage += energy * energyScale; return 0; }  // the garage watches this
     if (o->desc.blast > 0) {                                               // a full drum: a hard knock sets it off
         if (energy * energyScale > 2500 && std::none_of(fuses_.begin(), fuses_.end(), [&](auto& f) { return f.second == id; })) fuses_.push_back({6 + static_cast<int>(random() * 12), id});
         return 0;
@@ -1100,6 +1101,22 @@ void Destruction::erase(ObjectId id) {
     remove(id);
     release();
     splitBodies();
+}
+
+void Destruction::brace(ObjectId id, float times) {
+    for (ObjectId m : physics_.bodyMembers(id))
+        if (const int p = partOf(m); p >= 0)
+            for (int j : parts_[size_t(p)].joints)
+                if (joints_[size_t(j)].a == p) joints_[size_t(j)].g.parting *= times;
+}
+
+void Destruction::adopt(ObjectId id) {
+    for (ObjectId m : physics_.bodyMembers(id)) {
+        const int p = partOf(m);
+        if (p < 0 || parts_[size_t(p)].plan < 0) continue;
+        PlanPart& k = plans_[size_t(parts_[size_t(p)].plan)];
+        if (k.site >= 0 && k.live == m) { --sites_[size_t(k.site)].planned; k.site = -1; }
+    }
 }
 
 void Destruction::remove(ObjectId id) {

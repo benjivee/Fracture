@@ -295,31 +295,4 @@ void addBillboard(Destruction& d, glm::vec3 at, float front, glm::vec3 paint) {
     for (int i = 0; i < 2; ++i) for (int q = 0; q < 2; ++q) k.painted("Billboard", {half(i) * 4, 4.2f + 1.5f * half(q) + 0.75f, -0.16f}, {4, 1.5f, 0.10f}, M::Wood, q ? paint : paint * 0.72f);
     k.painted("Billboard", {0, 4.95f, -0.23f}, {5.6f, 0.5f, 0.05f}, M::Plastic, {0.85f, 0.83f, 0.76f}, 0.1f);
 }
-
-void addCar(Destruction& d, glm::vec3 at, bool alongX, glm::vec3 paint) {
-    Kit k{d, at};
-    auto turn = [&](glm::vec3 v) { return alongX ? v : glm::vec3(v.z, v.y, v.x); };
-    auto put = [&](const char* name, glm::vec3 p, glm::vec3 s, M m, glm::vec3 tint, float fill = 1) {
-        ObjectDesc o = Kit::desc(name, at + turn(p), turn(s), m);
-        o.surface = static_cast<int>(Surface::PaintedSmooth);
-        o.tint = tint;
-        o.fill = fill;
-        return o;
-    };
-    ObjectDesc chassis = put("Car", {0, 0.51f, 0}, {3.9f, 0.32f, 1.40f}, M::Steel, kDark, 0.045f);
-    chassis.blast = 0.7f;                                    // the tank
-    k.add(chassis);
-    k.add(put("Car body", {0, 0.86f, 0}, {4.3f, 0.38f, 1.80f}, M::Steel, paint, 0.015f));
-    k.add(put("Car windows", {-0.25f, 1.27f, 0}, {2.3f, 0.44f, 1.56f}, M::Glass, {0.05f, 0.07f, 0.09f}, 0.05f));
-    k.add(put("Car roof", {-0.25f, 1.53f, 0}, {2.1f, 0.08f, 1.52f}, M::Steel, paint, 0.10f));
-    k.add(put("Car light", {2.17f, 0.90f, 0}, {0.04f, 0.13f, 1.6f}, M::Plastic, {0.90f, 0.88f, 0.80f}));
-    k.add(put("Car light", {-2.17f, 0.90f, 0}, {0.04f, 0.13f, 1.6f}, M::Plastic, {0.60f, 0.03f, 0.02f}));
-    for (float x : {-1.32f, 1.32f}) for (float z : {-0.81f, 0.81f}) {
-        ObjectDesc w = Kit::desc("Wheel", at + turn({x, 0.332f, z}), {0.66f, 0.22f, 0.66f}, M::Rubber);
-        w.shape = ShapeKind::Cylinder;
-        w.fill = 0.35f;
-        w.at.rot = glm::angleAxis(1.5707963f, alongX ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1));
-        k.add(w);
-    }
-}
 } // namespace fr

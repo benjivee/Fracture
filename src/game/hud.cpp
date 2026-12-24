@@ -120,12 +120,25 @@ void App::drawTools() {
     row(sz.y - 56, low, s, [&](int i) { const auto& t = sets[static_cast<size_t>(i)].tools; return std::any_of(t.begin(), t.end(), [&](Tool k) { return work_.allows(k); }); });
 }
 
+// The list of keys in the lower right corner.
+void App::keyList(const char* keys, float low) {
+    ImDrawList* d = ImGui::GetBackgroundDrawList();
+    const ImVec2 sz = ImGui::GetIO().DisplaySize, ks = font_->CalcTextSizeA(14, 9999, 0, keys);
+    d->AddRectFilled({sz.x - ks.x - 48, sz.y - low - ks.y - 16}, {sz.x - 24, sz.y - low}, col(kPanel, 0.62f), 7);
+    d->AddText(font_, 14, {sz.x - ks.x - 36, sz.y - low - ks.y - 8}, col(kInk, 0.85f), keys);
+}
+
 void App::drawHud(float) {
     ImDrawList* d = ImGui::GetBackgroundDrawList();
     const ImVec2 sz = ImGui::GetIO().DisplaySize, mid(sz.x * 0.5f, sz.y * 0.5f);
     const float line = 17;
 
-    if (!menu_) {
+    if (!menu_ && garage_->driven()) {
+        drawDriving();
+        if (sz.x > 760) keyList("E  get out\nV  camera\nT  slow motion\nR  put upright\nTab  menu", 24);
+        if (sz.x > 760 && sz.y > 420 && user_.showMap) drawMap();
+        if (slow_) centred(d, font_, 16, {mid.x, 24.0f}, col(kAccent), "SLOW MOTION");
+    } else if (!menu_) {
         const ObjectId held = grabber_->held();
         const auto look = held == kNoObject ? grabber_->look(aim(alpha_), tool_ == Tool::Gravity ? Grabber::kGunReach : Grabber::kReach) : std::nullopt;
         const auto near = held == kNoObject ? pick(*physics_, aim(alpha_), 3.4f) : std::nullopt;
@@ -136,7 +149,8 @@ void App::drawHud(float) {
             d->AddCircleFilled(mid, hot ? 3.0f : 1.7f, hot ? col(kAccent) : col(kInk, 0.95f), 20);
             if (hot) d->AddCircle(mid, 11, col(kAccent, 0.9f), 32, 1.6f);
         }
-        const Object* o = physics_->get(hot ? look->object : held);
+        const ObjectId car = held == kNoObject && !press && !work_.active() ? ownVehicle(aim(alpha_)) : kNoObject;
+        const Object* o = car != kNoObject ? nullptr : physics_->get(hot ? look->object : held);
         if (o) {
             const std::string name = objectName(o->desc);
             const float y = held == kNoObject ? mid.y + 24 : sz.y - 156;
@@ -153,6 +167,10 @@ void App::drawHud(float) {
             if (!under.empty()) centred(d, font_, 15, {mid.x, mid.y + 48}, col(kQuiet), under);
         };
         if (press) note(press, "");
+        else if (car != kNoObject) {
+            const std::string_view name = physics_->objects()[car].desc.name;
+            note(std::string(name == "Truck" ? "Ram truck" : name), "E  get in and drive");
+        }
         else if (tool_ == Tool::Scanner && !o) {
             if (const auto part = pick(*physics_, aim(alpha_), 60); part && destruction_->isStanding(part->object)) {
                 const Object& q = physics_->objects()[part->object];
@@ -190,12 +208,8 @@ void App::drawHud(float) {
             d->PathStroke(col(kAccent), 4.0f);
         }
         const char* keys = work_.active() ? "Q  tools, leave job\nV  camera\nT  slow motion\nHold G  start again\nTab  menu" : "Q  tools, objects, jobs\nV  camera\nT  slow motion\nHold G  rebuild\nTab  menu";
-        const ImVec2 ks = font_->CalcTextSizeA(14, 9999, 0, keys);
         const float low = sz.x > 1180 ? 24.0f : 102.0f;         // above the two rows of tools on a narrow window
-        if (sz.x > 760) {
-            d->AddRectFilled({sz.x - ks.x - 48, sz.y - low - ks.y - 16}, {sz.x - 24, sz.y - low}, col(kPanel, 0.62f), 7);
-            d->AddText(font_, 14, {sz.x - ks.x - 36, sz.y - low - ks.y - 8}, col(kInk, 0.85f), keys);
-        }
+        if (sz.x > 760) keyList(keys, low);
         drawTools();
         if (sz.x > 760 && sz.y > 420 && user_.showMap) drawMap();
         drawJob();
@@ -249,6 +263,20 @@ void App::drawPicker() {
                 if (tool_ != Tool::Build) setMenu(false);     // the builder still needs a piece
             }
             ImGui::EndDisabled();
+        }
+        ImGui::EndGroup();
+        bottom = std::max(bottom, ImGui::GetCursorPosY());
+    }
+    // The space under the short lists on the right holds the vehicles. A small window gives them rows of their own.
+    if (!work_.active()) {
+        const bool wide = columns == static_cast<int>(sets.size());
+        const float x = left + (wide ? 4 * (cell + 8) : 0), room = wide ? 2 * cell + 8 : full, w = (room - 16) / 3;
+        ImGui::SetCursorPos({x, wide ? top + (bottom - top) * 0.60f : bottom + 6});
+        ImGui::BeginGroup();
+        ImGui::TextColored(kQuiet, "Vehicles: get in a new one");
+        for (int i = 0; i < static_cast<int>(VehicleKind::Count); ++i) {
+            if (i % 3) ImGui::SameLine(0, 8);
+            if (choice(vehicleModel(static_cast<VehicleKind>(i)).name, false, {w, 0})) { setMenu(false); bring(static_cast<VehicleKind>(i)); }
         }
         ImGui::EndGroup();
         bottom = std::max(bottom, ImGui::GetCursorPosY());
@@ -475,9 +503,9 @@ void App::drawMenu() {
         title("CONTROLS");
         const std::pair<const char*, const char*> keys[] = {
             {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"C", "Crouch"}, {"Space", "Jump"},
-            {"V", "First or third person"}, {"E", "Pick up, drop, press a button"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, and the job board"}, {"Scroll", "Next tool of the set, or distance"},
+            {"V", "First or third person"}, {"E", "Pick up, drop, press a button, get in and out"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, and the job board"}, {"Scroll", "Next tool of the set, or distance"},
             {"1 to 6", "A set of tools. Again: the next one"}, {"R", "Set off charges, boosters, winches. Turn a piece"}, {"Hold R + look", "Rotate what you hold"}, {"Z", "Spawn"}, {"X", "Delete an object or a part"},
-            {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the job again"}, {"H", "Show or hide FPS"}, {"Tab, M or Esc", "Menu"}};
+            {"While driving", "W A S D, Shift boost, Space brake, R upright"}, {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the job again"}, {"H", "Show or hide FPS"}, {"Tab, M or Esc", "Menu"}};
         for (const auto& [k, v] : keys) {
             ImGui::TextColored(kAccent, "%s", k);
             ImGui::SameLine(170);

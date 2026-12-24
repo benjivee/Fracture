@@ -5,11 +5,15 @@ This version has an industrial district and a city: 27 buildings that stand beca
 with cars, trees and street lights between them.
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
 
+Five vehicles can be driven: a racer, the parked cars, a ram truck, a bulldozer and a rocket truck. They go through walls, as far as their weight and steel allow.
+
 There are 23 tools: from hammer, jackhammer, cutter and laser to guns, rockets, bombs, boosters, a winch and a flamethrower. Timber burns and the fire spreads.
 
 A job board adds 18 demolition contracts and 5 challenges with stars, money, research and awards. Free play stays open next to it.
 
 ![The city](docs/pictures/city.jpg)
+
+![Vehicles at the city gate](docs/pictures/vehicles.jpg)
 
 ![An air strike on the workshop](docs/pictures/strike.jpg)
 
@@ -48,7 +52,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/srv.mjs &
     node tests/browser/play.mjs
 
-`arms.mjs` fires every new tool, `career.mjs` plays jobs, `city.mjs` plays through the city, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
+`drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `career.mjs` plays jobs, `city.mjs` plays through the city, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
 `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
@@ -63,7 +67,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/destruction` | What breaks, how it breaks, what falls, and fire |
 | `src/player` | Walking, jumping, crouching, both cameras |
 | `src/tools` | `toolbox` lists the tools and their sets, `arsenal` has guns, rockets, bombs, boosters, winch, laser and flames, `breaker` the hammer, charges and cutter |
-| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of jobs, research and awards, `work` runs a job, `board` shows them |
+| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of jobs, research and awards, `work` runs a job, `board` shows them. `garage` has the vehicles, `driving` puts the player in them |
 | `src/render` | WebGL 2 renderer |
 | `shaders` | Lighting, sky, generated material textures |
 | `tests` | Simulation tests; `tests/browser` plays the page |

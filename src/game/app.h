@@ -3,6 +3,7 @@
 #include "game/yard.h"
 #include "platform/input.h"
 #include "game/district.h"
+#include "game/garage.h"
 #include "game/effects.h"
 #include "game/work.h"
 #include "render/renderer.h"
@@ -76,6 +77,17 @@ private:
     void drawResult();
     void drawJob();                              // the panel at the top of the screen
     void drawJobPicker(float full);
+    // driving.cpp
+    bool board(ObjectId part);                   // gets into the vehicle this belongs to
+    void getOut();
+    void bring(VehicleKind k);                   // puts a new vehicle in front of the player
+    void parkVehicles();
+    void driveInput(const Input& in, float dt);  // once a frame, in place of the tools
+    void seat();                                 // every physics step, after it
+    void showDriving(float dt);
+    void drawVehicles(std::vector<DrawItem>& out, float alpha) const;
+    void drawDriving();                          // the panel with speed and condition
+    ObjectId ownVehicle(const Grabber::Aim& now) const;   // a vehicle within reach
     // hud.cpp
     void styleUi();
     void drawHud(float dt);
@@ -84,6 +96,7 @@ private:
     static constexpr float kResetHold = 0.8f;
     void drawMap();
     void drawTools();
+    void keyList(const char* keys, float low);
     void useTool(const Grabber::Aim& now);
     void take(Tool t);                           // puts a tool in the hand
     bool takeSet(int set);                       // a number key: the set, or the next tool of the set in hand
@@ -105,8 +118,11 @@ private:
     std::unique_ptr<Mender> mender_;
     std::unique_ptr<Fire> fire_;
     std::unique_ptr<Arsenal> arsenal_;
+    std::unique_ptr<Garage> garage_;
     std::array<Tool, 8> lastOf_{};              // the tool last used of each set
-    float shake_ = 0;
+    float shake_ = 0, lookedAt_ = 0;            // lookedAt_: when the player last turned the camera
+    ObjectId boardSoon_ = kNoObject;            // a vehicle just put down, to get into
+    bool onFoot3_ = false;                       // the view to go back to after driving
     std::optional<Builder::Ghost> ghost_;
     std::vector<int> whole_;                     // per building: parts still as they were built
     int near_ = -1, recount_ = 0;                // the building the player is at
@@ -131,7 +147,7 @@ private:
     bool acted_ = false, kept_ = true, enter_ = false, scrollTo_ = false, sure_ = false;     // enter_: Enter was pressed on the board
     float workTime_ = 0, sinceCrane_ = 1e9f, boardTime_ = 0;
     float fuseGap_ = 0.09f;
-    int built_ = 0, gatehouse_ = -1, cars_ = -1, carParts_ = 0;
+    int built_ = 0, gatehouse_ = -1, cars_ = -1, parkedCars_ = 0;
     std::vector<int> lowest_;                    // per building: the fewest whole parts since the last rebuild
     std::vector<ObjectId> pumps_;
     std::vector<std::pair<float, int>> losses_;  // when, and how many parts were gone

@@ -26,6 +26,11 @@ public:
     void look(float yawDelta, float pitchDelta);
     void step(const MoveInput& in);                    // one fixed physics step
     void update(float dt);                             // smooth camera values, every frame
+    // In a vehicle: the camera hangs behind it or looks out of its cab, and the body on foot is put away.
+    struct Ride { Transform prev, curr; glm::vec3 eye; float back, up; };
+    void mount(const Ride& r);
+    void dismount() { ride_.reset(); }
+    bool riding() const { return ride_.has_value(); }
     void toggleView() { third_ = !third_; }
     void setThirdPerson(bool v) { third_ = v; view_ = v ? 1.0f : 0.0f; }
 
@@ -47,6 +52,7 @@ private:
     Physics& physics_;
     JPH::Ref<JPH::CharacterVirtual> body_;
     JPH::RefConst<JPH::Shape> stand_, crouch_;
+    std::optional<Ride> ride_;
     glm::vec3 prev_{0}, curr_{0};
     float yaw_ = 0, pitch_ = 0, bodyYaw_ = 0, stride_ = 0;
     float view_ = 0, crouchBlend_ = 0;
