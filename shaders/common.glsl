@@ -12,8 +12,13 @@ layout(std140) uniform Frame {
     vec4 screen;        // render width, height, 1/width, 1/height
     vec4 opts;          // x ambient occlusion on, y bloom strength, z time, w shadow map size
     vec4 sh[9];         // sky light as spherical harmonics
+    vec4 cloud;         // rgb light of a closed cloud layer, w how closed it is
+    vec4 air;           // x fog, extra haze per metre; y how wet, z how white the ground is; w clouds, 0 to 1
+    vec4 weather;       // x light of lightning, y rain, z snow, w how heavy the clouds are
+    vec4 wind;          // xyz velocity of the rain
+    vec4 fall;          // xyz how far the rain has come
 } F;
-uniform sampler2DArrayShadow shadowMap;
+uniform sampler2DArrayShadow shadowMap;  // three for the sun, and one seen from straight above for the rain
 uniform sampler2DArray albedoTex;  // rgb colour, a height
 uniform sampler2DArray detailTex;  // xy normal, z roughness, w cavity
 uniform sampler2D skyTex;
@@ -26,6 +31,11 @@ uniform sampler2D cloudTex;
 uniform sampler2D noiseTex;
 uniform ivec4 Pi;               // small per-pass numbers
 
+// How much of the way to something is lost in extra fog, which lies low: the towers stand out of it.
+float fogOver(vec3 ray) {
+    float len = length(ray), y0 = F.cam.y * 0.022, y1 = (F.cam.y + ray.y) * 0.022, dy = y1 - y0;
+    return 1.0 - exp(-len * F.air.x * (abs(dy) < 0.002 ? exp(-max(y0, 0.0)) : (exp(-y0) - exp(-y1)) / dy));
+}
 vec3 rotate(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 vec2 skyUV(vec3 d) { return vec2(atan(d.z, d.x) / (2.0 * PI) + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI); }
 vec3 skyDir(vec2 uv) {

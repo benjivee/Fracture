@@ -23,7 +23,7 @@ constexpr float kNear = 0.06f, kFar = 600.0f;
 struct GpuInstance { glm::vec4 rot, pos, size, tint, misc; };
 struct GpuFrame {
     glm::mat4 viewProj, invViewProj, shadow[4];
-    glm::vec4 splits, texel, cam, camFwd, sun, sunColor, screen, opts, sh[9];
+    glm::vec4 splits, texel, cam, camFwd, sun, sunColor, screen, opts, sh[9], cloud, air, weather, wind, fall;
 };
 // Every texture keeps its own slot, so passes never have to bind anything twice.
 enum Slot { Shadow, Albedo, Detail, Sky, Depth, Normal, Ao, Hdr, Bloom, Cloud, Noise, Src };
@@ -195,6 +195,7 @@ float Renderer::prepare() {
         pBloom_ = program(quad, glsl_bloom_frag);
         pFinal_ = program(quad, glsl_final_frag);
         pDust_ = program(glsl_dust_vert, glsl_dust_frag);
+        pRain_ = program(glsl_rain_vert, glsl_rain_frag);
         makeShadowMap();
     } else return 1;
     ++step_;
@@ -202,15 +203,15 @@ float Renderer::prepare() {
 }
 
 void Renderer::makeShadowMap() {
-    if (shadow_) { glDeleteTextures(1, &shadow_); glDeleteFramebuffers(kCascades, shadowFbo_); }
+    if (shadow_) { glDeleteTextures(1, &shadow_); glDeleteFramebuffers(kMaps, shadowFbo_); }
     glGenTextures(1, &shadow_);
     bind(Shadow, GL_TEXTURE_2D_ARRAY, shadow_);
-    glTexStorage3D(GL_TEXTURE_2D_ARRAY, 1, GL_DEPTH_COMPONENT24, set_.shadowSize, set_.shadowSize, kCascades);
+    glTexStorage3D(GL_TEXTURE_2D_ARRAY, 1, GL_DEPTH_COMPONENT24, set_.shadowSize, set_.shadowSize, kMaps);
     filter(GL_TEXTURE_2D_ARRAY, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
-    glGenFramebuffers(kCascades, shadowFbo_);
-    for (int c = 0; c < kCascades; ++c) {
+    glGenFramebuffers(kMaps, shadowFbo_);
+    for (int c = 0; c < kMaps; ++c) {
         glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_[c]);
         glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, shadow_, 0, c);
         const GLenum none = GL_NONE;
@@ -335,6 +336,16 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     proj[2][2] = -(kFar + kNear) / (kFar - kNear);
     proj[2][3] = -1;
     proj[3][2] = -2 * kFar * kNear / (kFar - kNear);
+    // Clouds take the sunlight and give back a grey, even light from above. The sky itself is painted anew in small steps.
+    const FrameView::Sky& sky = v.sky;
+    const float closed = glm::smoothstep(0.25f, 0.95f, sky.cover), sunny = 1 - 0.93f * closed;
+    const glm::vec3 grey(0.2126f, 0.7152f, 0.0722f), skyMean = sh_[0] * 0.282095f / 3.14159265f, sunMean = sunColor_ * std::max(v.sunDir.y, 0.0f) / 3.14159265f;
+    const glm::vec3 under = glm::mix(glm::vec3(glm::dot(skyMean + sunMean, grey)), skyMean + sunMean, 0.35f) * glm::vec3(0.96f, 1.0f, 1.06f) * 0.62f * (1 - 0.62f * sky.dark);
+    clouds_ = {under, closed};
+    if (std::abs(sky.cover - bakedCover_) > 0.05f || std::abs(sky.dark - bakedDark_) > 0.08f || (sky.cover != bakedCover_ && sky.cover == 0)) skyDirty_ = true;
+    if (skyDirty_) { bakedCover_ = sky.cover; bakedDark_ = sky.dark; }
+    const float even[9] = {0.282095f * 12.5663706f, 0.488603f * 2.0f, 0, 0, 0, 0, 0, 0, 0};        // equal from all sides, and more from above
+    const float spread0 = 3.14159265f, spread1 = 2.094395f, exposure = exposure_ * (1 + 0.18f * closed) * (1 - 0.38f * sky.dark);
     const glm::mat4 view = glm::mat4_cast(glm::inverse(v.camRot)) * glm::translate(glm::mat4(1), -v.camPos);
     GpuFrame g{};
     g.viewProj = proj * view;
@@ -343,15 +354,24 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     g.cam = {v.camPos, kNear};
     g.camFwd = {fwd, kFar};
     g.sun = {v.sunDir, 0};
-    g.sunColor = {sunColor_, exposure_ * set_.brightness};
+    g.sunColor = {sunColor_ * sunny, exposure * set_.brightness};
     g.screen = {rw_, rh_, 1.0f / static_cast<float>(rw_), 1.0f / static_cast<float>(rh_)};
     g.opts = {set_.ambientOcclusion ? 1 : 0, set_.bloom, v.time, set_.shadowSize};
-    for (int i = 0; i < 9; ++i) g.sh[i] = {sh_[i], 0};
+    for (int i = 0; i < 9; ++i) g.sh[i] = {glm::mix(sh_[i], under * even[i] * (i ? spread1 : spread0) * 0.92f, closed), 0};
+    const float step = std::clamp(v.time - lastTime_, 0.0f, 0.1f);
+    lastTime_ = v.time;
+    const glm::vec3 drop = sky.snow > sky.rain ? glm::vec3(sky.wind.x * 0.6f, -1.6f, sky.wind.z * 0.6f) : glm::vec3(sky.wind.x * 0.55f, -11.0f, sky.wind.z * 0.55f);
+    fall_ = glm::mod(fall_ + drop * step, glm::vec3(26, 16, 26));              // the size of the box in rain.vert
+    g.cloud = clouds_;
+    g.air = {0.045f * std::pow(sky.fog, 1.6f), sky.wet, sky.white, sky.cover};
+    g.weather = {sky.flash * 1.6f / exposure, sky.rain, sky.snow, sky.dark};
+    g.wind = {drop, 0};
+    g.fall = {fall_, 0};
 
     // Three shadow maps: sharp near the camera, coarser further away. The far ones are redrawn less often.
     const float ends[kCascades] = {8.0f, 24.0f, 75.0f};
     const float tx = std::tan(v.fovY * 0.5f) * aspect, ty = std::tan(v.fovY * 0.5f);
-    bool fresh[kCascades];
+    bool fresh[kMaps];
     for (int c = 0; c < kCascades; ++c) {
         fresh[c] = frame_ == 0 || c == 0 || (c == 1 ? frame_ % 2 == 0 : frame_ % 4 == 1);
         if (fresh[c]) {
@@ -373,6 +393,21 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         g.splits[c] = ends[c];
         g.texel[c] = cascadeTexel_[c];
     }
+    // Where the sky can be seen from, for rain and snow: a map from straight above, a few times a second.
+    const bool weathered = sky.wet + sky.white + sky.rain + sky.snow > 0;
+    fresh[3] = weathered && (frame_ % 16 == 3 || !rained_);
+    rained_ = weathered;
+    if (fresh[3]) {
+        const float radius = 48, texel = 2 * radius / static_cast<float>(set_.shadowSize);
+        const glm::mat4 lv = glm::lookAt(glm::vec3(0, 1, 0), glm::vec3(0), glm::vec3(0, 0, 1));
+        glm::vec3 lc = glm::vec3(lv * glm::vec4(v.camPos + glm::normalize(glm::vec3(fwd.x, 0.001f, fwd.z)) * 26.0f, 1));
+        lc.x = std::floor(lc.x / texel) * texel;
+        lc.y = std::floor(lc.y / texel) * texel;
+        cascade_[3] = glm::ortho(lc.x - radius, lc.x + radius, lc.y - radius, lc.y + radius, -200.0f, 30.0f) * lv;
+        cascadeTexel_[3] = texel;
+        cascadeRadius_[3] = radius;
+    }
+    g.shadow[3] = cascade_[3];
     glBindBuffer(GL_UNIFORM_BUFFER, uniforms_);
     glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof g, &g);
 
@@ -403,15 +438,15 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     byMesh.resize(ranges_.size());
     for (auto& l : byMesh) l.clear();
     auto shape = [](const DrawItem& d) { return d.cell >= 0 ? static_cast<size_t>(MeshId::Count) + static_cast<size_t>(d.cell) : static_cast<size_t>(d.mesh); };
-    std::vector<Batch> casters[kCascades], solid, glass;
+    std::vector<Batch> casters[kMaps], solid, glass;
     std::vector<const DrawItem*> clear;
     stats_ = {0, static_cast<int>(items.size())};
     for (const DrawItem& d : items) {
         if (!d.glass) byMesh[shape(d)].push_back(&d);
         else if (visible(d) && seen(d)) clear.push_back(&d);
     }
-    for (int stage = 0; stage <= kCascades; ++stage) {
-        const bool picture = stage == kCascades;
+    for (int stage = 0; stage <= kMaps; ++stage) {
+        const bool picture = stage == kMaps;
         if (!picture && !fresh[stage]) continue;
         // Boxes, nearly everything here, lose their rounded edges in shadows and where those would be thinner than a pixel.
         // In the picture the nearest come first, so that the graphics chip does not work on what they hide.
@@ -461,7 +496,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
 
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
-    for (int c = 0; c < kCascades; ++c) {
+    for (int c = 0; c < kMaps; ++c) {
         if (!fresh[c]) continue;
         glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_[c]);
         glViewport(0, 0, set_.shadowSize, set_.shadowSize);
@@ -469,7 +504,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         use(pDepth_, {c, 0, 0, 0});
         glBindVertexArray(meshVao_);
         glBindBuffer(GL_ARRAY_BUFFER, instances_);
-        if (v.sunDir.y > -0.05f) drawBatches(casters[c]);
+        if (v.sunDir.y > -0.05f || c == 3) drawBatches(casters[c]);
     }
     glEnable(GL_CULL_FACE);
     if (set_.ambientOcclusion) {
@@ -519,6 +554,14 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         glBindBuffer(GL_ARRAY_BUFFER, dustData_);
         glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(dust.size() * sizeof(Dust)), dust.data(), GL_STREAM_DRAW);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(dust.size()));
+        glDisable(GL_BLEND);
+    }
+    if (const float most = std::max(sky.rain, sky.snow); most > 0.02f) {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        use(pRain_, {0, 0, sky.snow > sky.rain, 0});
+        glBindVertexArray(emptyVao_);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(most * 2600));
         glDisable(GL_BLEND);
     }
     glDepthMask(GL_TRUE);

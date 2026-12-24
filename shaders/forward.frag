@@ -133,6 +133,30 @@ void main() {
         else { albedo *= 1.0 - 0.82 * crack; metal *= 1.0 - crack; rough = mix(rough, 1.0, crack); }
     }
     float ao = det.w;
+    // Rain and snow lie only where the sky can be seen from: a depth map from straight above tells.
+    if (F.air.y + F.air.z > 0.0 && !glass) {
+        vec4 q = F.shadow[3] * vec4(vWorld + geoN * 0.18 + vec3(0.0, 0.10, 0.0), 1.0);
+        float open = any(greaterThan(abs(q.xy), vec2(0.98))) ? 1.0 : texture(shadowMap, vec4(q.xy * 0.5 + 0.5, 3.0, q.z * 0.5 + 0.5));
+        float flatUp = smoothstep(0.85, 0.98, geoN.y), wet = F.air.y * open * (0.55 + 0.45 * flatUp);
+        albedo *= 1.0 - 0.45 * wet * (1.0 - metal);
+        rough = mix(rough, min(rough, 0.32), wet);
+        // Water stands in the low spots.
+        float pool = smoothstep(0.50, 0.60, texture(noiseTex, vWorld.xz * 0.037).r * 0.7 + broad * 0.3 + 0.10 * (F.air.y - 1.0)) * flatUp * wet * step(vWorld.y, 0.6);
+        if (pool > 0.0) {
+            vec2 r = vec2(texture(noiseTex, vWorld.xz * 0.9 + vec2(F.opts.z * 0.9, 0.0)).r - texture(noiseTex, vWorld.xz * 0.9 - vec2(F.opts.z * 1.1, 0.3)).r,
+                          texture(noiseTex, vWorld.zx * 0.8 + vec2(0.0, F.opts.z)).r - texture(noiseTex, vWorld.zx * 0.8 - vec2(0.4, F.opts.z)).r);
+            N = normalize(mix(N, geoN + vec3(r.x, 0.0, r.y) * (0.015 + 0.10 * F.weather.y), pool));
+            rough = mix(rough, 0.06, pool);
+            albedo *= 1.0 - 0.45 * pool;
+        }
+        float lies = F.air.z * open * smoothstep(0.35, 0.75, N.y);
+        lies *= smoothstep(1.0 - F.air.z, 1.35 - F.air.z, texture(noiseTex, vWorld.xz * 0.21 + vWorld.y * 0.1).r * 0.6 + 0.4 * alb.a + 0.25);
+        albedo = mix(albedo, vec3(0.80, 0.83, 0.88), lies);
+        rough = mix(rough, 0.92, lies);
+        metal *= 1.0 - lies;
+        ao = mix(ao, 1.0, lies);
+        N = normalize(mix(N, geoN, lies * 0.6));
+    }
     if (F.opts.x > 0.5 && !glass) ao *= texture(aoTex, gl_FragCoord.xy * F.screen.zw).r;
 
     vec3 L = F.sun.xyz, H = normalize(L + V);
@@ -151,6 +175,7 @@ void main() {
     // Light from the sky, plus a little bounced off sunlit ground.
     vec3 bounce = vec3(0.17, 0.155, 0.13) * F.sunColor.rgb * max(L.y, 0.0) / PI * max(0.0, 0.5 - 0.5 * N.y) * 0.55;
     c += diffuse * (skyLight(N) / PI + bounce) * ao;
+    c += diffuse * vec3(0.7, 0.8, 1.0) * F.weather.x * (0.55 + 0.45 * N.y) * ao;
     vec3 R = reflect(-V, N);
     vec2 env = clamp(1.0 - rough * vec2(1.0, 0.62), 0.0, 1.0);
     vec3 Fe = f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - NoV, 5.0);
@@ -166,6 +191,10 @@ void main() {
     float fog = 1.0 - exp(-dist * 0.0016 * exp(-max(0.0, 0.5 * (vWorld.y + F.cam.y)) * 0.03));
     vec3 fd = normalize(vec3(ray.x, abs(ray.y) * 0.3 + dist * 0.04, ray.z));
     vec3 fogColor = textureLod(skyTex, skyUV(fd), 2.5).rgb;
+    if (F.air.x > 0.0) {
+        fogColor += vec3(0.35, 0.4, 0.5) * F.weather.x;
+        fog = 1.0 - (1.0 - fog) * (1.0 - fogOver(ray));
+    }
     float alpha = 1.0;
     if (glass) {
         float fres = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);

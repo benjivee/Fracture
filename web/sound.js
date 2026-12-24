@@ -74,6 +74,8 @@ var FractureSound = (() => {
     Award: [1, () => { const o = silence(1.5); [659, 831, 988, 1319].forEach((f, i) => { ring(o, i * 0.09, f, 0.24, 0.5); ring(o, i * 0.09, f * 2, 0.12, 0.14); }); return finish(o, 0.5); }],
     Lost: [1, () => { const o = silence(1.3); [392, 330, 262].forEach((f, i) => { ring(o, i * 0.17, f, 0.22, 0.5); ring(o, i * 0.17, f * 2, 0.1, 0.1); }); return finish(o, 0.5); }],
     Whistle: [1, () => { const o = silence(1.9); let p = 0; each(o, 0, 1.9, t => { p += TAU * (1500 - 560 * t) / R; return (Math.sin(p) + 0.15 * white()) * Math.min(1, t * 1.2) * 0.6; }); return finish(o, 0.5); }],
+    Thunder: [3, () => { const o = silence(5.5); hiss(o, 0, 1700, 1.4, 0.05, 0.7); hiss(o, 0.02, 520, 1.4, 0.16, 0.9);
+      for (let i = 0; i < 9; i++) { const t = 0.05 + i * between(0.12, 0.42); hiss(o, t, between(70, 190), 1.2, between(0.25, 0.6), between(0.5, 1.2) * Math.exp(-t / 2.2), 0.05); } return finish(lowpass(o, 1500), 0.9, 1.6); }],
   };
 
   // Engines: one turn of the loop holds whole firing cycles, so it closes by itself.
@@ -103,6 +105,7 @@ var FractureSound = (() => {
     Booster: wash(3, 380, 1.5, 0.75),
     Winch: () => endless(1, o => { each(o, 0, 9, t => (((t * 90) % 1) - 0.5) * 0.5); for (let i = 0; i < 24; i++) ring(o, i / 18, 1500, 0.008, 0.35); return lowpass(o, 2600); }, 0.4),
     Siren: () => { const s = 3, n = s * R, o = new Float32Array(n); let p = 0; const f = i => 760 - 330 * Math.cos(TAU * i / n); let sum = 0; for (let i = 0; i < n; i++) sum += f(i) / R; const fix = Math.round(sum) / sum; for (let i = 0; i < n; i++) { p += TAU * f(i) * fix / R; o[i] = Math.tanh(1.8 * Math.sin(p)) * 0.35; } return o; },
+    Rain: () => endless(5, o => { hiss(o, 0, 2600, 1.4, 1e6, 0.45, 0.0001); hiss(o, 0, 700, 1.2, 1e6, 0.20, 0.0001); for (let i = 0; i < 420; i++) hiss(o, between(0, 5.2), between(1500, 4000), 0.7, between(0.002, 0.007), between(0.1, 0.7)); return o; }, 0.5),
   };
 
   const made = { once: [], loops: [] }, onceNames = Object.keys(once), loopNames = Object.keys(loops), jobs = [];

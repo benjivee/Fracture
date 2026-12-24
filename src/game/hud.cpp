@@ -471,6 +471,13 @@ void App::drawMenu() {
             if (choice(times[i].first, std::abs(hour_ - times[i].second) < 0.02f, {w, 0})) hour_ = times[i].second;
         }
         ImGui::Checkbox("Day passes, one hour a minute", &dayCycle_);
+        title("WEATHER");
+        for (int k = 0; k < static_cast<int>(WeatherKind::Count); ++k) {
+            if (k % 3) ImGui::SameLine(0, 8);
+            if (choice(Weather::kNames[k], static_cast<int>(weather_->kind()) == k, {(full - 16) / 3, 0})) weather_->set(static_cast<WeatherKind>(k));
+        }
+        ImGui::Checkbox("Weather changes by itself", &weather_->changes);
+        slider("Strength of the wind", &weather_->force, 0.0f, 5.0f, "%.1f x", 1.0f);
         title("TRAVEL");
         const auto& places = district_->places();
         for (size_t i = 0; i < places.size(); ++i) {

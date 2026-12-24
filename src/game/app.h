@@ -4,6 +4,7 @@
 #include "platform/input.h"
 #include "game/district.h"
 #include "game/garage.h"
+#include "game/weather.h"
 #include "audio/sound.h"
 #include "game/effects.h"
 #include "game/work.h"
@@ -29,6 +30,8 @@ struct UserSettings {
     int debris = 300;           // loose pieces kept
     float volume = 0.8f;
     bool muted = false;
+    int weather = 0;            // what it was when the game was left
+    bool weatherChanges = true;
     bool autoScale = true;      // lowers the drawing size when the picture is not smooth
 };
 
@@ -94,6 +97,7 @@ private:
     // hearing.cpp
     void hear(float dt);                         // once a frame, after the physics
     void hush();
+    void drawBolts(std::vector<DrawItem>& out) const;
     // hud.cpp
     void styleUi();
     void drawHud(float dt);
@@ -131,6 +135,10 @@ private:
     std::unique_ptr<Fire> fire_;
     std::unique_ptr<Arsenal> arsenal_;
     std::unique_ptr<Garage> garage_;
+    std::unique_ptr<Weather> weather_;
+    float roofed_ = 0, under_ = 0, lookUp_ = 0;           // how much of a roof the player is under, for the sound of rain
+    struct Thunder { glm::vec3 at; float wait; bool near; };
+    std::vector<Thunder> thunder_;              // on its way: sound is slow
     std::array<Tool, 8> lastOf_{};              // the tool last used of each set
     float shake_ = 0, lookedAt_ = 0;            // lookedAt_: when the player last turned the camera
     ObjectId boardSoon_ = kNoObject;            // a vehicle just put down, to get into

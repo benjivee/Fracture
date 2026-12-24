@@ -1,4 +1,4 @@
-FRACTURE 0.10.0 - Sound
+FRACTURE 0.11.0 - Weather
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -8,6 +8,14 @@ If it runs slowly: Tab, Graphics, Low, and move Sharpness down. Full screen is i
 
 SOUND
 Starts when you press Play. Volume and Mute are at the bottom of the menu (Tab). Headphones give the best rumble.
+
+WEATHER
+Clear, cloudy, rain, storm, fog and snow. It changes by itself every two or three minutes.
+Tab, World: pick the weather you want, stop the changes, or make the wind up to five times as strong.
+- Wind pushes loose things. In a gale (wind 3 x or more in a storm) crates fly and windows break.
+- Rain puts out fires in the open. Under a roof they go on burning. It also makes the roads slippery, and snow even more.
+- Lightning strikes the highest thing around, does some damage and can start a fire. You hear it later when it is far away.
+- On a job the weather is only for show, so it cannot win or lose the job for you.
 
 CONTROLS (left hand on W A S D, right hand on the trackpad)
 W A S D ............ walk            Shift ... sprint
@@ -63,6 +71,9 @@ Public buildings: hospital, school with a gym, police station, fire station, tra
 All of them can be knocked down and rebuilt. Police cars, ambulances, fire trucks and buses are parked there: press E to drive one.
 
 TRY THIS
+- Tab, World, Storm, and move Strength of the wind all the way up. Then stand somewhere high.
+- Set the timber barn on fire, then make it rain.
+- Race down the main street in the snow and brake.
 - Blow up something far away: you see the flash first and hear the bang a moment later.
 - Drive a police car, ambulance or fire truck and hold Shift for the siren.
 - Tab, World, Meridian tower: put charges on the ground-floor columns of one side, run, press R. It can take its neighbours along.

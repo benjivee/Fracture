@@ -1,10 +1,16 @@
-# Browser build 0.10.0 test report (2026-12-24)
+# Browser build 0.11.0 test report (2026-12-24)
 
 ## Passed
+- 6 new simulation tests for the weather: every kind arrives and leaves again, the whole city stands through a storm, a light box blows away
+  in a storm and a heavy crate only in a gale, which also breaks windows; rain puts out a fire in the open but not under a roof; lightning
+  hits high places and breaks things, but never on a job.
+- `weather.mjs`: the weather buttons, rain that follows the clouds, the sound of rain and thunder, and that the weather is kept after a reload.
+- A picture in rain, storm or fog takes about 4% longer to draw than in clear weather. In a storm the simulation takes a few milliseconds more
+  with Chrome slowed down four times, because the wind keeps some loose things moving.
 - `sound.mjs`: silent before Play, then the right sound for footsteps, hammer, gun, charges, falling pieces and engines. The output was recorded:
   the loudest sample while a building is blown up is 0.64 of the limit, so nothing clips. Mute is silent and is remembered.
 - With Chrome slowed down four times, a frame takes as long as before sound was added, also while the tallest tower falls.
-- 74 simulation tests, 1 of them new: what breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
+- 80 simulation tests. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
 - Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
   The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 50 m high and reaches more than 40 m from its foot.
 - `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,
@@ -28,6 +34,8 @@
 - A real Chromebook or any real graphics chip. This machine draws in software, so its frame rate says nothing about yours.
 
 ## Known limits
+- Rain and snow do not pile up or flow. The player is not pushed by the wind.
+- Clouds do not drift across the sky, they only close and open.
 - Progress is kept by the browser. It does not move to another computer.
 - Time limits were set with a robot player and widened by hand. They may still be too easy or too hard for a person.
 - At most 300 loose pieces are kept on Low. Older small rubble disappears first.

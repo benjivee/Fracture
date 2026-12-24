@@ -12,6 +12,6 @@ void main() {
     vUV = q; vTurn = iTurn;
     vec3 sky = F.sh[0].rgb * 0.282095 / PI, sun = F.sunColor.rgb * max(F.sun.y, 0.0) * 0.22;
     // Thins out when it is right in front of the eyes.
-    vColor = vec4(iColor.rgb * (sky + sun), iColor.a * smoothstep(0.3, 1.6, distance(iPos.xyz, F.cam.xyz)));
+    vColor = vec4(iColor.rgb * (sky + sun), iColor.a * smoothstep(0.3, 1.6, distance(iPos.xyz, F.cam.xyz)) * (1.0 - fogOver(iPos.xyz - F.cam.xyz)));
     gl_Position = F.viewProj * vec4(iPos.xyz + right * r.x + up * r.y, 1.0);
 }

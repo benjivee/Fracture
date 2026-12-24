@@ -37,6 +37,38 @@ const glm::vec3 kDark(0.06f, 0.065f, 0.07f), kOrange(0.85f, 0.42f, 0.04f), kStee
 } // namespace
 
 // Flames where things burn, trails behind rockets and boosters, and what comes out of the nozzles.
+// Lightning: a crooked line from the clouds, with a branch or two.
+void App::drawBolts(std::vector<DrawItem>& out) const {
+    for (const Weather::Bolt& b : weather_->bolts()) {
+        if (!b.near || std::fmod(b.age, 0.13f) > 0.09f) continue;
+        uint32_t seed = static_cast<uint32_t>(std::abs(b.at.x) * 97 + std::abs(b.at.z) * 53) + 7;
+        auto random = [&] { seed = seed * 1664525u + 1013904223u; return static_cast<float>(seed >> 8) / 8388608.0f - 1; };
+        const float thick = std::max(0.10f, glm::distance(player_->eye(1), b.at) * 0.0022f);      // can be seen from far away
+        auto line = [&](glm::vec3 from, glm::vec3 to, int parts, float wide) {
+            glm::vec3 a = from;
+            const float step = glm::distance(from, to) / static_cast<float>(parts);
+            for (int i = 1; i <= parts; ++i) {
+                glm::vec3 c = glm::mix(from, to, static_cast<float>(i) / static_cast<float>(parts));
+                if (i < parts) c += glm::vec3(random(), random() * 0.3f, random()) * step * 0.45f;
+                DrawItem d;
+                d.mesh = MeshId::Cylinder;
+                d.pos = (a + c) * 0.5f;
+                d.rot = glm::rotation(glm::vec3(0, 1, 0), glm::normalize(c - a));
+                d.size = {wide, glm::distance(a, c) + wide * 0.5f, wide};
+                d.surface = static_cast<int>(Surface::PaintedSmooth);
+                d.tint = {0.72f, 0.80f, 1.0f};
+                d.glow = 160;
+                out.push_back(d);
+                a = c;
+            }
+            return a;
+        };
+        const glm::vec3 top = b.at + glm::vec3(random() * 40, 175 - std::min(b.at.y, 120.0f) * 0.6f, random() * 40);
+        line(top, b.at, 15, thick);
+        for (int k = 0; k < 2; ++k) { const glm::vec3 from = glm::mix(top, b.at, 0.35f + 0.2f * static_cast<float>(k)); line(from, from + glm::vec3(random() * 40, -35, random() * 40), 6, thick * 0.55f); }
+    }
+}
+
 void App::showFire(float dt) {
     if (dt <= 0) return;
     static uint32_t seed = 9;

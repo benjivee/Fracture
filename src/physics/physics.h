@@ -157,6 +157,7 @@ public:
     // Where things are and how big they look, packed tightly: going through all of it costs a tenth of going through the objects.
     struct Spot { glm::vec3 pos{0}; float reach = 0, across = 0; };       // longest side; middle side
     const std::vector<Spot>& spots() const { return spots_; }            // by object number; numbers not in use hold old values
+    const std::vector<ObjectId>& movers() const { return movers_; }      // what was awake in the last step
     int spawnedCount() const { return static_cast<int>(spawnOrder_.size()); }
     int movingCount() const { return moving_; }
     JPH::BodyInterface& bodies() { return system_.GetBodyInterface(); }

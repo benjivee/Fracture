@@ -360,7 +360,7 @@ void Garage::drive(Vehicle& v, bool on) {
         else push = std::clamp((target - along) * share * 4, -share * power, share * power) * (along * in.gas < 0 ? 1.6f : 1.0f);
         const bool sliding = in.brake && on && !w.steers && !m.tracks;                     // the brake locks the back wheels, so the tail comes round
         glm::vec2 force(push, -across * share / dt * 0.55f);
-        const float limit = m.grip * s.load * (sliding ? 0.6f : 1.0f);
+        const float limit = m.grip * (m.tracks ? 0.5f + 0.5f * road : road) * s.load * (sliding ? 0.6f : 1.0f);
         if (const float f = glm::length(force); f > limit) force *= limit / f;
         const float lift = std::max(0.0f, glm::dot(com - hit->point, up)) * 0.8f;           // acts a little below the middle, so it leans but seldom rolls over
         bi.AddForce(o.body, toJolt(normal * s.load), toJolt(hub));

@@ -50,6 +50,7 @@ public:
     glm::vec3 leave();                                       // returns a free spot beside it, for the driver's feet
     void upright();                                          // back on its wheels
     DriveInput input;
+    float road = 1;                                          // grip of the ground: less when it is wet or white
     void step();                                             // before the physics
 
     const Vehicle* driven() const { return driving_ >= 0 ? &vehicles_[static_cast<size_t>(driving_)] : nullptr; }

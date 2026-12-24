@@ -28,6 +28,7 @@ struct FrameView {
     float fovY = 1.2f;
     glm::vec3 sunDir{0, 1, 0};
     float time = 0;
+    struct Sky { float cover = 0, dark = 0, fog = 0, rain = 0, snow = 0, wet = 0, white = 0, flash = 0; glm::vec3 wind{0}; } sky;     // the weather
 };
 
 struct FrameStats { int drawn = 0, total = 0; };
@@ -43,7 +44,7 @@ public:
     FrameStats stats() const { return stats_; }
 
 private:
-    static constexpr int kMaxItems = 24576, kBloom = 5, kCascades = 3, kSurfaces = 15, kTexture = 512;
+    static constexpr int kMaxItems = 24576, kBloom = 5, kCascades = 3, kMaps = 4, kSurfaces = 15, kTexture = 512;
     struct Batch { size_t mesh; int first, count; };
     struct Target { GLuint tex = 0, fbo = 0; int w = 0, h = 0; };
     GLuint program(const char* vert, const char* frag, const std::string& defines = "");
@@ -60,18 +61,20 @@ private:
     int maxMsaa_ = 1, step_ = 0, width_ = 0, height_ = 0, rw_ = 0, rh_ = 0, frame_ = 0;
     GLenum hdrFormat_ = GL_R11F_G11F_B10F;
     GLuint meshVao_ = 0, emptyVao_ = 0, vertices_ = 0, indices_ = 0, instances_ = 0, uniforms_ = 0;
-    GLuint dustVao_ = 0, dustData_ = 0, pDust_ = 0;
+    GLuint dustVao_ = 0, dustData_ = 0, pDust_ = 0, pRain_ = 0;
     std::vector<MeshRange> ranges_;
-    GLuint albedo_ = 0, detail_ = 0, noise_ = 0, shadow_ = 0, shadowFbo_[kCascades]{}, materialFbo_ = 0;
+    GLuint albedo_ = 0, detail_ = 0, noise_ = 0, shadow_ = 0, shadowFbo_[kMaps]{}, materialFbo_ = 0;
     GLuint msFbo_ = 0, msColor_ = 0, msDepth_ = 0, sceneFbo_ = 0, sceneDepth_ = 0, preFbo_ = 0, preDepth_ = 0, normals_ = 0;
     Target sky_, cloud_, hdr_, aoRaw_, ao_;
     std::vector<Target> bloom_;
     GLuint pMaterials_ = 0, pDepth_ = 0, pPrepass_ = 0, pForward_[2]{}, pSky_ = 0, pSkyLut_ = 0, pSkyBake_ = 0, pAo_ = 0, pAoBlur_ = 0, pBloom_ = 0, pFinal_ = 0;
-    glm::mat4 cascade_[kCascades]{};
-    float cascadeTexel_[kCascades]{}, cascadeRadius_[kCascades]{};
-    glm::vec3 sunDir_{0}, sunColor_{1}, sh_[9]{};
+    glm::mat4 cascade_[kMaps]{};              // the last one looks straight down, for where rain gets to
+    float cascadeTexel_[kMaps]{}, cascadeRadius_[kMaps]{};
+    glm::vec3 sunDir_{0}, sunColor_{1}, sh_[9]{}, fall_{0};
+    glm::vec4 clouds_{0};                        // the light of the clouds, and how closed they are
+    float bakedCover_ = 0, bakedDark_ = 0, lastTime_ = 0;
     float exposure_ = 0.2f;
-    bool skyDirty_ = true;
+    bool skyDirty_ = true, rained_ = false;
     FrameStats stats_;
 };
 } // namespace fr

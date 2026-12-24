@@ -141,6 +141,16 @@ void App::hear(float dt) {
     sound_.hum(Loop::City, (0.07f + 0.13f * city) * (1 - 0.6f * high) * (1 - 0.45f * night));
     sound_.hum(Loop::Wind, 0.035f + 0.30f * high + std::clamp((-v.y - 8) * 0.02f, 0.0f, 0.4f), 0.85f + 0.3f * high);
 
+    // Weather. Under a roof the rain is only a murmur. Thunder arrives a while after the light.
+    if ((lookUp_ -= dt) <= 0) { lookUp_ = 0.3f; roofed_ = garage_->driven() ? 0.5f : weather_->open(cam.pos) ? 0.0f : 1.0f; }
+    under_ += (roofed_ - under_) * std::min(1.0f, dt * 5);
+    const Weather::State& sky = weather_->now();
+    if (sky.rain > 0.02f) sound_.hum(Loop::Rain, sky.rain * 0.42f * (1 - 0.65f * under_), 1 - 0.25f * under_);
+    if (sky.wind > 6) sound_.hum(Loop::Wind, std::min(0.45f, (glm::length(weather_->wind(cam.pos)) - 5) * 0.018f) * (1 - 0.5f * under_), 0.8f + sky.wind * 0.012f);
+    for (const auto& b : weather_->takeBolts()) thunder_.push_back({b.at, glm::distance(b.at, cam.pos) / 340, b.near});
+    for (auto& t : thunder_) if ((t.wait -= dt) <= 0) sound_.play(Snd::Thunder, t.at, t.near ? 1.0f : 0.8f, t.near ? 1.0f : 0.72f, 150);
+    std::erase_if(thunder_, [](const auto& t) { return t.wait <= 0; });
+
     // News
     if (toasts_.size() > news_) sound_.here(Snd::Award, 0.6f);
     news_ = toasts_.size();
@@ -154,6 +164,8 @@ void App::hush() {
     destruction_->takeNoises();
     arsenal_->takeShots();
     heardBlasts_.clear();
+    weather_->takeBolts();
+    thunder_.clear();
     rumble_ = 0;
     standing_ = destruction_->standing();
     placed_ = breaker_->placed();

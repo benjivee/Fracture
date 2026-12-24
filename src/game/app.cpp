@@ -33,6 +33,9 @@ App::App() {
     mender_ = std::make_unique<Mender>(*physics_, *destruction_);
     fire_ = std::make_unique<Fire>(*physics_, *destruction_);
     garage_ = std::make_unique<Garage>(*physics_, *destruction_);
+    weather_ = std::make_unique<Weather>(*physics_, *destruction_, *fire_);
+    weather_->changes = user_.weatherChanges;
+    weather_->set(static_cast<WeatherKind>(user_.weather), true);
     arsenal_ = std::make_unique<Arsenal>(*physics_, *destruction_, *fire_);
     for (size_t i = 0; i < toolSets().size(); ++i) lastOf_[i] = toolSets()[i].tools[0];
     reset();
@@ -61,6 +64,8 @@ void App::load() {
         else if (key == "show_map") user_.showMap = v > 0;
         else if (key == "volume") user_.volume = std::clamp(v, 0.0f, 1.0f);
         else if (key == "muted") user_.muted = v > 0;
+        else if (key == "weather") user_.weather = std::clamp(static_cast<int>(v), 0, static_cast<int>(WeatherKind::Count) - 1);
+        else if (key == "weather_changes") user_.weatherChanges = v > 0;
         else if (key == "invert_y") user_.invertY = v > 0;
     }
 }
@@ -69,11 +74,13 @@ void App::save() const {
     const GraphicsSettings& g = user_.gfx;
     f << "msaa " << g.msaa << "\nshadow_size " << g.shadowSize << "\nambient_occlusion " << g.ambientOcclusion << "\nfine " << g.fine << "\nbloom " << g.bloom
       << "\nrender_scale " << g.renderScale << "\nbrightness " << g.brightness << "\nauto_scale " << user_.autoScale << "\ndebris " << user_.debris << "\nfov " << user_.fov
-      << "\nsensitivity " << user_.sensitivity << "\nshow_stats " << user_.showStats << "\nshow_map " << user_.showMap << "\nvolume " << user_.volume << "\nmuted " << user_.muted << "\ninvert_y " << user_.invertY << "\n";
+      << "\nsensitivity " << user_.sensitivity << "\nshow_stats " << user_.showStats << "\nshow_map " << user_.showMap << "\nvolume " << user_.volume << "\nmuted " << user_.muted << "\nweather " << user_.weather << "\nweather_changes " << user_.weatherChanges << "\ninvert_y " << user_.invertY << "\n";
     web::store("fracture-settings", f.str());
 }
 
 void App::setMenu(bool open) {
+    user_.weather = static_cast<int>(weather_->kind());
+    user_.weatherChanges = weather_->changes;
     if (menu_ && !open) save();
     menu_ = open;
     if (!open) { if (board_ == Board::Result) work_.leave(); quick_ = false; board_ = Board::None; }
@@ -364,6 +371,9 @@ void App::frame(float dt, const Input& in) {
             say(destruction_->sites()[static_cast<size_t>(mender_->site())].name + " is whole again");
         }
         district_->step();
+        weather_->calm = work_.active();                                  // on a job only the player's own work counts
+        weather_->step(player_->feet(1));
+        garage_->road = weather_->grip();
         physics_->step();
         destruction_->step();
         seat();
@@ -421,7 +431,10 @@ void App::frame(float dt, const Input& in) {
     if (shake_ > 0) cam.pos += cam.rot * glm::vec3(std::sin(clock_ * 71), std::sin(clock_ * 57 + 1), 0) * 0.07f * shake_ * shake_;
     effects_.collect(items_, dust_, cam.pos);
     if (!menu_ && started_ && !garage_->driven()) drawTool(items_, cam);
-    renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_}, items_, dust_, static_cast<int>(static_cast<float>(w) * pixels), static_cast<int>(static_cast<float>(h) * pixels));
+    drawBolts(items_);
+    const Weather::State& sky = weather_->now();
+    const glm::vec3 blows = weather_->wind(cam.pos);
+    renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_, {sky.cover, sky.dark, sky.fog, sky.rain, sky.snow, sky.wet, sky.white, weather_->flash(), blows}}, items_, dust_, static_cast<int>(static_cast<float>(w) * pixels), static_cast<int>(static_cast<float>(h) * pixels));
 }
 
 // Lowers the drawing size a little when the picture is not smooth, and raises it again when there is room.
@@ -782,12 +795,13 @@ std::string App::state() const {
       << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
       << ",\"job\":\"" << (work_.job() ? work_.job()->id : "") << "\",\"jobState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"jobTime\":" << work_.time()
       << ",\"money\":" << career_.money << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
-      << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"vehicles\":" << garage_->vehicles().size() << "}";
+      << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"vehicles\":" << garage_->vehicles().size() << "}";
     return o.str();
 }
 
 // Sets up a fixed view for test pictures and stops time there.
-void App::scene(const std::string& name) {
+void App::scene(const std::string& full) {
+    const std::string name = full.find_first_of("@!") == std::string::npos ? full : full.substr(full.find_first_of("@!") + 1);
     frozen_ = false;
     started_ = true;
     autoShare_ = 1;
@@ -806,6 +820,11 @@ void App::scene(const std::string& name) {
     reset();
     messageTime_ = 0;
     player_->teleport({-2.5f, 0.1f, 8.5f}, 2.06f, -0.06f);                // the views below are in the test yard
+    // "Storm@City gate" is that place in that weather, "Storm!City gate" with lightning in view.
+    weather_->clear();
+    weather_->changes = false;
+    if (const size_t cut = full.find_first_of("@!"); cut != std::string::npos)
+        for (int k = 0; k < static_cast<int>(WeatherKind::Count); ++k) if (full.substr(0, cut) == Weather::kNames[k]) weather_->set(static_cast<WeatherKind>(k), true);
     for (const auto& p : district_->places()) if (name == p.name || name == std::string("scan ") + p.name) { stand(p.at, p.yaw, p.pitch + 0.04f); if (name != p.name) tool_ = Tool::Scanner; }
     if (name == "third") { player_->setThirdPerson(true); MoveInput m; m.move = {0.3f, 1}; skip(40, m); }
     if (name == "materials") stand({0, 0.05f, -0.8f}, 0, -0.18f);
@@ -872,6 +891,7 @@ void App::scene(const std::string& name) {
         skip(48);
     }
     if (name == "evening") { hour_ = 18.1f; stand({-3, 0.05f, 16}, -0.35f, -0.03f); }
+    if (full.find('!') != std::string::npos) { const Camera c = player_->camera(1, 1.2f); weather_->strike(c.pos + c.forward * 130.0f, 45); destruction_->step(); }
     frozen_ = name != "play";
     hush();
 }
