@@ -4,6 +4,7 @@ in vec3 vLocal;
 in vec3 vLocalN;
 flat in vec4 vRot, vSize, vTint, vMisc;
 flat in float vRound;
+in float vFoam;
 out vec4 oColor;
 
 float sunShadow(vec3 world, vec3 n, float ndl) {
@@ -78,8 +79,8 @@ void main() {
     float off = vMisc.y;
     vec2 shift = vec2(off, 0.0625 + floor(off * 16.0) * 0.125); // centres boards on planks, varies per object
     vec4 alb = vec4(0), det = vec4(0); vec3 bump = vec3(0);
-    bool water = vSize.w > 18.5;
-    float layer = vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
+    bool snowy = abs(vSize.w - 20.0) < 0.5, strata = abs(vSize.w - 21.0) < 0.5, water = vSize.w > 18.5 && !snowy && !strata;
+    float layer = snowy ? 9.0 : strata ? 5.0 : vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
     addAxis(w.x, lp.zy + shift, dx.zy, dy.zy, vec3(0, 0, 1), vec3(0, 1, 0), layer, alb, det, bump);
     addAxis(w.y, lp.zx + shift, dx.zx, dy.zx, vec3(0, 0, 1), vec3(1, 0, 0), layer, alb, det, bump);
     addAxis(w.z, lp.xy + shift, dx.xy, dy.xy, vec3(1, 0, 0), vec3(0, 1, 0), layer, alb, det, bump);
@@ -92,7 +93,23 @@ void main() {
 
     // Towers: rows of windows drawn on the outer wall. Signs: a word on both large sides.
     vec3 lamp = albedo;
-    if (vSize.w > 15.0 && !water) {
+    if (snowy) {
+        float grain = hash21(floor(vWorld.xz * 40.0) + floor(vWorld.y * 40.0));
+        albedo = lamp = vTint.rgb * vec3(0.80, 0.84, 0.90) * (0.90 + 0.10 * alb.a);
+        rough = 0.75 + 0.2 * alb.a - 0.45 * step(0.996, grain) * step(distance(vWorld, F.cam.xyz), 14.0);       // it glitters
+        N = normalize(mix(N, geoN, 0.55));
+        metal = 0.0;
+    } else if (strata) {
+        // Layers of red rock, each with its own colour, bent a little.
+        float y = vWorld.y * 0.62 + 3.0 * texture(noiseTex, vWorld.xz * 0.004).r + 0.35 * texture(noiseTex, vWorld.xz * 0.05).r, k = floor(y), t = hash21(vec2(k, 3.7));
+        vec3 band = mix(vec3(0.42, 0.14, 0.065), vec3(0.66, 0.33, 0.17), t);
+        band = mix(band, vec3(0.72, 0.52, 0.36), step(0.84, t));
+        band *= 1.0 - 0.30 * smoothstep(0.88, 1.0, fract(y));
+        albedo = lamp = mix(band, vec3(0.60, 0.30, 0.16), 0.55 * smoothstep(0.90, 0.99, geoN.y)) * vTint.rgb * (0.70 + 0.45 * alb.a);
+        rough = 0.92;
+        metal = 0.0;
+    }
+    if (vSize.w > 15.0 && !water && !snowy && !strata) {
         bool alongX = vSize.x > vSize.z;
         vec2 q = alongX ? vLocal.xy : vLocal.zy, size = alongX ? vSize.xy : vSize.zy, aa = max(alongX ? abs(dx.xy) + abs(dy.xy) : abs(dx.zy) + abs(dy.zy), vec2(0.001)) * 1.5;
         float side = alongX ? vLocalN.z : -vLocalN.x;
@@ -128,8 +145,8 @@ void main() {
             float h = texture(noiseTex, q).r;
             s += vec2(texture(noiseTex, q + e.xy).r - h, texture(noiseTex, q + e.yx).r - h) * (i == 2 ? 0.9 + 2.0 * F.weather.y : 0.8);
         }
-        N = normalize(geoN + vec3(s.x, 0.0, s.y) * near * wind * step(0.5, geoN.y));
-        rough = 0.08;
+        N = normalize(geoN + vec3(s.x, 0.0, s.y) * near * wind * (1.0 + 2.0 * vFoam) * step(0.5, geoN.y));
+        rough = 0.08 + 0.5 * vFoam;
         albedo = vec3(0.0);
         metal = 0.0;
     }
@@ -222,7 +239,15 @@ void main() {
         float edge = vRound > 0.0 ? smoothstep(0.016, 0.004, second) : 0.0;
         vec3 body = (skyLight(N) / PI + F.sunColor.rgb * NoL * shadow * 0.06) * mix(vec3(0.16, 0.24, 0.21), vec3(0.20, 0.55, 0.42), edge);
         alpha = water ? mix(0.86, 1.0, fres) : clamp(mix(0.13, 0.62, edge) + fres, 0.0, 1.0);
-        if (water) { body = vTint.rgb * (skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI * 1.4) * 4.0; edge = 1.0; }
+        if (water) { body = vTint.rgb * (skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI * 1.4) * 4.0; edge = 1.0;
+            if (vFoam > 0.0) {                                       // fast water is brown with sand, and white where it breaks
+                vec3 day = skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI * shadow;
+                vec2 q = vWorld.xz * vec2(0.30, 0.085) - F.opts.z * vec2(0.0, 0.55);                    // streaks, down the canyon
+                float churn = 0.55 * texture(noiseTex, q).r + 0.45 * texture(noiseTex, q * 3.1 + vec2(0.3, 0.1)).r;
+                float white = 0.75 * smoothstep(0.30, 1.0, vFoam) * smoothstep(0.44, 0.74, churn + 0.10 * vFoam);
+                body = mix(mix(body, vec3(0.30, 0.19, 0.11) * day, smoothstep(0.0, 0.25, vFoam)), vec3(0.62, 0.55, 0.47) * day, white);
+            }
+        }
         c = refl * fres + sunSpec * F.sunColor.rgb * NoL * shadow + body * (alpha - fres * 0.5) + albedo * vMisc.z * 0.3;
         c += cracked * skyLight(vec3(0, 1, 0)) / PI * 0.8;
         alpha = min(1.0, alpha + cracked * 0.7);

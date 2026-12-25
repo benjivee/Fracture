@@ -4,6 +4,7 @@
 #include "game/cue.h"
 #include "game/disasters.h"
 #include "game/garage.h"
+#include "game/slides.h"
 #include <deque>
 #include <memory>
 #include <string>
@@ -33,6 +34,7 @@ public:
         std::vector<Disasters::Nuke> nukes;
         std::vector<Disasters::Cloud> clouds;
         std::vector<glm::vec3> scars;
+        std::shared_ptr<const std::vector<uint8_t>> sheets[2];     // how deep the water and the snow are, see Flow::pack(); the same list as long as nothing moves
         Walker walker;
         int lost = 0;                                        // parts of buildings that were not whole
         bool fresh = false;                                  // the world was built again: `made` is all of it
@@ -64,7 +66,7 @@ public:
     };
 
     std::vector<Cue> cues;                                   // the game adds to these as it goes
-    void step(const Physics& p, const Destruction& d, const Fire& f, const Garage& g, const Disasters& x, const Walker& w);   // after every physics step
+    void step(const Physics& p, const Destruction& d, const Fire& f, const Garage& g, const Disasters& x, const Walker& w, const Slides* s = nullptr);   // after every physics step
     std::shared_ptr<const Clip> last() const;                // the last minute, or nothing
     std::shared_ptr<const Clip> best() const { return best_; }   // the biggest collapse so far, from what set it off until it lies still; a rebuild does not end it
     // Recording on purpose: everything from start to stop, also through a rebuild.
@@ -100,6 +102,8 @@ private:
     bool news_ = false;
     std::shared_ptr<const Clip> best_;
     std::shared_ptr<const std::vector<Garage::Vehicle>> cars_;
+    std::shared_ptr<const std::vector<uint8_t>> sheets_[2];
+    int sheetVersion_[2] = {-1, -1};
     Clip tape_;
     size_t tapeBytes_ = 0;
     bool taping_ = false, full_ = false;

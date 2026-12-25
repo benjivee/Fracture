@@ -11,6 +11,7 @@ out vec3 vLocal;
 out vec3 vLocalN;
 flat out vec4 vRot, vSize, vTint, vMisc;
 flat out float vRound;
+out float vFoam;
 void main() {
     vec3 p, n;
     if (iPos.w > 0.0) {                       // rounded box: corners keep their size at any scale
@@ -20,6 +21,7 @@ void main() {
         p = aPos * iSize.xyz;
         n = normalize(aNrm / iSize.xyz);
     }
+    vFoam = iSize.w > 21.5 ? clamp(length(aNrm / iSize.xyz) - 1.0, 0.0, 1.0) : 0.0;     // running water: how white it is
     vLocal = p; vLocalN = n; vRound = iPos.w;
     vRot = iRot; vSize = iSize; vTint = iTint; vMisc = iMisc;
     vWorld = rotate(iRot, p) + iPos.xyz;

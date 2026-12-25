@@ -86,7 +86,7 @@ void Player::step(const MoveInput& in) {
     if (climb_ > 0) { up = vel.y - g * dt; flat = wish; }
     else if (deep > 0.4f) {
         const float slow = swim_ ? 0.55f : 1 - 0.3f * deep;
-        const glm::vec3 push = wish * slow;
+        const glm::vec3 push = wish * slow + stream * std::min(1.0f, deep);
         flat = glm::mix(glm::vec3(vel.x, 0, vel.z), push, 1.0f - std::exp(-6.0f * dt));
         if (swim_) {
             const float to = in.crouch ? -2.2f : in.jump ? 2.4f : std::clamp((deep - 1.38f) * 2.5f, -1.0f, 1.6f);

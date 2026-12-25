@@ -81,9 +81,14 @@ TEST_CASE("the biggest collapse is kept, also after a rebuild, until a bigger on
     REQUIRE(s.r.best());
     CHECK(s.r.takeNews());
     CHECK(!s.r.takeNews());
-    const int small = s.r.best()->lost;
+    const int early = s.r.best()->lost;
     s.city.build();
     s.run(0.5f);
+    const int small = s.r.best()->lost;                      // more, if the last of the shops was still coming down when the world was built again
+    CHECK(small >= early);
+    CHECK(small < 400);                                      // the shops alone: the rebuild itself is no collapse
+    s.r.takeNews();
+    s.run(3);
     CHECK(s.r.best()->lost == small);
     s.x.start(Disasters::Kind::Meteor, s.d.sites()[size_t(s.site("Skyline tower"))].centre, {188, 1, 32});
     s.run(20);

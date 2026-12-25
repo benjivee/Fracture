@@ -1,6 +1,8 @@
 #include "render/meshes.h"
+#include "render/cells.h"
 #include "render/body.h"
 #include "destruction/patterns.h"
+#include "physics/land.h"
 #include "physics/physics.h"
 #include <cmath>
 #include <functional>
@@ -81,9 +83,10 @@ void lathe(std::vector<Vertex>& v, std::vector<uint32_t>& ix, const std::vector<
 }
 } // namespace
 
+
 MeshData buildMeshes() {
     Builder b;
-    b.out.ranges.resize(static_cast<size_t>(static_cast<int>(MeshId::Count) + cellMeshCount() + static_cast<int>(BodyPart::Count)));
+    b.out.ranges.resize(static_cast<size_t>(static_cast<int>(MeshId::Count) + sheetCell(2)));
     b.shape(MeshId::Sphere, [](auto& v, auto& ix) {
         const int rows = 24, cols = 40;
         for (int j = 0; j <= rows; ++j)
@@ -140,6 +143,28 @@ MeshData buildMeshes() {
         });
     for (int k = 0; k < static_cast<int>(BodyPart::Count); ++k)
         b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + cellMeshCount() + k), [k](auto& v, auto& ix) { bodyMesh(static_cast<BodyPart>(k), v, ix); });
+    const auto& hills = land::pieces();
+    for (size_t p = 0; p < hills.size(); ++p)
+        b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + landCell(static_cast<int>(p))), [&](auto& v, auto& ix) {
+            const land::Piece& h = hills[p];
+            for (size_t i = 0; i < h.corners.size(); i += 3) {
+                const glm::vec3 n = glm::normalize(glm::cross((h.corners[i + 1] - h.corners[i]) * h.size, (h.corners[i + 2] - h.corners[i]) * h.size)) * h.size;
+                for (size_t q = 0; q < 3; ++q) {
+                    ix.push_back(static_cast<uint32_t>(v.size()));
+                    const glm::vec3 at = h.pos + h.corners[i + q] * h.size;
+                    v.push_back({h.corners[i + q], h.which == land::Peak && !h.rock ? land::normal({at.x, at.z}) * h.size : n});        // snow is smooth, rock has edges
+                }
+            }
+        });
+    for (int k = 0; k < 2; ++k)                                  // filled in while the game runs, see Renderer::sheet()
+        b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + sheetCell(k)), [k](auto& v, auto& ix) {
+            const glm::ivec2 n = sheetSize(k);
+            for (int j = 0; j < n.y; ++j) for (int i = 0; i < n.x; ++i) {
+                v.push_back({{static_cast<float>(i), 0, static_cast<float>(j)}, {0, 1, 0}});
+                const uint32_t a = static_cast<uint32_t>(j * n.x + i), c = a + static_cast<uint32_t>(n.x);
+                if (i + 1 < n.x && j + 1 < n.y) ix.insert(ix.end(), {a, c, a + 1, a + 1, c, c + 1});
+            }
+        });
     b.shape(MeshId::FlatBox, [](auto& v, auto& ix) {             // for boxes too far away to see their rounded edges
         for (int axis = 0; axis < 3; ++axis) for (float side : {-0.5f, 0.5f}) {
             const uint32_t at = static_cast<uint32_t>(v.size());

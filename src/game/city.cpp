@@ -51,7 +51,8 @@ void District::cityGround() {
     auto wall = [&](glm::vec3 at, glm::vec3 size) { fixed("City wall", at, size, M::Concrete, -1, glm::vec3(0.85f)); };
     for (float z : {kCityLo.y, kCityHi.y}) for (auto [a, b] : {std::pair{kWest, 160.0f}, {172.0f, 272.0f}, {284.0f, 384.0f}, {z > 0 ? 384.0f : 396.0f, kCityHi.x}})      // open where avenues go on
         wall({(a + b) * 0.5f, 1.3f, z}, {b - a, 2.6f, 0.4f});
-    wall({kCityHi.x, 1.3f, 7}, {0.4f, 2.6f, 174});
+    wall({kCityHi.x, 1.3f, -27.6f}, {0.4f, 2.6f, 104.8f});  // open where the main street goes on to Frost Peak
+    wall({kCityHi.x, 1.3f, 66.6f}, {0.4f, 2.6f, 54.8f});
     wall({kWest, 1.3f, -58}, {0.4f, 2.6f, 44});
     wall({kWest, 1.3f, 86}, {0.4f, 2.6f, 16});
     const glm::vec3 tints[] = {{0.50f, 0.54f, 0.58f}, {0.62f, 0.52f, 0.42f}, {0.44f, 0.50f, 0.54f}, {0.66f, 0.64f, 0.60f}, {0.52f, 0.40f, 0.34f}};
@@ -60,7 +61,7 @@ void District::cityGround() {
         if (x < 355) continue;                               // Harbor Bay is there
         hall({x - 6, 0, 112}, {21, 14 + 8 * static_cast<float>((i * 2) % 5), 18}, tints[(i + 2) % 5]);
     }
-    for (int i = 0; i < 6; ++i) hall({kCityHi.x + 20, 0, -66 + 30 * static_cast<float>(i)}, {20, 24 + 10 * static_cast<float>((i * 2) % 4), 21}, tints[(i + 1) % 5]);
+    for (int i = 0; i < 6; ++i) if (i != 3) hall({kCityHi.x + 20, 0, -66 + 30 * static_cast<float>(i)}, {20, 24 + 10 * static_cast<float>((i * 2) % 4), 21}, tints[(i + 1) % 5]);
 }
 
 void District::cityStreets() {

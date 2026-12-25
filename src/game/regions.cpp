@@ -2,6 +2,7 @@
 // Two avenues of the city run on into both of them.
 #include "game/city_buildings.h"
 #include "game/district.h"
+#include "physics/land.h"
 #include "game/garage.h"
 #include "game/region_buildings.h"
 #include "game/structures.h"
@@ -267,20 +268,26 @@ void District::valley() {
 // ---------------------------------------------------------------- what moves, and what there is to find
 
 const std::vector<glm::vec3>& District::finds() {
+    auto hill = [](float x, float z) { return glm::vec3(x, land::height({x, z}) + 1.0f, z); };
     static const std::vector<glm::vec3> list{
         {338.5f, 0.9f, 250}, {126, 1.6f, 151.6f}, {207, kSea + 4.1f, 172.6f}, {150, -8.4f, 200}, {198, 0.6f, 121.5f},        // Harbor Bay
         {128, 0.8f, -262}, {116, 0.8f, -121}, {166, -2.0f, -203}, {316.8f, 0.8f, -251}, {186, 0.7f, -116},                   // Green Valley
-        {178, 5.6f, 32}, {57, 0.8f, 4}, {418, 0.6f, -52}, {195.5f, 0.8f, 66.5f}, {8, 0.6f, 60}};                             // city and district
+        {178, 5.6f, 32}, {57, 0.8f, 4}, {418, 0.6f, -52}, {195.5f, 0.8f, 66.5f}, {8, 0.6f, 60},                              // city and district
+        hill(752, 36), hill(648, -10), hill(662, 113), {566, 0.9f, 59}, {497, 0.9f, -62},                                    // Frost Peak
+        {-228, 20.6f, land::kDam}, {land::kRiver + 3.5f, -1.7f, 32}, {-187, 0.9f, -157}, {-298, 0.9f, 10}, hill(-204, -240)};       // Red Canyon
     return list;
 }
 
 const char* District::regionAt(glm::vec3 p) {
+    if (p.x < -84) return "Red Canyon";
+    if (p.x > 470 && p.z > -79) return "Frost Peak";
     if (p.x < kDistrictHi.x) return "Industrial District";
     return p.z > kCityHi.y ? "Harbor Bay" : p.z < kCityLo.y ? (p.x > 342 ? "Military Base" : "Green Valley") : "Metro City";
 }
 
 void District::stepRegions() {
     constexpr float dt = Physics::kStep;
+    stepLift();
     if (mill_.axle != kNoObject) {
         if (destruction_.isStanding(mill_.axle)) mill_.turn = std::fmod(mill_.turn + mill_.speed * dt, 6.2831853f);
         else {                                               // the sails fall with it
@@ -324,6 +331,7 @@ void District::stepRegions() {
 
 void District::moving(std::vector<DrawItem>& out) const {
     drawRadar(out);
+    drawLift(out);
     if (mill_.axle == kNoObject || !physics_.get(mill_.axle)) return;
     const glm::vec3 hub = physics_.objects()[mill_.axle].curr.pos - glm::vec3(0, 0, 0.55f);
     for (int i = 0; i < 4; ++i) {

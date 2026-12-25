@@ -40,7 +40,7 @@ void Recorder::World::apply(const Tick& t) {
     for (ObjectId id : t.burning) if (id < soot.size()) soot[id] = std::min(1.0f, soot[id] + 0.008f);
 }
 
-void Recorder::step(const Physics& p, const Destruction& d, const Fire& f, const Garage& g, const Disasters& x, const Walker& w) {
+void Recorder::step(const Physics& p, const Destruction& d, const Fire& f, const Garage& g, const Disasters& x, const Walker& w, const Slides* sl) {
     if (p.era() != era_) {                                   // the world was built again: start over
         judge();
         const bool first = era_ < 0;
@@ -67,6 +67,7 @@ void Recorder::step(const Physics& p, const Destruction& d, const Fire& f, const
             for (size_t i = 0; i < start_.objects.size(); ++i) if (start_.objects[i].alive) t->made.push_back({static_cast<ObjectId>(i), start_.objects[i]});
             t->walker = w;
             t->vehicles = cars_ = std::make_shared<const std::vector<Garage::Vehicle>>(g.vehicles());
+            for (int k = 0; k < 2; ++k) t->sheets[k] = sheets_[k];
             t->lost = lost_;
             tape(t);
         }
@@ -106,6 +107,15 @@ void Recorder::step(const Physics& p, const Destruction& d, const Fire& f, const
         for (const auto& v : *cars_) t->own += sizeof(v) + 16 + v.wheels.size() * sizeof(v.wheels[0]);
     }
     t->vehicles = cars_;
+    // The water and the snow ten times a second. The replay fills in what lies between.
+    if (sl) for (int k = 0; k < 2; ++k) {
+        if (sheetVersion_[k] != sl->version[k] && (!sheets_[k] || number_ % 3 == 0)) {
+            sheetVersion_[k] = sl->version[k];
+            sheets_[k] = std::make_shared<const std::vector<uint8_t>>((k ? sl->snow : sl->lake).pack());
+            t->own += sheets_[k]->size();
+        }
+        t->sheets[k] = sheets_[k];
+    }
     t->ropes = p.ropes();
     t->tornado = x.tornado();
     for (const auto& m : x.meteors()) if (m.wait <= 0) {

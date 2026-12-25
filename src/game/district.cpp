@@ -1,6 +1,7 @@
 #include "game/district.h"
 #include "game/city_buildings.h"
 #include "game/structures.h"
+#include "physics/land.h"
 #include "game/yard.h"
 #include "tools/spawner.h"
 #include <algorithm>
@@ -73,6 +74,8 @@ void District::build() {
     harbour();
     valley();
     base();
+    frost();
+    desert();
     destruction_.settle();
 
     // The warehouse door runs along the outside of the wall.
@@ -85,6 +88,8 @@ void District::build() {
     goods();
     physics_.settle();
     physics_.system().OptimizeBroadPhase();
+    places_.insert(places_.end(), {{"Snow village", {520, 0.2f, 44}, -1.75f, 0.10f}, {"Ski hotel", {531, 0.2f, 40}, -2.35f, 0.10f}, {"Ski lift", {lift_.down.x - 3, 0.6f, lift_.down.z + 4}, -1.2f, 0.12f}, {"Top of Frost Peak", lift_.up, 1.35f, -0.16f},
+               {"Canyon town", {-150, 0.2f, 24}, 0.85f, 0.04f}, {"Canyon dam", {-189, 0.2f, -116}, 0.25f, 0.14f}, {"On the dam", {land::kRiver + 3, 19.7f, land::kDam}, 3.14f, -0.10f}, {"Canyon hotel", {-150, 0.2f, 40}, 2.2f, 0.05f}, {"Rock arch", {-246, 0.2f, 40}, 1.3f, 0.10f}, {"Solar field", {-228, 0.2f, -2}, 0.95f, 0.02f}});
     places_.insert(places_.end(), {{"Harbor Bay", {166, 0.2f, 97}, 3.05f, 0.06f}, {"Container yard", {180, 0.2f, 108}, -2.3f, 0.10f}, {"Freighter", {199, 0.2f, 162.5f}, -2.25f, 0.14f}, {"Fishing pier", {150, 0.2f, 160}, 3.14f, -0.05f}, {"Lighthouse", {337, 0.6f, 236}, 3.14f, 0.25f}, {"Fuel depot", {298, 0.2f, 134}, -2.2f, 0.06f},
                {"Green Valley", {166, 0.2f, -84}, 0.15f, 0.04f}, {"Farm", {129, 0.2f, -90}, 0.35f, 0.06f}, {"Windmill", {158, 0.2f, -116}, 0.55f, 0.25f}, {"Greenhouses", {176, 0.2f, -92}, -0.75f, 0.02f}, {"Village", {278, 0.2f, -226}, -0.75f, 0.12f}, {"Forest cabin", {128, 0.2f, -250}, 0, 0.02f},
                {"Street corner", {29, 0.2f, 38.6f}, -0.70f}, {"Test yard", {-2.5f, 0.1f, 8.5f}, 2.06f}, {"Warehouse", {-17, 0.1f, 41}, 2.75f}, {"Workshop", {5, 0.1f, 39.5f}, 3.0f},
@@ -160,12 +165,12 @@ void District::surroundings() {
         fixed("District wall", {x + 5, 1.75f, z}, {0.45f, 3.5f, 0.45f}, M::Concrete, -1, glm::vec3(0.78f));
     }
     for (float x : {x0, x1}) for (float z = z0 + 4.75f; z < z1; z += 9.5f) {
-        if (x == x1 && z > 22 && z < 42) continue;           // the gate to the city
+        if (z > 22 && z < 42) continue;                      // the gates to the city and to Red Canyon
         fixed("District wall", {x, 1.6f, z}, {0.25f, 3.2f, 9.2f}, M::Concrete, -1, glm::vec3(0.9f));
         fixed("District wall", {x, 1.75f, z + 4.75f}, {0.45f, 3.5f, 0.45f}, M::Concrete, -1, glm::vec3(0.78f));
     }
-    for (float z : {23.6f, 40.4f}) fixed("District wall", {x1, 1.6f, z}, {0.25f, 3.2f, 4.4f}, M::Concrete, -1, glm::vec3(0.9f));
-    for (float z : {25.7f, 38.3f}) fixed("Gate post", {x1, 2.3f, z}, {0.7f, 4.6f, 0.7f}, M::Concrete, kHazard);
+    for (float x : {x0, x1}) for (float z : {23.6f, 40.4f}) fixed("District wall", {x, 1.6f, z}, {0.25f, 3.2f, 4.4f}, M::Concrete, -1, glm::vec3(0.9f));
+    for (float x : {x0, x1}) for (float z : {25.7f, 38.3f}) fixed("Gate post", {x, 2.3f, z}, {0.7f, 4.6f, 0.7f}, M::Concrete, kHazard);
     // Works beyond the wall. They close the view and cannot be reached or broken.
     hall({-20, 0, -58}, {44, 13, 22}, {0.52f, 0.56f, 0.58f});
     hall({32, 0, -64}, {30, 19, 20}, {0.60f, 0.42f, 0.32f});
@@ -375,6 +380,8 @@ const char* District::hint(ObjectId id) const {
     if (id == door_.panel || id == door_.button) return physics_.objects()[door_.panel].desc.dynamic ? nullptr : door_.want ? "E  close the door" : "E  open the door";
     if (id == crane_.button) return "E  run the crane";
     if (id == ring_) return destruction_.isStanding(bell_) ? "E  ring the church bell" : nullptr;
+    if (id == lift_.button || id == lift_.back) return !liftRuns() ? "The lift is broken" : id == lift_.back ? "E  take the lift down to the village" : "E  take the lift up the mountain";
+    if (id == gun_) return "E  shoot at the snow on the mountain";
     if (id == belt_.button) return belt_.on ? "E  stop the belt" : "E  start the belt";
     return nullptr;
 }
@@ -389,6 +396,12 @@ std::string District::use(ObjectId id) {
     }
     if (id == door_.panel || id == door_.button) { door_.want = !door_.want; return door_.want ? "Door opening" : "Door closing"; }
     if (id == crane_.button) { crane_.right = !crane_.right; return "Crane moving. Stand clear of the ball"; }
+    if (id == lift_.button || id == lift_.back) {
+        if (!liftRuns()) return "The lift is broken";
+        ride_ = id == lift_.back ? lift_.down : lift_.up;
+        return id == lift_.back ? "Back in the village" : "The top of Frost Peak";
+    }
+    if (id == gun_) { fired_ = true; return "Fire!"; }
     if (id == ring_) { rang_ = physics_.objects()[bell_].curr.pos; return "The bell rings"; }
     belt_.on = !belt_.on;
     for (ObjectId b : belt_.belts) physics_.setBelt(b, {0, 0, belt_.on ? -1.4f : 0.0f});

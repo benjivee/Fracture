@@ -8,7 +8,7 @@
 
 namespace fr {
 namespace {
-constexpr uint32_t kMark = 0x4d4c4946, kVersion = 1;         // "FILM"
+constexpr uint32_t kMark = 0x4d4c4946, kVersion = 2;         // "FILM"
 
 struct Out {
     static constexpr bool reading = false;
@@ -69,7 +69,7 @@ template <class S> void f(S& s, ObjectDesc& d) {
     s.word(d.name);
     f(s, d.shape); f(s, d.size); f(s, d.mat); f(s, d.fill); f(s, d.tint); f(s, d.surface); f(s, d.uvScale); f(s, d.dynamic); f(s, d.structural); f(s, d.profile);
     f(s, d.word); f(s, d.inside); f(s, d.buoy); f(s, d.sheet); f(s, d.light); f(s, d.cell); f(s, d.bend); f(s, d.armour);
-    if (d.cell >= cellMeshCount()) { d.cell = -1; d.shape = ShapeKind::Box; }           // cut in a way this version does not know
+    if (d.shape == ShapeKind::Cell && d.cell >= cellMeshCount()) { d.cell = -1; d.shape = ShapeKind::Box; }           // cut in a way this version does not know
 }
 template <class S> void f(S& s, Object& o) { f(s, o.alive); if (!o.alive) return; f(s, o.desc); f(s, o.curr); f(s, o.mass); f(s, o.spawned); f(s, o.debris); f(s, o.damage); if constexpr (S::reading) o.prev = o.curr; }
 template <class S> void f(S& s, Walker& w) { f(s, w.feet); f(s, w.velocity); f(s, w.eye); f(s, w.yaw); f(s, w.bodyYaw); f(s, w.pitch); f(s, w.stride); f(s, w.crouch); f(s, w.ground); f(s, w.carry); f(s, w.riding); }
@@ -95,7 +95,7 @@ template <class S> void f(S& s, Recorder::Pose& p, uint32_t& before, std::vector
     for (int i = 0; i < 3; ++i) { int d = static_cast<int>(std::lround(p.pos[i] * 1000)) - l.pos[i]; f(s, d); l.pos[i] += d; p.pos[i] = static_cast<float>(l.pos[i]) * 0.001f; }
     for (int i = 0; i < 4; ++i) { int d = (p.rot[i] >> 2) - l.rot[i]; f(s, d); l.rot[i] += d; p.rot[i] = static_cast<int16_t>(l.rot[i] * 4); }
 }
-struct Shared { std::shared_ptr<const std::vector<Garage::Vehicle>> cars; std::vector<Last> last; };
+struct Shared { std::shared_ptr<const std::vector<Garage::Vehicle>> cars; std::vector<Last> last; std::shared_ptr<const std::vector<uint8_t>> sheets[2]; uint32_t version = kVersion; };
 template <class S> void f(S& s, Recorder::Tick& t, Shared& a) {
     uint32_t before = 0;
     list(s, t.poses, [&](auto& p) { f(s, p, before, a.last); });
@@ -120,9 +120,35 @@ template <class S> void f(S& s, Recorder::Tick& t, Shared& a) {
     list(s, t.nukes, [&](auto& n) { f(s, n.pos); f(s, n.prev); f(s, n.vel); });
     list(s, t.clouds, [&](auto& c) { f(s, c.at); f(s, c.age); });
     list(s, t.scars, [&](auto& p) { f(s, p); });
+    // Water and snow, since version 2: how much each square changed, with runs of squares that did not.
+    if (a.version > 1) for (int k = 0; k < 2; ++k) {
+        bool changed = t.sheets[k] != a.sheets[k];
+        f(s, changed);
+        if (!changed) { if constexpr (S::reading) t.sheets[k] = a.sheets[k]; continue; }
+        std::vector<uint8_t> now = !S::reading && t.sheets[k] ? *t.sheets[k] : std::vector<uint8_t>();
+        uint32_t n = static_cast<uint32_t>(now.size());
+        s.count(n);
+        if (n > 1u << 16) throw std::runtime_error("damaged recording");
+        now.resize(n);
+        const std::vector<uint8_t> none, &old = a.sheets[k] && a.sheets[k]->size() == n ? *a.sheets[k] : none;
+        for (uint32_t i = 0; i < n;) {
+            uint32_t same = 0;
+            if (!S::reading) while (i + same < n && now[i + same] == (old.empty() ? 0 : old[i + same])) ++same;
+            s.count(same);
+            if (same > n - i) throw std::runtime_error("damaged recording");
+            for (; same; --same, ++i) now[i] = old.empty() ? 0 : old[i];
+            if (i == n) break;
+            uint8_t d = static_cast<uint8_t>(now[i] - (old.empty() ? 0 : old[i]));
+            s.raw(&d, 1);
+            now[i] = static_cast<uint8_t>((old.empty() ? 0 : old[i]) + d);
+            ++i;
+        }
+        if constexpr (S::reading) t.sheets[k] = std::make_shared<const std::vector<uint8_t>>(std::move(now));
+        a.sheets[k] = t.sheets[k];
+    }
     f(s, t.walker); f(s, t.lost); f(s, t.fresh);
 }
-template <class S> void head(S& s, Recorder::Clip& c, uint32_t& ticks) {
+template <class S> uint32_t head(S& s, Recorder::Clip& c, uint32_t& ticks) {
     uint32_t mark = kMark, version = kVersion;
     s.raw(&mark, 4);
     s.raw(&version, 4);
@@ -132,6 +158,7 @@ template <class S> void head(S& s, Recorder::Clip& c, uint32_t& ticks) {
     f(s, c.from); f(s, c.lost); f(s, c.middle); f(s, c.spread);
     list(s, c.focus, [&](auto& v) { f(s, v); });
     s.count(ticks);
+    return version;
 }
 } // namespace
 
@@ -157,11 +184,12 @@ std::shared_ptr<const Recorder::Clip> fromBytes(std::span<const uint8_t> b) {
         In s{b};
         auto c = std::make_shared<Recorder::Clip>();
         uint32_t n = 0;
-        head(s, *c, n);
+        const uint32_t version = head(s, *c, n);
         s.need(n);
         c->start.soot.resize(c->start.objects.size(), 0);
         for (const Object& o : c->start.objects) c->start.spots.push_back(Recorder::spot(o));
         Shared a;
+        a.version = version;
         for (uint32_t i = 0; i < n; ++i) { auto t = std::make_shared<Recorder::Tick>(); f(s, *t, a); c->ticks.push_back(std::move(t)); }
         if (c->ticks.empty()) return nullptr;
         c->from = std::clamp(c->from, 0, static_cast<int>(n) - 1);

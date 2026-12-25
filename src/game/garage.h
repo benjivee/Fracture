@@ -74,7 +74,8 @@ public:
     glm::vec3 boomTip(const Vehicle& v) const;
     float height(const Vehicle& v) const;                    // of an aircraft above what is below it, up to 300 m
     glm::vec3 velocity(const Vehicle& v) const;
-    static constexpr glm::vec2 kSkyLo{-190, -430}, kSkyHi{780, 430};                       // planes turn back here
+    void lift(const Vehicle& v, float height);               // sets it on top of what has buried it
+    static constexpr glm::vec2 kSkyLo{-440, -430}, kSkyHi{960, 430};                       // planes turn back here
     static constexpr float kCeiling = 230;
     DriveInput input;
     const Water* water = nullptr;                            // engines stop in deep water, and boats need it

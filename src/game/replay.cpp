@@ -166,6 +166,7 @@ void App::replay(float dt, const Input& in) {
     drawFlash(show_->tick().clouds, showCam_.pos);
     ImGui::Render();
     alpha_ = show_->share();
+    layWater();
     items_.clear();
     dust_.clear();
     collect(items_, alpha_);

@@ -1,4 +1,5 @@
 #include "render/renderer.h"
+#include "render/cells.h"
 #include "shaders.h"
 #include <GLES2/gl2ext.h>
 #include <algorithm>
@@ -653,6 +654,25 @@ void Renderer::drop(Picture& p) {
     glDeleteTextures(1, &p.tex);
     glDeleteFramebuffers(1, &p.fbo);
     p = {};
+}
+
+void Renderer::sheet(int which, const std::vector<Vertex>& points, const std::vector<uint8_t>& wet) {
+    const MeshRange& r = ranges_[static_cast<size_t>(MeshId::Count) + static_cast<size_t>(sheetCell(which))];
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, vertices_);
+    glBufferSubData(GL_ARRAY_BUFFER, static_cast<GLintptr>(r.vertexOffset) * static_cast<GLintptr>(sizeof(Vertex)), static_cast<GLsizeiptr>(points.size() * sizeof(Vertex)), points.data());
+    // Only the squares with something in them are drawn. The rest of the list stays empty triangles.
+    const glm::ivec2 n = sheetSize(which);
+    std::vector<uint32_t> ix;
+    ix.reserve(r.indexCount);
+    const uint32_t first = static_cast<uint32_t>(r.vertexOffset);
+    for (int j = 0; j + 1 < n.y; ++j) for (int i = 0; i + 1 < n.x; ++i) {
+        const uint32_t a = static_cast<uint32_t>(j * n.x + i), c = a + static_cast<uint32_t>(n.x);
+        if (wet[a] || wet[a + 1] || wet[c] || wet[c + 1]) for (uint32_t v : {a, c, a + 1, a + 1, c, c + 1}) ix.push_back(v + first);
+    }
+    ix.resize(r.indexCount, first);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indices_);
+    glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLintptr>(r.firstIndex) * 4, static_cast<GLsizeiptr>(ix.size() * 4), ix.data());
 }
 
 void Renderer::page(int width, int height) {

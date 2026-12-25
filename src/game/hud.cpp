@@ -56,8 +56,8 @@ const char* pictureOf(VehicleKind k) {
     default: return icon::kCar;
     }
 }
-constexpr const char* kDisasterPictures[] = {icon::kTornado, icon::kActivity, icon::kFlame, icon::kSparkles};
-constexpr const char* kDisasterWords[] = {"Goes from building to building for a minute", "Shakes everything around you", "One big one, where you look", "Twelve small ones around that spot"};
+constexpr const char* kDisasterPictures[] = {icon::kTornado, icon::kActivity, icon::kFlame, icon::kSparkles, icon::kMountain, icon::kDam};
+constexpr const char* kDisasterWords[] = {"Goes from building to building for a minute", "Shakes everything around you", "One big one, where you look", "Twelve small ones around that spot", "The snow of Frost Peak buries the village", "The lake of Red Canyon floods the town"};
 constexpr const char* kWeatherPictures[] = {icon::kSun, icon::kCloud, icon::kCloudRain, icon::kCloudLightning, icon::kCloudFog, icon::kSnowflake};
 } // namespace
 

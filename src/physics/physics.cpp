@@ -1,5 +1,6 @@
 #include "physics/physics.h"
 #include "destruction/patterns.h"
+#include "physics/land.h"
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -13,6 +14,7 @@
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
@@ -58,7 +60,7 @@ ShapeRefC makeShape(ShapeKind kind, glm::vec3 size) {
         if (!r.HasError()) return r.Get();
         return new SphereShape(h.x);
     }
-    case ShapeKind::Cell: break;               // needs the cell number, see shapeOf()
+    case ShapeKind::Cell: case ShapeKind::Land: break;     // need their number, see shapeOf()
     }
     return new BoxShape(toJolt(h));
 }
@@ -73,6 +75,16 @@ ShapeRefC shapeOf(const ObjectDesc& d, ObjectId id) {
         if (w->GetType() == EShapeType::Convex) static_cast<ConvexShape*>(w)->SetDensity(density);
         return s;
     };
+    if (d.shape == ShapeKind::Land) {
+        TriangleList all;
+        const auto t = land::grid(d.cell).triangles();
+        for (size_t i = 0; i + 2 < t.size(); i += 3) all.push_back(Triangle(Float3(t[i].x, t[i].y, t[i].z), Float3(t[i + 1].x, t[i + 1].y, t[i + 1].z), Float3(t[i + 2].x, t[i + 2].y, t[i + 2].z)));
+        MeshShapeSettings s(all);
+        s.mActiveEdgeCosThresholdAngle = 0.90f;              // things slide over the edges between two triangles without stumbling
+        auto r = s.Create();
+        if (!r.HasError()) return mark(r.Get());
+        return mark(new BoxShape(Vec3(0.1f, 0.1f, 0.1f)));
+    }
     if (d.shape == ShapeKind::Cell) {
         Array<Vec3> pts;
         glm::vec3 lo(1e9f), hi(-1e9f);
@@ -157,7 +169,7 @@ float shapeVolume(ShapeKind kind, glm::vec3 s) {
     case ShapeKind::Cylinder:
     case ShapeKind::Barrel: return pi * 0.25f * s.x * s.x * s.y;
     case ShapeKind::Rock: return makeShape(kind, s)->GetVolume();
-    case ShapeKind::Cell: break;
+    case ShapeKind::Cell: case ShapeKind::Land: break;
     }
     return 0;
 }
@@ -547,6 +559,16 @@ void Physics::step() {
             if (v.LengthSq() < 1 && w.LengthSq() < 2) bi.SetLinearAndAngularVelocity(o.body, v * 0.97f, w * 0.97f);
         }
         o.curr = o.shared ? Transform{t.pos + t.rot * o.local.pos, t.rot * o.local.rot} : t;
+        // The hills are thin skins. What has slipped through one comes up again.
+        if (o.curr.pos.x > land::kFoot || o.curr.pos.x < land::kCanyonHi.x) {
+            const float ground = land::height({o.curr.pos.x, o.curr.pos.z});
+            if (ground != 0 && o.curr.pos.y < ground - 0.25f && !o.shared) {
+                const float up = ground + 0.05f + 0.5f * std::min({o.desc.size.x, o.desc.size.y, o.desc.size.z});
+                bi.SetPosition(o.body, bi.GetPosition(o.body) + Vec3(0, up - o.curr.pos.y, 0), EActivation::Activate);
+                bi.SetLinearVelocity(o.body, bi.GetLinearVelocity(o.body) * 0.3f);
+                o.curr.pos.y = up;
+            }
+        }
         spots_[i].pos = o.curr.pos;
         if (o.curr.pos.y < -30.0f && !o.shared && !o.pinned) remove(i); // fell out of the world
     }

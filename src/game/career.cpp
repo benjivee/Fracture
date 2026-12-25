@@ -46,7 +46,7 @@ const std::vector<Award>& awards() {
         {"perfect", "Three stars", "Finish a challenge with three stars"},
         {"swim", "Man overboard", "Go for a swim in the harbour"},
         {"ship", "That sinking feeling", "Sink the freighter"},
-        {"gears", "Gear head", "Find all 15 golden gears"},
+        {"gears", "Gear head", "Find all 25 golden gears"},
         {"all", "Nothing left to prove", "Three stars on every challenge"},
     };
     return list;

@@ -46,6 +46,7 @@ public:
     std::vector<uint8_t> read(const Picture& p) const;    // its colours, three bytes each, from the bottom up
     void load(Picture& into, const uint8_t* colours, int width, int height);
     void drop(Picture& p);
+    void sheet(int which, const std::vector<Vertex>& points, const std::vector<uint8_t>& wet);     // the surface of the water (0) or the snow (1), as one vertex for each square
     void page(int width, int height);                      // only the interface, when it covers the whole world
     const std::string& gpuName() const { return gpu_; }
     int maxMsaa() const { return maxMsaa_; }

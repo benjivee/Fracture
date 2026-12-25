@@ -1,6 +1,11 @@
-# Browser build 0.22.0 test report (2026-12-25)
+# Browser build 0.23.0 test report (2026-12-25)
 
 ## Passed
+- 6 new simulation tests for Frost Peak and Red Canyon: their 6,100 parts stand still, none loaded above 90%; the lake keeps its level; all ten places there can be stood on, and nothing falls through a hill;
+  the flood reaches the town after half a minute and tears walls out of most of its houses; a blast sets the snow off, it buries the village and can be walked on afterwards;
+  a recording of both shows the same water and snow again after saving; the lift runs until a mast breaks. Recordings saved with 0.22.0 still open.
+- `wilds.mjs`: the same in Chrome with real clicks: reached over the map, the dam broken from the Q screen, the flood heard and recorded and watched again, the snow gun fired with E, the avalanche in the village.
+- Found by looking at the pictures: the roads of the two new regions lay so close to the ground that from far away it flickered through them. They lie 3 cm above it now.
 - `gallery.mjs`: a recording saved with a typed name, while no key reached the game; renamed; still there after a reload; watched from the home page without starting the game; deleted after a question.
   With the disk full, or in a browser that keeps nothing, the game says so and goes on.
 - The simulation test of 82 seconds now also saves the recording and opens it again: every part is where it was, to a centimetre. It takes 12 MB, 2.6 MB compressed. Cut off or damaged files do not crash the game.
@@ -47,7 +52,7 @@
 - `sound.mjs`: silent before Play, then the right sound for footsteps, hammer, gun, charges, falling pieces and engines. The output was recorded:
   the loudest sample while a building is blown up is 0.64 of the limit, so nothing clips. Mute is silent and is remembered.
 - With Chrome slowed down four times, a frame takes as long as before sound was added, also while the tallest tower falls.
-- 96 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All buildings stand still, none of their parts carries more than 78% of what it can.
+- 102 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All buildings stand still, none of their parts carries more than 78% of what it can.
 - Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
   The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 60 m high and reaches more than 40 m from its foot.
 - `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,

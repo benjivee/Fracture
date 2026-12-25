@@ -15,8 +15,9 @@ struct Kind { const char* name; const char* icon; ImVec4 tone; };
 constexpr Kind kKinds[] = {{"City", icon::kBuilding2, {1.00f, 0.55f, 0.16f, 1}},        {"Public buildings", icon::kLandmark, {0.36f, 0.62f, 1.00f, 1}},
                            {"Industry", icon::kFactory, {0.98f, 0.78f, 0.22f, 1}}, {"Countryside", icon::kTrees, {0.42f, 0.80f, 0.36f, 1}},
                            {"Water", icon::kAnchor, {0.20f, 0.80f, 0.86f, 1}},           {"Military", icon::kShield, {0.95f, 0.36f, 0.32f, 1}},
+                           {"Mountain", icon::kSnowflake, {0.78f, 0.90f, 1.00f, 1}},      {"Desert", icon::kSun, {1.00f, 0.66f, 0.40f, 1}},
                            {"Inside a building", icon::kDoorOpen, {0.80f, 0.60f, 1.00f, 1}}};
-enum : int { City, Public, Work_, Country, Water_, Army, Indoors };
+enum : int { City, Public, Work_, Country, Water_, Army, Snow, Desert, Indoors };
 struct Mark { const char* place; int kind; const char* icon; bool main; };                 // main: named even when all of the world is in view
 constexpr Mark kMarks[] = {
     {"City gate", City, icon::kFlag, false},          {"Downtown", City, icon::kBuilding2, false},     {"Meridian tower", City, icon::kBuilding, true},  {"Twin towers", City, icon::kBuilding2, false},
@@ -31,7 +32,10 @@ constexpr Mark kMarks[] = {
     {"Lighthouse", Water_, icon::kLightbulb, true},   {"Green Valley", Country, icon::kTrees, false},  {"Farm", Country, icon::kTractor, true},          {"Windmill", Country, icon::kWind, true},
     {"Greenhouses", Country, icon::kGrape, false},    {"Village", Country, icon::kChurch, true},       {"Forest cabin", Country, icon::kTreePine, true}, {"Military base", Army, icon::kShield, false},
     {"Runway", Army, icon::kPlane, true},             {"Hangar 1", Army, icon::kWarehouse, false},     {"Control tower", Army, icon::kTowerControl, false}, {"Bomb store", Army, icon::kRadiation, true},
-    {"Helicopters", Army, icon::kHelicopter, false},  {"Tanks", Army, icon::kTarget, false},           {"Headquarters", Army, icon::kStar, false}};
+    {"Helicopters", Army, icon::kHelicopter, false},  {"Tanks", Army, icon::kTarget, false},           {"Headquarters", Army, icon::kStar, false},
+    {"Snow village", Snow, icon::kHouse, true},       {"Ski hotel", Snow, icon::kHotel, false},       {"Ski lift", Snow, icon::kCable, true},           {"Top of Frost Peak", Snow, icon::kMountain, true},
+    {"Canyon town", Desert, icon::kHouse, true},      {"Canyon dam", Desert, icon::kDam, true},       {"On the dam", Desert, icon::kDam, false},        {"Canyon hotel", Desert, icon::kHotel, false},
+    {"Rock arch", Desert, icon::kMountain, true},     {"Solar field", Desert, icon::kSun, false}};
 Mark markOf(const District::Place& p) {
     if (p.indoors) return {p.name, Indoors, std::string_view(p.name) == "Tower lift" ? icon::kArrowUpDown : std::string_view(p.name) == "Hotel rooms" ? icon::kBed : icon::kDoorOpen, false};
     for (const Mark& m : kMarks) if (std::string_view(m.place) == p.name) return m;
@@ -379,7 +383,7 @@ void App::drawWorldMap() {
             ImGui::SetCursorPos({x + 26, y});
             ImGui::TextColored(kInk, "%s", kKinds[i].name);
         }
-        ImGui::SetCursorPos({left, top + 4 * 27 + 6});
+        ImGui::SetCursorPos({left, top + 5 * 27 + 6});
         auto swatch = [&](ImU32 c, const char* text) {
             const ImVec2 at0 = ImGui::GetCursorScreenPos();
             l->AddRect({at0.x + 2, at0.y + 3}, {at0.x + 18, at0.y + 16}, c, 3, 2.0f);

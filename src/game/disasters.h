@@ -6,8 +6,8 @@
 namespace fr {
 class Disasters {
 public:
-    enum class Kind { Tornado, Quake, Meteor, Shower, Count };
-    static constexpr const char* kNames[] = {"Tornado", "Earthquake", "Meteor", "Meteor shower"};
+    enum class Kind { Tornado, Quake, Meteor, Shower, Avalanche, Flood, Count };      // the last two: see slides.h
+    static constexpr const char* kNames[] = {"Tornado", "Earthquake", "Meteor", "Meteor shower", "Avalanche", "Break the dam"};
     static constexpr float kFunnel = 95;                     // how high the tornado reaches, metres
     struct Tornado { glm::vec3 at{0}, goal{0}; float left = 0, age = 0; std::vector<int> visited; };
     struct Quake { glm::vec3 at{0}; float left = 0, age = 0; };

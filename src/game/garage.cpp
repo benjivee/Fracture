@@ -597,6 +597,13 @@ void Garage::shove(const Vehicle& v) {
 
 // ---------------------------------------------------------------- in the air
 
+void Garage::lift(const Vehicle& v, float height) {
+    const Object& o = physics_.objects()[v.frame];
+    if (!o.alive) return;
+    JPH::BodyInterface& bi = physics_.bodies();
+    bi.SetPosition(o.body, bi.GetPosition(o.body) + JPH::Vec3(0, height - o.curr.pos.y, 0), JPH::EActivation::Activate);
+    bi.SetLinearVelocity(o.body, JPH::Vec3::sZero());
+}
 glm::vec3 Garage::velocity(const Vehicle& v) const {
     const Object& o = physics_.objects()[v.frame];
     return o.alive ? toGlm(const_cast<Physics&>(physics_).bodies().GetLinearVelocity(o.body)) : glm::vec3(0);

@@ -130,6 +130,11 @@ private:
     void drawAim(std::vector<DrawItem>& out) const;                                      // where a bomb would land
     void dropNuke();
     void hearDisasters();
+    // slides_view.cpp
+    void layWater();                             // the surfaces of the flood and the snow, for the graphics chip
+    void drawWater(std::vector<DrawItem>& out) const;
+    void showSlides(float dt);
+    void hearSlides();
     void disasterButtons(float full);            // in hud.cpp
     // replay.cpp
     enum class ShowView { Circle, Fly, Eyes };
@@ -224,6 +229,9 @@ private:
     glm::vec3 flight_{0};
     float away_ = 40, lift_ = 0, showGloom_ = 0;
     std::unique_ptr<Water> water_;
+    std::unique_ptr<Slides> slides_;
+    int laid_[2] = {-1, -1};                     // the version of each surface that is on the graphics chip; -2: one from a recording
+    const void* laidFrom_[2] = {};
     std::vector<Water::Splash> splashes_;       // to be heard
     float stroke_ = 0;
     const char* region_ = "";                    // where the player is, and how long ago that changed
@@ -260,8 +268,8 @@ private:
     glm::vec2 mapMid_{0}, mapMouse_{-1}, mapHold_{-9}, mapHeld_{0};      // mapHeld_: the spot in the world that stays under the pointer, at mapHold_, while zooming
     int mapPick_ = -1;                                       // the place chosen with the keys, or under the pointer
     std::vector<glm::vec2> mapPins_;                         // where they are drawn, on the screen
-    static constexpr glm::ivec2 kPieces{5, 4};
-    std::array<Picture, 20> mapPieces_{};                    // the world from above
+    static constexpr glm::ivec2 kPieces{8, 4};
+    std::array<Picture, 32> mapPieces_{};                    // the world from above
     int mapFresh_ = 0;                                       // how many of them show the world as it is now
     std::vector<DrawItem> mapItems_;
     Picture mapShot_;                                        // the place that is pointed at

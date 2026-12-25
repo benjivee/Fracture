@@ -29,7 +29,7 @@ namespace layer {
 constexpr JPH::ObjectLayer Static = 0, Moving = 1, Player = 2, Held = 3, Count = 4;
 }
 
-enum class ShapeKind { Box, Sphere, Cylinder, Barrel, Rock, Cell };
+enum class ShapeKind { Box, Sphere, Cylinder, Barrel, Rock, Cell, Land };     // Land: one of the hills, see land.h
 
 struct Transform {
     glm::vec3 pos{0};
@@ -57,7 +57,7 @@ struct ObjectDesc {
     bool sheet = false;      // sheet steel on a frame: a blast close by or one cut takes it off whole
     float light = 0;             // a lamp: glows when it is dark, while it still stands
     glm::vec3 belt{0};           // speed of a moving surface, metres a second
-    int cell = -1;               // ShapeKind::Cell: which cut piece this is
+    int cell = -1;               // ShapeKind::Cell: which cut piece this is. ShapeKind::Land: which hill
     glm::vec2 bend{0};           // steel bars: how far they are bent, radians, toward their two thin sides
     Transform at;
 };

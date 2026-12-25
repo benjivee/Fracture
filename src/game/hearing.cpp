@@ -111,7 +111,7 @@ void App::hear(float dt) {
         if (ground && (left != leftFoot_ || landed) && glm::length(glm::vec2(v.x, v.z)) + (landed ? 9.0f : 0.0f) > 0.8f) {
             const auto floor = physics_->raycast(player_->feet(1) + glm::vec3(0, 0.3f, 0), {0, -1, 0}, 0.8f);
             const Object* o = floor ? physics_->get(floor->object) : nullptr;
-            const bool soft = o && o->desc.surface == static_cast<int>(Surface::Dirt);
+            const bool soft = o && (o->desc.surface == static_cast<int>(Surface::Dirt) || o->desc.surface == static_cast<int>(Surface::Snow));
             sound_.here(soft ? Snd::StepSoft : o && o->desc.mat == MaterialId::Steel ? Snd::KnockSteel : o && o->desc.mat == MaterialId::Wood ? Snd::KnockWood : Snd::Step,
                         landed ? std::min(0.7f, -fell_ * 0.06f) : player_->crouching() ? 0.08f : 0.13f + 0.012f * glm::length(v), landed ? 0.8f : 1.0f);
         }
@@ -158,6 +158,7 @@ void App::hear(float dt) {
     std::erase_if(thunder_, [](const auto& t) { return t.wait <= 0; });
 
     hearDisasters();
+    hearSlides();
 
     // The harbour, things falling into the water, and the church bell
     if (const float sea = glm::smoothstep(80.0f, 165.0f, cam.pos.z) * glm::smoothstep(60.0f, 110.0f, cam.pos.x) * glm::smoothstep(400.0f, 330.0f, cam.pos.x); sea > 0.02f) sound_.hum(Loop::Waves, 0.22f * sea * (1 - 0.6f * high));

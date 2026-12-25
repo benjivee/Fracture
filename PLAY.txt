@@ -1,4 +1,4 @@
-FRACTURE 0.22.0 - A gallery for your recordings
+FRACTURE 0.23.0 - Frost Peak and Red Canyon
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -73,6 +73,15 @@ Press Q, Disasters, and click one. They are also on Tab, World, with a slider fo
 - Meteor: comes down where you look, straight through the roof. Look up!
 - Meteor shower: twelve smaller ones around that spot.
 Stop it, in the same row, ends a disaster early. Holding G rebuilds everything.
+- Avalanche: the snow of Frost Peak comes down on the village, wherever you are.
+- Break the dam: the lake of Red Canyon runs down on the town. Do it again and the dam is mended first.
+FROST PEAK (east end of the main street, or M)
+A village of wooden houses, a ski hotel and a ski lift under a mountain over 100 m high. The snow up there is loose: any bang near it sets it off,
+and so does the red snow gun in the village (E). It breaks trees and houses, buries what is in its way, and then lies there: you can walk on it.
+E at the green button of the lift takes you to the top. Break one mast and all cabins fall.
+RED CANYON (west end of the main street, or M)
+A clay town, a power house and a dam with a lake behind it, with two boats. Blow a hole in the dam with anything you like, and the water finds it:
+the bigger the hole, the bigger the flood. It carries off cars, boulders and you, and breaks walls. Mend the dam and the lake fills up again.
 INSIDE THE BUILDINGS
 Walk in through a door, or make one. Office blocks, flats, shops, the hospital, the school, the police station, the factory and more have
 stairs, rooms with doorways and furniture. Just walk up the steps, no jumping needed.
@@ -81,7 +90,7 @@ stairs, rooms with doorways and furniture. Just walk up the steps, no jumping ne
   The green button beside the door goes up one floor, the red one down.
 - Everything inside breaks. Plant charges by the columns (4, then click) and set them off with R.
 - The blue dots on the map (M) are quick ways in: Inside the Bank, Inside the hospital, Tower lift, Tower office, Hotel rooms.
-GOLDEN GEARS: 15 are hidden, five in each new region and five in the city and the district. Tab, World counts them.
+GOLDEN GEARS: 25 are hidden, five each in Harbor Bay, Green Valley, Frost Peak and Red Canyon, and five in the city and the district. Tab, World counts them.
 
 CONTROLS (left hand on W A S D, right hand on the trackpad)
 W A S D ............ walk            Shift ... sprint

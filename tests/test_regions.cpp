@@ -121,15 +121,16 @@ TEST_CASE("the freighter goes down when its hull is holed") {
 
 TEST_CASE("the windmill turns until it falls, and the bell can be rung") {
     Land s;
+    auto turning = [&](std::vector<DrawItem>& v) { v.clear(); s.city.moving(v); std::erase_if(v, [](const DrawItem& d) { return d.pos.x > 560 && d.pos.z > 90; }); };        // without the ski lift
     std::vector<DrawItem> a, b;
-    s.city.moving(a);
+    turning(a);
     s.run(1);
-    s.city.moving(b);
+    turning(b);
     REQUIRE(a.size() == 16);                                 // the sails, and the radar of the base
     CHECK(glm::distance(a[0].pos, b[0].pos) > 0.2f);
     s.d.explode({146, 1, -134}, 25);
     s.d.explode({146, 1, -130}, 25);
-    for (int i = 0; i < 80 && b.size() > 8; ++i) { s.run(0.1f); b.clear(); s.city.moving(b); }
+    for (int i = 0; i < 80 && b.size() > 8; ++i) { s.run(0.1f); turning(b); }
     s.run(0.05f);
     CHECK(b.size() == 8);
     CHECK(s.find("Mill sail", {146, 0, -132}) != kNoObject);

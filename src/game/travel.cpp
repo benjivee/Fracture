@@ -1,11 +1,13 @@
 // Where the map can take the player: free ground at or beside any spot, and the listed places as long as they stand.
 #include "game/district.h"
+#include "physics/land.h"
 
 namespace fr {
-const std::array<District::Area, 5>& District::areas() {
-    static const std::array<Area, 5> all{{{"Industrial District", kDistrictLo, kDistrictHi, {0.21f, 0.18f, 0.15f}}, {"Metro City", kCityLo, kCityHi, {0.17f, 0.19f, 0.22f}},
+const std::array<District::Area, 7>& District::areas() {
+    static const std::array<Area, 7> all{{{"Industrial District", kDistrictLo, kDistrictHi, {0.21f, 0.18f, 0.15f}}, {"Metro City", kCityLo, kCityHi, {0.17f, 0.19f, 0.22f}},
                                           {"Harbor Bay", {96, 94}, {342, kHi.y}, {0.20f, 0.20f, 0.19f}}, {"Green Valley", {96, kLo.y}, {342, -80}, {0.13f, 0.21f, 0.11f}},
-                                          {"Military Base", {342, kLo.y}, {kHi.x, -80}, {0.17f, 0.19f, 0.13f}}}};
+                                          {"Military Base", {342, kLo.y}, {640, -80}, {0.17f, 0.19f, 0.13f}},
+                                          {"Frost Peak", land::kPeakLo, land::kPeakHi, {0.25f, 0.27f, 0.30f}}, {"Red Canyon", land::kCanyonLo, land::kCanyonHi, {0.26f, 0.16f, 0.10f}}}};
     return all;
 }
 
@@ -19,7 +21,9 @@ std::optional<glm::vec3> District::groundAt(glm::vec2 p) const {
         lo = std::min(lo, hit->point.y);
         hi = std::max(hi, hit->point.y);
     }
-    if (lo < -0.6f || hi > 1.3f || hi - lo > 0.4f) return std::nullopt;                      // a roof, a wall, the bed of the brook
+    const float ground = land::height(p);                    // the hills are not at height 0
+    if (lo < ground - 0.8f || hi > ground + (ground != 0 ? 4.0f : 1.3f) || hi - lo > (ground != 0 ? 0.75f : 0.4f)) return std::nullopt;                      // a roof, a wall, the bed of the brook
+    if (p.x < land::kCanyonHi.x && p.y < land::kDam && ground < land::kLake + 0.5f) return std::nullopt;                // the lake
     for (const Water::Pool& w : pools_) if (p.x > w.lo.x && p.x < w.hi.x && p.y > w.lo.y && p.y < w.hi.y && lo < w.level) return std::nullopt;
     return glm::vec3(p.x, hi + 0.1f, p.y);
 }
