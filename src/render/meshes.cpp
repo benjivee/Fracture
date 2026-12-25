@@ -6,6 +6,7 @@
 #include "physics/physics.h"
 #include <cmath>
 #include <functional>
+#include <tuple>
 
 namespace fr {
 namespace {
@@ -81,12 +82,63 @@ void lathe(std::vector<Vertex>& v, std::vector<uint32_t>& ix, const std::vector<
         }
     }
 }
+// Crowns of trees: many sheets with leaves on them, in and around the shape that the physics knows. Four corners each, in the order the
+// shader expects, and drawn from both sides. The length of the normal says how much light gets to that depth of the crown.
+struct Sheets {
+    std::vector<Vertex>& v;
+    std::vector<uint32_t>& ix;
+    uint32_t seed = 9;
+    float random(float a, float b) { seed = seed * 1664525u + 1013904223u; return a + (b - a) * static_cast<float>(seed >> 8) / 16777216.0f; }
+    void add(glm::vec3 at, glm::vec3 right, glm::vec3 up, glm::vec3 n, float light) {
+        const uint32_t a = static_cast<uint32_t>(v.size());
+        for (glm::vec2 c : {glm::vec2(-1, -1), {1, -1}, {1, 1}, {-1, 1}}) v.push_back({at + right * c.x + up * c.y, glm::normalize(n) * light});
+        ix.insert(ix.end(), {a, a + 1, a + 2, a, a + 2, a + 3, a, a + 2, a + 1, a, a + 3, a + 2});
+    }
+    void leafy(int count, float half) {
+        for (int i = 0; i < count; ++i) {
+            const float y = 1 - 2 * (static_cast<float>(i) + 0.5f) / static_cast<float>(count), t = 2.3999632f * static_cast<float>(i), r = std::sqrt(1 - y * y);
+            const glm::vec3 out(r * std::cos(t), y, r * std::sin(t));
+            const float deep = i % 3 == 0 ? random(0.20f, 0.34f) : random(0.40f, 0.52f);
+            const glm::vec3 face = glm::normalize(out + glm::vec3(random(-0.8f, 0.8f), random(-0.3f, 0.9f), random(-0.8f, 0.8f)));
+            const glm::vec3 side = glm::normalize(glm::cross(face, glm::vec3(random(-1, 1), random(-1, 1), random(-1, 1)))), size = glm::vec3(half * random(0.8f, 1.2f));
+            add(out * deep, side * size, glm::cross(face, side) * size, out + glm::vec3(0, 0.25f, 0), deep < 0.36f ? 0.42f : 0.72f + 0.28f * (out.y * 0.5f + 0.5f));
+        }
+    }
+    void needly(int count, float half) {                     // branches that hang down from the stem, longer below
+        for (int i = 0; i < count; ++i) {
+            const float k = (static_cast<float>(i) + 0.5f) / static_cast<float>(count), t = 2.3999632f * static_cast<float>(i), reach = 0.20f + 0.40f * k, top = 0.50f - 0.78f * k;
+            const glm::vec3 out(std::cos(t), 0, std::sin(t)), along = glm::normalize(out * reach + glm::vec3(0, -0.17f - 0.10f * k + random(-0.05f, 0.05f), 0)) * (reach * 0.56f);
+            if (i % (count / 6) == 0) add({0, -0.34f + 0.10f * k, 0}, glm::vec3(std::cos(t * 2), 0.12f, std::sin(t * 2)) * 0.34f, glm::vec3(-std::sin(t * 2), 0.05f, std::cos(t * 2)) * 0.34f, {0.2f, -1, 0}, 0.45f);     // no looking up through the middle
+            add(out * reach * 0.46f + glm::vec3(0, top - 0.06f, 0), glm::normalize(glm::vec3(-out.z, random(-0.25f, 0.25f), out.x)) * half * (0.55f + 0.6f * k), -along, out + glm::vec3(0, 0.7f, 0), 0.62f + 0.38f * (1 - k * 0.6f));
+        }
+    }
+    void fronds() {                                          // one leaf of a palm: it folds down on both sides and hangs over at its end
+        auto low = [](float x, float z) { const float t = z + 0.5f; return 1.5f * t * (1 - t) * 4 - 11.0f * t * t * t - 5.0f * std::abs(x) * (0.4f + t); };
+        constexpr int n = 7;
+        for (int i = 0; i < n; ++i) for (float s : {-1.0f, 1.0f}) {
+            const float a = static_cast<float>(i) / n - 0.5f, b = static_cast<float>(i + 1) / n - 0.5f;
+            const uint32_t at = static_cast<uint32_t>(v.size());
+            for (glm::vec2 p : {glm::vec2(0, a), {s * 0.9f, a}, {s * 0.9f, b}, {0, b}}) v.push_back({{p.x, low(p.x, p.y), p.y}, glm::normalize(glm::vec3(s * 0.45f, 1, 0.2f)) * 0.95f});
+            ix.insert(ix.end(), {at, at + 1, at + 2, at, at + 2, at + 3, at, at + 2, at + 1, at, at + 3, at + 2});
+        }
+    }
+};
 } // namespace
 
 
 MeshData buildMeshes() {
     Builder b;
     b.out.ranges.resize(static_cast<size_t>(static_cast<int>(MeshId::Count) + sheetCell(2)));
+    // First of all, because the shader tells the corners of a sheet apart by their number.
+    for (auto [id, near, count, half] : {std::tuple{MeshId::Leafy, true, 120, 0.185f}, {MeshId::LeafyFar, true, 40, 0.30f}, {MeshId::Needly, false, 46, 0.20f}, {MeshId::NeedlyFar, false, 18, 0.30f}, {MeshId::Fronds, false, 0, 0.0f}}) {
+        std::vector<Vertex> v;
+        std::vector<uint32_t> ix;
+        Sheets s{v, ix};
+        if (near) s.leafy(count, half); else if (count) s.needly(count, half); else s.fronds();
+        b.out.ranges[static_cast<size_t>(id)] = {static_cast<uint32_t>(b.out.indices.size()), static_cast<uint32_t>(ix.size()), static_cast<int32_t>(b.out.vertices.size())};
+        b.out.vertices.insert(b.out.vertices.end(), v.begin(), v.end());
+        b.out.indices.insert(b.out.indices.end(), ix.begin(), ix.end());
+    }
     b.shape(MeshId::Sphere, [](auto& v, auto& ix) {
         const int rows = 24, cols = 40;
         for (int j = 0; j <= rows; ++j)
@@ -152,7 +204,7 @@ MeshData buildMeshes() {
                 for (size_t q = 0; q < 3; ++q) {
                     ix.push_back(static_cast<uint32_t>(v.size()));
                     const glm::vec3 at = h.pos + h.corners[i + q] * h.size;
-                    v.push_back({h.corners[i + q], h.which != land::Canyon && !h.rock ? land::normal({at.x, at.z}) * h.size : n});        // snow is smooth, rock has edges
+                    v.push_back({h.corners[i + q], h.which != land::Canyon && !h.rock ? land::normal({at.x, at.z}) * h.size : glm::normalize(glm::normalize(n / h.size) * 0.45f + land::normal({at.x, at.z}) * 0.55f) * h.size});        // snow is smooth, rock keeps something of its edges
                 }
             }
         });

@@ -1,4 +1,5 @@
 // Frost Peak and Red Canyon: the hills, the dam, the flood and the avalanche.
+#include "game/meadow.h"
 #include "game/district.h"
 #include "game/film.h"
 #include "game/slides.h"
@@ -191,6 +192,20 @@ TEST_CASE("the ski lift runs until a mast breaks, and takes people up") {
     for (const auto& o : w.p.objects()) cabins += o.alive && std::string_view(o.desc.name) == "Lift cabin";
     CHECK(cabins == 12);
     CHECK(w.city.use(button) == "The lift is broken");
+}
+
+TEST_CASE("grass grows on lawns and meadows, not on roads, floors and under water") {
+    Wild w;
+    const auto field = meadow(w.p.objects());
+    const auto at = [&](float x, float z) { return field[static_cast<size_t>((static_cast<int>(z) + 640) * kMeadow.x + static_cast<int>(x) + 520)]; };
+    CHECK(at(230, -110).y == 0);                             // the ploughed field
+    CHECK(at(180, -215).y == 1);                             // the forest
+    CHECK(at(166, -100).y == 0);                             // the avenue through the valley
+    CHECK(at(220, -200).x < -1);                             // the brook
+    CHECK(at(220, -200).y == 0);
+    CHECK(at(200, 220).x < -8);                              // the harbour
+    CHECK(at(20, -180).x == doctest::Approx(land::height({20.5f, -179.5f})).epsilon(0.01));
+    CHECK(at(20, -180).y > 0);                               // the dry hills: the climate decides there
 }
 
 TEST_CASE("the tracks lead on foot from region to region, and the ground changes little by little") {

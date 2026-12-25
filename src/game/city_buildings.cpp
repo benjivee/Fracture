@@ -331,15 +331,17 @@ void addTree(Destruction& d, glm::vec3 at, float size, int kind) {
     Kit k{d, at};
     const glm::vec3 greens[] = {{0.11f, 0.20f, 0.05f}, {0.16f, 0.24f, 0.06f}, {0.07f, 0.16f, 0.06f}};
     const float trunk = 2.0f * size, thick = 0.26f * size;
-    k.footing({0, 0, 0}, {0.8f, 0.6f, 0.8f}, 0.02f);
+    k.soil({0, 0, 0}, {0.8f, 0.6f, 0.8f}, 0.02f);
     ObjectDesc t = Kit::desc("Tree trunk", k.place({0, 0.02f + trunk * 0.5f, 0}), {thick, trunk, thick}, M::Wood);
-    t.tint = {0.42f, 0.34f, 0.28f};
+    t.tint = {1.0f, 0.95f, 0.88f};
+    t.surface = static_cast<int>(Surface::Bark);
+    t.shape = ShapeKind::Cylinder;
     ObjectId below = k.add(t);
     auto crown = [&](glm::vec3 c, glm::vec3 s, int g) {
         ObjectDesc o = Kit::desc("Tree crown", k.place(c), s, M::Wood);
         o.shape = ShapeKind::Rock;
         o.fill = 0.012f;                                     // leaves and air
-        o.surface = static_cast<int>(Surface::Fabric);
+        o.surface = static_cast<int>(Surface::Leaves);
         o.tint = greens[g % 3];
         const ObjectId id = k.add(o);
         d.join(below, id, grip::Nailed, 1.5f);               // each crown sinks into what is below it

@@ -208,8 +208,8 @@ void District::base() {
         o.mesh = MeshId::Sphere;
         o.pos = {h.x, -4, h.y};
         o.size = {h.z, h.w, h.z * 0.62f};
-        o.surface = kDirt;
-        o.tint = kGrass * (0.62f + 0.004f * h.w);
+        o.surface = kWild;
+        o.tint = {0, 0, 2};                                    // woods and meadows
         paint_.push_back(o);
     }
 

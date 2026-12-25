@@ -202,7 +202,7 @@ void District::desert() {
 void District::country() {
     Destruction& d = destruction_;
     for (int k : {land::Steppe, land::Coast, land::Foot}) hills(k, kWild, k == land::Steppe ? kStrata : static_cast<int>(Surface::Stone), glm::vec3(0));
-    fixed("Hedge", {68, 1.4f, land::kSteppeLo.y}, {56, 2.8f, 1.6f}, M::Stone, static_cast<int>(Surface::Fabric), {0.09f, 0.19f, 0.05f});
+    fixed("Hedge", {68, 1.4f, land::kSteppeLo.y}, {56, 2.8f, 1.6f}, M::Stone, static_cast<int>(Surface::Leaves), {0.09f, 0.17f, 0.05f});
     fixed("Snow bank", {414, 0.8f, land::kFootHi.y}, {142, 3.4f, 1.6f}, M::Stone, kWild, glm::vec3(0));
 
     uint32_t seed = 77;

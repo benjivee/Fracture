@@ -1,3 +1,4 @@
+#include "game/meadow.h"
 #include "game/app.h"
 #include "physics/climate.h"
 #include "game/look.h"
@@ -60,6 +61,7 @@ void App::load() {
         GraphicsSettings& g = user_.gfx;
         if (key == "msaa") g.msaa = v >= 4 ? 4 : v >= 2 ? 2 : 1;
         else if (key == "shadow_size") g.shadowSize = v >= 2048 ? 2048 : 1024;
+        else if (key == "grass") g.grass = v > 0;
         else if (key == "ambient_occlusion") g.ambientOcclusion = v > 0;
         else if (key == "fine") g.fine = v > 0;
         else if (key == "bloom") g.bloom = std::clamp(v, 0.0f, 0.4f);
@@ -81,7 +83,7 @@ void App::load() {
 void App::save() const {
     std::ostringstream f;
     const GraphicsSettings& g = user_.gfx;
-    f << "msaa " << g.msaa << "\nshadow_size " << g.shadowSize << "\nambient_occlusion " << g.ambientOcclusion << "\nfine " << g.fine << "\nbloom " << g.bloom
+    f << "msaa " << g.msaa << "\nshadow_size " << g.shadowSize << "\nambient_occlusion " << g.ambientOcclusion << "\nfine " << g.fine << "\ngrass " << g.grass << "\nbloom " << g.bloom
       << "\nrender_scale " << g.renderScale << "\nbrightness " << g.brightness << "\nauto_scale " << user_.autoScale << "\ndebris " << user_.debris << "\nfov " << user_.fov
       << "\nsensitivity " << user_.sensitivity << "\nshow_stats " << user_.showStats << "\nshow_map " << user_.showMap << "\nvolume " << user_.volume << "\nmuted " << user_.muted << "\nweather " << user_.weather << "\nweather_changes " << user_.weatherChanges << "\ninvert_y " << user_.invertY << "\n";
     web::store("fracture-settings", f.str());
@@ -137,6 +139,7 @@ void App::reset() {
     destruction_->takeBlasts();
     effects_.clear();
     district_->build();
+    renderer_->field(meadow(physics_->objects()), kMeadow.x, kMeadow.y);
     water_->clear();
     for (const Water::Pool& w : district_->pools()) water_->add(w);
     slides_->reset(district_->dam());
@@ -646,6 +649,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha, const Camera* eye, bo
         d.bevel = o.desc.shape == ShapeKind::Box ? std::max(0.001f, std::min(m.bevel, smallest * 0.12f)) : 0;
         d.surface = o.desc.surface >= 0 ? o.desc.surface : static_cast<int>(o.desc.mat);
         if (d.surface == static_cast<int>(Surface::Brick) && smallest < 0.2f && std::string_view(o.desc.name) == "Brick" && !o.debris) d.surface = static_cast<int>(Surface::Clay);
+        if (d.surface == static_cast<int>(Surface::Wild)) d.bevel = 0;             // open ground has no joints
         d.tint = o.desc.tint * (1 - 0.88f * (show_ ? show_->world().soot[i] : fire_->soot(i)));
         d.metallic = d.surface == static_cast<int>(Surface::Steel) ? 1.0f : 0.0f;
         d.glass = o.desc.mat == MaterialId::Glass && o.desc.surface < 0;    // painted glass is a mirror, not a window
@@ -870,6 +874,7 @@ void App::scene(const std::string& full) {
     menu_ = quick_ = map_ = atHome_ = fromHome_ = false;
     messageTime_ = 0;
     hour_ = 9.4f;
+    if (float h; std::sscanf(full.c_str(), "at %f@", &h) == 1) hour_ = h;        // "at 22.5@City gate" is that place at half past ten in the evening
     tool_ = Tool::Hammer;
     auto skip = [&](int n, const MoveInput& m = {}) {
         for (int i = 0; i < n; ++i) { player_->step(m); grabber_->step(aim(1), player_->yaw()); district_->step(); physics_->step(); destruction_->step(); for (const Puff& p : destruction_->takePuffs()) effects_.add(p); effects_.step(Physics::kStep, 9.81f); player_->update(Physics::kStep); }
@@ -892,7 +897,7 @@ void App::scene(const std::string& full) {
     if (float x, y, z, yaw, pitch; std::sscanf(name.c_str(), "spot %f %f %f %f %f", &x, &y, &z, &yaw, &pitch) == 5) stand({x, y, z}, yaw, pitch);
     // "nuke x z seconds" is what stands over that spot so long after a nuclear bomb went off there, seen from the valley.
     if (float x, z, after; std::sscanf(name.c_str(), "nuke %f %f %f", &x, &z, &after) == 3) {
-        stand({60, 0.1f, -230}, std::atan2(60 - x, -230 - z), 0.17f);
+        stand({100, 0.1f, -214}, std::atan2(100 - x, -214 - z), 0.17f);
         disasters_->burst({x, 1, z});
         for (int i = 0; i < static_cast<int>(after * 60); ++i) { disasters_->step(); physics_->step(); destruction_->step(); }
     }

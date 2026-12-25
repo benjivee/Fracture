@@ -14,7 +14,8 @@ await ui(g,'Storm'); s=await st(); check('the Storm button',s.weather==='Storm',
 await g.screenshot({path:'w-menu2.png'}); await g.keyboard.press('Tab',{delay:200});
 s=await until(s=>s.rain>0.05,st,60000); check('clouds first, then the rain begins',s.rain>0.05,s.rain);
 await go('Storm@City gate'); let q=await until(s=>s.loops.Rain>0.2,so); check('rain can be heard',q.loops.Rain>0.2,q.loops);
-q=await until(s=>s.heard.Thunder>0,so,45000); check('thunder',q.heard.Thunder>0,q.heard);
+{ const from=(await st()).clock, t=Date.now(); do { await wait(500); q=await so(); s=await st(); } while(!(q.heard.Thunder>0)&&s.clock-from<60&&Date.now()-t<240000); }   // a minute by the clock of the game
+; check('thunder',q.heard.Thunder>0,q.heard);
 await g.keyboard.press('Tab',{delay:200}); await wait(600); await g.keyboard.press('Tab',{delay:200}); await wait(600); 
 check('it is kept',(await g.evaluate(()=>localStorage.getItem('fracture-settings'))).includes('weather 3'));
 await g.reload(); await ready(g); await g.click('#go'); await wait(800); s=await st(); check('and is there after a reload',s.weather==='Storm'&&s.rain>0.5,s.weather,s.rain);

@@ -10,7 +10,8 @@ await (await f.$('#go')).click(); await wait(600); await f.evaluate(()=>{Module.
 ok('Play closes the home page', await f.evaluate(()=>{const c=document.getElementById('cover'); return !c||c.hidden;}));
 ok('pointer captured', await f.evaluate(()=>!!document.pointerLockElement));
 let a=await st(),c; 
-await press('w',1500); c=await st(); ok('W walks forward', Math.hypot(c.x-a.x,c.z-a.z)>1, JSON.stringify([a.x,a.z,c.x,c.z]));
+await g.keyboard.down('w'); for(const t=Date.now();Date.now()-t<15000;){ await wait(300); c=await st(); if(Math.hypot(c.x-a.x,c.z-a.z)>1) break; } await g.keyboard.up('w'); await wait(250); c=await st(); ok('W walks forward',   // on a slow machine the game runs in slow motion
+  Math.hypot(c.x-a.x,c.z-a.z)>1, JSON.stringify([a.x,a.z,c.x,c.z]));
 a=c; await press('ArrowLeft',600); c=await st(); ok('left arrow turns left', turn(c.yaw,a.yaw)>0.1, turn(c.yaw,a.yaw));
 a=c; await press('ArrowUp',400); c=await st(); ok('up arrow looks up', c.pitch>a.pitch+0.05); await press('ArrowDown',400);
 a=await st(); await g.mouse.move(400,200,{steps:6}); await wait(400); c=await st(); ok('trackpad turns right', turn(c.yaw,a.yaw)<-0.05, turn(c.yaw,a.yaw));

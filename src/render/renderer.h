@@ -15,6 +15,7 @@ struct GraphicsSettings {
     int msaa = 1;             // 1, 2 or 4 samples
     int shadowSize = 1024;
     bool ambientOcclusion = false;
+    bool grass = true;        // blades of grass around the camera
     bool fine = false;        // softer shadows and textures blended from three sides
     float bloom = 0.10f;
     float renderScale = 0.8f;
@@ -50,11 +51,12 @@ public:
     void page(int width, int height);                      // only the interface, when it covers the whole world
     const std::string& gpuName() const { return gpu_; }
     int maxMsaa() const { return maxMsaa_; }
+    void field(const std::vector<glm::vec2>& points, int width, int height);          // heights of the ground and where grass grows, see game/meadow.h
     FrameStats stats() const { return stats_; }
 
 private:
-    static constexpr int kMaxItems = 24576, kBloom = 5, kCascades = 3, kMaps = 4, kSurfaces = 15, kTexture = 512;
-    struct Batch { size_t mesh; int first, count; };
+    static constexpr int kMaxItems = 24576, kBloom = 5, kCascades = 3, kRain = 3, kWide = 4, kMaps = 5, kSurfaces = 21, kTexture = 512;
+    struct Batch { size_t mesh; int first, count; bool leaves = false; };
     struct Target { GLuint tex = 0, fbo = 0; int w = 0, h = 0; };
     GLuint program(const char* vert, const char* frag, const std::string& defines = "");
     Target target(int w, int h, GLenum internal, int mips = 1);
@@ -62,7 +64,7 @@ private:
     void resize(int w, int h);
     void makeShadowMap();
     void pass(GLuint prog, GLuint fbo, int w, int h, glm::ivec4 p = {});
-    void drawBatches(const std::vector<Batch>& b);
+    void drawBatches(const std::vector<Batch>& b, bool leaves);
     void updateSun(glm::vec3 dir);
 
     GraphicsSettings set_, built_;
@@ -70,20 +72,22 @@ private:
     int maxMsaa_ = 1, step_ = 0, width_ = 0, height_ = 0, rw_ = 0, rh_ = 0, frame_ = 0;
     GLenum hdrFormat_ = GL_R11F_G11F_B10F;
     GLuint meshVao_ = 0, emptyVao_ = 0, vertices_ = 0, indices_ = 0, instances_ = 0, uniforms_ = 0;
-    GLuint dustVao_ = 0, dustData_ = 0, pDust_ = 0, pRain_ = 0;
+    GLuint dustVao_ = 0, dustData_ = 0, pDust_ = 0, pRain_ = 0, pLeaf_ = 0, pLeafDepth_ = 0, pGrass_ = 0;
     std::vector<MeshRange> ranges_;
-    GLuint albedo_ = 0, detail_ = 0, noise_ = 0, land_ = 0, shadow_ = 0, shadowFbo_[kMaps]{}, materialFbo_ = 0;
+    GLuint albedo_ = 0, detail_ = 0, noise_ = 0, land_ = 0, field_ = 0, shadow_ = 0, shadowFbo_[kMaps]{}, materialFbo_ = 0;
     GLuint msFbo_ = 0, msColor_ = 0, msDepth_ = 0, sceneFbo_ = 0, sceneDepth_ = 0, preFbo_ = 0, preDepth_ = 0, normals_ = 0;
     Target sky_, cloud_, hdr_, aoRaw_, ao_;
     std::vector<Target> bloom_;
     GLuint pMaterials_ = 0, pDepth_ = 0, pPrepass_ = 0, pForward_[2]{}, pSky_ = 0, pSkyLut_ = 0, pSkyBake_ = 0, pAo_ = 0, pAoBlur_ = 0, pBloom_ = 0, pFinal_ = 0;
-    glm::mat4 cascade_[kMaps]{};              // the last one looks straight down, for where rain gets to
+    glm::mat4 cascade_[kMaps]{};              // three near ones, one straight down for where rain gets to, and one for all that is far away
     float cascadeTexel_[kMaps]{}, cascadeRadius_[kMaps]{};
     glm::vec3 sunDir_{0}, sunColor_{1}, sh_[9]{}, fall_{0};
     glm::vec4 clouds_{0};                        // the light of the clouds, and how closed they are
     float bakedCover_ = 0, bakedDark_ = 0, lastTime_ = 0;
     float exposure_ = 0.2f;
     bool skyDirty_ = true, rained_ = false;
+    std::vector<glm::vec2> ground_;              // what field() got
+    int groundWide_ = 0;
     FrameStats stats_;
     const Picture* into_ = nullptr;              // where draw() leaves the picture; the page when null
 };

@@ -29,12 +29,16 @@ Green Valley has a farm, a windmill, a forest, a brook with bridges and a villag
 Frost Peak is a mountain with a ski village below it. A bang near the loose snow sets off an avalanche that snaps trees, tears houses open and buries the street. What comes to rest can be walked on.
 Red Canyon has a dam with a lake behind it and a clay town below it. The water is computed: it runs through whatever hole is made in the dam, down the canyon and between the houses, and pushes on everything in its way.
 
+Trees carry thousands of leaves that let the sun through and sway in the wind, meadows are covered with blades of grass, sand lies in ripples, water gets clear and foams at the shore, and mountains stand on the horizon. All of it is computed: there are no picture files in the game.
+
 The regions flow into each other: sand, grass and snow thin out over a hundred metres and more, on the ground, the roads and the roofs, and the haze and the weather change with them. Dirt tracks lead from one to the next.
 
 Most city buildings can be walked through: stairs lead from floor to floor, there are rooms with doorways and furniture, and every floor of the towers has rooms, furniture, light and a lift.
 Plant charges inside, or knock the stairs out from under yourself. All of it breaks like the rest.
 
 Every tool is there from the start, at full strength. Five challenges with stars and 17 awards are there for those who want a goal.
+
+![Green Valley](docs/pictures/valley.jpg)
 
 ![The dam of Red Canyon breaks](docs/pictures/flood.jpg)
 

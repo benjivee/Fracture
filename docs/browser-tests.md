@@ -1,6 +1,12 @@
-# Browser build 0.24.0 test report (2026-12-25)
+# Browser build 0.25.0 test report (2026-12-25)
 
 ## Passed
+- Pictures of the same places before and after, in sun, evening, night, rain, storm and snow, with Low and High graphics, and the map from above. Found and mended that way: wet grass that shone like asphalt,
+  crowns of pines that floated above their trunks, a dark line along the horizon, and joints between the pieces of open ground.
+- 1 new simulation test: grass grows on lawns and meadows, not on roads, fields, floors and under water. All 104 simulation tests passed.
+- The browser checks for the map, the home page, the menu, play, weather, both regions with flood and avalanche, driving and replays passed again.
+- On the test computer, which has no graphics chip, this version draws about half as many frames a second as 0.24.0 with Low graphics in a small window, and a third to three quarters slower in a
+  big one. Below 20 frames a second the game runs in slow motion. `play.mjs` and `weather.mjs` first failed for that reason (walking, thunder); they wait by the clock of the game now.
 - 1 new simulation test for the country between the regions: the player runs along all three tracks, from Green Valley to Red Canyon, on to Harbor Bay and up to Frost Peak, and nowhere does
   the share of sand, snow or grass jump. The full run of 103 tests also found that the repair gun could try the same part forever when that had slipped out of its place. It puts in a new one now.
 - The browser checks for the map, the home page, the menu, weather, regions and driving passed again with the new country.

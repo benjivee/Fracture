@@ -347,10 +347,12 @@ void addFence(Destruction& d, glm::vec3 from, glm::vec3 to) {
 
 void addPine(Destruction& d, glm::vec3 at, float size) {
     Kit k{d, at};
-    k.footing({0, 0, 0}, {0.8f, 0.6f, 0.8f}, 0.02f);
+    k.soil({0, 0, 0}, {0.8f, 0.6f, 0.8f}, 0.02f);
     const float trunk = 1.5f * size;
     ObjectDesc t = Kit::desc("Tree trunk", at + glm::vec3(0, 0.02f + trunk * 0.5f, 0), {0.3f * size, trunk, 0.3f * size}, M::Wood);
-    t.tint = {0.36f, 0.26f, 0.20f};
+    t.tint = {0.95f, 0.78f, 0.66f};
+    t.surface = static_cast<int>(Surface::Bark);
+    t.shape = ShapeKind::Cylinder;
     ObjectId below = k.add(t);
     float y = 0.02f + trunk;
     for (int i = 0; i < 3; ++i) {
@@ -358,7 +360,7 @@ void addPine(Destruction& d, glm::vec3 at, float size) {
         ObjectDesc o = Kit::desc("Tree crown", at + glm::vec3(0, y + h * 0.42f, 0), {w, h, w}, M::Wood);
         o.shape = ShapeKind::Rock;
         o.fill = 0.012f;
-        o.surface = static_cast<int>(Surface::Fabric);
+        o.surface = static_cast<int>(Surface::Needles);
         o.tint = glm::vec3(0.035f, 0.115f, 0.055f) * (1 + 0.25f * f(i));
         const ObjectId id = k.add(o);
         d.join(below, id, grip::Nailed, size);

@@ -191,7 +191,7 @@ void District::valley() {
     sea({kWest, kBrook0}, {kEast, kBrook1}, kBrook);
     pools_.push_back({{kWest, kBrook0}, {kEast, kBrook1}, kBrook});
     // Hedges around the valley and hills behind them.
-    auto hedge = [&](glm::vec3 at, glm::vec3 size) { fixed("Hedge", at, size, M::Stone, static_cast<int>(Surface::Fabric), {0.09f, 0.19f, 0.05f}); };
+    auto hedge = [&](glm::vec3 at, glm::vec3 size) { fixed("Hedge", at, size, M::Stone, static_cast<int>(Surface::Leaves), {0.09f, 0.17f, 0.05f}); };
     hedge({(kWest + kEast) * 0.5f, 1.4f, kNorth}, {kEast - kWest + 2, 2.8f, 1.6f});
     hedge({kEast, 0, -185}, {1.6f, 5.6f, 210});
     for (auto [a, b] : {std::pair{-286.0f, -262.0f}, {-240.0f, -224.0f}, {-190.0f, -172.0f}, {-138.0f, -118.0f}}) hedge({kWest, 0, (a + b) * 0.5f}, {1.4f, 2.6f, b - a});      // gaps lead into the dry hills
@@ -201,8 +201,8 @@ void District::valley() {
         o.mesh = MeshId::Sphere;
         o.pos = {h.x, -4, h.z};
         o.size = {h.wide, h.tall, h.wide * 0.62f};
-        o.surface = kDirt;
-        o.tint = kLeaves * (0.62f + 0.004f * h.tall);
+        o.surface = kWild;
+        o.tint = {0, 0, 2};                                    // woods and meadows
         paint_.push_back(o);
     }
 

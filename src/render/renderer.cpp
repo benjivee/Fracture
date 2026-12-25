@@ -1,5 +1,6 @@
 #include "render/renderer.h"
 #include "physics/climate.h"
+#include "materials/materials.h"
 #include "render/cells.h"
 #include "shaders.h"
 #include <GLES2/gl2ext.h>
@@ -24,12 +25,12 @@ namespace {
 constexpr float kNear = 0.06f, kFar = 600.0f;
 struct GpuInstance { glm::vec4 rot, pos, size, tint, misc; };
 struct GpuFrame {
-    glm::mat4 viewProj, invViewProj, shadow[4];
+    glm::mat4 viewProj, invViewProj, shadow[5];
     glm::vec4 splits, texel, cam, camFwd, sun, sunColor, screen, opts, sh[9], cloud, air, weather, wind, fall;
 };
 // Every texture keeps its own slot, so passes never have to bind anything twice.
-enum Slot { Shadow, Albedo, Detail, Sky, Depth, Normal, Ao, Hdr, Bloom, Cloud, Noise, Src, Scratch, Land };
-constexpr const char* kSlots[] = {"shadowMap", "albedoTex", "detailTex", "skyTex", "depthTex", "normalTex", "aoTex", "hdrTex", "bloomTex", "cloudTex", "noiseTex", "srcTex", "scratchTex", "landTex"};
+enum Slot { Shadow, Albedo, Detail, Sky, Depth, Normal, Ao, Hdr, Bloom, Cloud, Noise, Src, Scratch, Land, Field };
+constexpr const char* kSlots[] = {"shadowMap", "albedoTex", "detailTex", "skyTex", "depthTex", "normalTex", "aoTex", "hdrTex", "bloomTex", "cloudTex", "noiseTex", "srcTex", "scratchTex", "landTex", "fieldTex"};
 void bind(Slot s, GLenum kind, GLuint tex) { glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(s)); glBindTexture(kind, tex); }
 void filter(GLenum kind, GLenum small, GLenum big, GLenum wrap) {
     glTexParameteri(kind, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(small));
@@ -44,6 +45,7 @@ GLuint Renderer::program(const char* vert, const char* frag, const std::string& 
     const bool plain = frag == glsl_materials_frag;           // has its own small helpers
     std::string f = frag;
     if (const size_t at = f.find("//SKY_SHARED"); at != std::string::npos) f.replace(at, 12, glsl_sky_shared_glsl);
+    if (const size_t at = f.find("//LIGHT"); at != std::string::npos) f.replace(at, 7, glsl_light_glsl);
     const GLuint p = glCreateProgram();
     for (int k = 0; k < 2; ++k) {
         const std::string src = head + (k && plain ? "" : glsl_common_glsl) + (k ? f : std::string(vert));
@@ -71,7 +73,7 @@ GLuint Renderer::program(const char* vert, const char* frag, const std::string& 
     }
     if (const GLuint b = glGetUniformBlockIndex(p, "Frame"); b != GL_INVALID_INDEX) glUniformBlockBinding(p, b, 0);
     glUseProgram(p);
-    for (int i = 0; i < 14; ++i) if (const GLint l = glGetUniformLocation(p, kSlots[i]); l >= 0) glUniform1i(l, i);
+    for (int i = 0; i < 15; ++i) if (const GLint l = glGetUniformLocation(p, kSlots[i]); l >= 0) glUniform1i(l, i);
     return p;
 }
 
@@ -143,6 +145,11 @@ Renderer::Renderer(const GraphicsSettings& s) : set_(s) {
     glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, climate::kPoints.x, climate::kPoints.y);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, climate::kPoints.x, climate::kPoints.y, GL_RGBA, GL_UNSIGNED_BYTE, ground.data());
     filter(GL_TEXTURE_2D, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE);
+    glGenTextures(1, &field_);
+    const float nothing[2] = {-9, 0};
+    bind(Field, GL_TEXTURE_2D, field_);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RG16F, 1, 1, 0, GL_RG, GL_FLOAT, nothing);
+    filter(GL_TEXTURE_2D, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE);
     glGenBuffers(1, &uniforms_);
     glBindBuffer(GL_UNIFORM_BUFFER, uniforms_);
     glBufferData(GL_UNIFORM_BUFFER, sizeof(GpuFrame), nullptr, GL_DYNAMIC_DRAW);
@@ -196,6 +203,9 @@ float Renderer::prepare() {
         pForward_[1] = program(mesh, glsl_forward_frag, "#define SHADOW_TAPS 12\n");
         pDepth_ = program(mesh, glsl_depth_frag);
         pPrepass_ = program(mesh, glsl_prepass_frag);
+        pLeaf_ = program(glsl_leaf_vert, glsl_leaf_frag, "#define SHADOW_TAPS 3\n");
+        pLeafDepth_ = program(glsl_leaf_vert, glsl_leaf_depth_frag);
+        pGrass_ = program(glsl_grass_vert, glsl_grass_frag, "#define SHADOW_TAPS 2\n");
     } else if (step_ == kSurfaces + 4) {
         pAo_ = program(quad, glsl_ao_frag);
         pAoBlur_ = program(quad, glsl_ao_blur_frag);
@@ -304,11 +314,11 @@ void Renderer::updateSun(glm::vec3 dir) {
             for (int k = 0; k < 9; ++k) sh_[k] += L * y[k];
         }
     const float spread[9] = {pi, 2.094395f, 2.094395f, 2.094395f, 0.785398f, 0.785398f, 0.785398f, 0.785398f, 0.785398f};
-    for (int k = 0; k < 9; ++k) sh_[k] *= spread[k];
+    for (int k = 0; k < 9; ++k) sh_[k] *= spread[k] * (k ? 1.0f : 1.22f);           // light that has bounced around fills the shadows
     // Like an eye adapting: brighter scenes get a shorter exposure.
     const glm::vec3 grey(0.2126f, 0.7152f, 0.0722f);
     const float up = glm::dot(sh_[0], grey) * 0.282095f + glm::dot(sunColor_, grey) * std::max(dir.y, 0.0f);
-    exposure_ = 1.9f / std::pow(std::max(up / pi, 0.02f), 0.80f) * 0.50f;
+    exposure_ = 2.1f / std::pow(std::max(up / pi, 0.02f), 0.80f) * 0.50f;
 }
 
 void Renderer::pass(GLuint prog, GLuint fbo, int w, int h, glm::ivec4 p) {
@@ -320,8 +330,9 @@ void Renderer::pass(GLuint prog, GLuint fbo, int w, int h, glm::ivec4 p) {
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
-void Renderer::drawBatches(const std::vector<Batch>& bs) {
+void Renderer::drawBatches(const std::vector<Batch>& bs, bool leaves) {
     for (const Batch& b : bs) {
+        if (b.leaves != leaves) continue;
         for (GLuint a = 0; a < 5; ++a)
             glVertexAttribPointer(a + 2, 4, GL_FLOAT, GL_FALSE, sizeof(GpuInstance), reinterpret_cast<void*>(static_cast<size_t>(b.first) * sizeof(GpuInstance) + a * sizeof(glm::vec4)));
         const MeshRange& r = ranges_[static_cast<int>(b.mesh)];
@@ -373,8 +384,8 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     g.cloud = clouds_;
     g.air = {0.045f * std::pow(sky.fog, 1.6f), sky.wet, sky.white, sky.cover};
     g.weather = {sky.flash * 1.6f / exposure, sky.rain, sky.snow, sky.dark};
-    g.wind = {drop, 0};
-    g.fall = {fall_, 0};
+    g.wind = {drop, sky.cold};
+    g.fall = {fall_, std::min(1.0f, glm::length(glm::vec2(sky.wind.x, sky.wind.z)) * 0.06f)};
 
     // Three shadow maps: sharp near the camera, coarser further away. The far ones are redrawn less often.
     const float ends[kCascades] = {8.0f, 24.0f, 75.0f};
@@ -413,23 +424,37 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         g.splits[c] = ends[c];
         g.texel[c] = cascadeTexel_[c];
     }
+    // One wide map around the camera for the rest, so that houses and trees far away stand on their shadows too.
+    fresh[kWide] = v.over <= 0 && (frame_ == 0 || frame_ % 24 == 7);
+    if (fresh[kWide]) {
+        const float radius = 270, texel = 2 * radius / static_cast<float>(set_.shadowSize);
+        const glm::mat4 lv = glm::lookAt(v.sunDir, glm::vec3(0), std::abs(v.sunDir.y) > 0.99f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0));
+        glm::vec3 lc = glm::vec3(lv * glm::vec4(v.camPos + fwd * 60.0f, 1));
+        lc.x = std::floor(lc.x / texel) * texel;
+        lc.y = std::floor(lc.y / texel) * texel;
+        cascade_[kWide] = glm::ortho(lc.x - radius, lc.x + radius, lc.y - radius, lc.y + radius, -lc.z - radius - 220.0f, -lc.z + radius + 10.0f) * lv;
+        cascadeTexel_[kWide] = texel;
+        cascadeRadius_[kWide] = radius;
+    }
+    g.shadow[kWide] = cascade_[kWide];
+    g.texel.w = cascadeTexel_[kWide];
+    g.splits.w = v.over > 0 ? 1e6f : 270.0f;
     // Where the sky can be seen from, for rain and snow: a map from straight above, a few times a second.
     bool weathered = sky.wet + sky.white + sky.rain + sky.snow > 0;
     for (glm::vec2 o : {glm::vec2(0), {60, 0}, {-60, 0}, {0, 60}, {0, -60}}) weathered |= climate::at(glm::vec2(v.camPos.x, v.camPos.z) + o).snow > 0.01f;
-    fresh[3] = weathered && (frame_ % 16 == 3 || !rained_);
+    fresh[kRain] = weathered && (frame_ % 16 == 3 || !rained_);
     rained_ = weathered;
-    if (fresh[3]) {
+    if (fresh[kRain]) {
         const float radius = 48, texel = 2 * radius / static_cast<float>(set_.shadowSize);
         const glm::mat4 lv = glm::lookAt(glm::vec3(0, 1, 0), glm::vec3(0), glm::vec3(0, 0, 1));
         glm::vec3 lc = glm::vec3(lv * glm::vec4(v.camPos + glm::normalize(glm::vec3(fwd.x, 0.001f, fwd.z)) * 26.0f, 1));
         lc.x = std::floor(lc.x / texel) * texel;
         lc.y = std::floor(lc.y / texel) * texel;
-        cascade_[3] = glm::ortho(lc.x - radius, lc.x + radius, lc.y - radius, lc.y + radius, -200.0f, 30.0f) * lv;
-        cascadeTexel_[3] = texel;
-        cascadeRadius_[3] = radius;
+        cascade_[kRain] = glm::ortho(lc.x - radius, lc.x + radius, lc.y - radius, lc.y + radius, -200.0f, 30.0f) * lv;
+        cascadeTexel_[kRain] = texel;
+        cascadeRadius_[kRain] = radius;
     }
-    g.shadow[3] = cascade_[3];
-    g.splits.w = sky.cold;
+    g.shadow[kRain] = cascade_[kRain];
     glBindBuffer(GL_UNIFORM_BUFFER, uniforms_);
     glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof g, &g);
 
@@ -460,7 +485,14 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     static std::vector<std::vector<const DrawItem*>> byMesh;
     byMesh.resize(ranges_.size());
     for (auto& l : byMesh) l.clear();
-    auto shape = [](const DrawItem& d) { return d.cell >= 0 ? static_cast<size_t>(MeshId::Count) + static_cast<size_t>(d.cell) : static_cast<size_t>(d.mesh); };
+    // Crowns of trees are drawn as sheets of leaves, and so are pieces of them. Only hedges, which are boxes, stay solid.
+    auto leaves = [](const DrawItem& d) {
+        const int s = d.surface;
+        if (d.glass || s < static_cast<int>(Surface::Leaves) || s == static_cast<int>(Surface::Bark)) return MeshId::Count;
+        if (s == static_cast<int>(Surface::Frond)) return MeshId::Fronds;
+        return d.cell < 0 && d.mesh == MeshId::Box ? MeshId::Count : s == static_cast<int>(Surface::Leaves) ? MeshId::Leafy : MeshId::Needly;
+    };
+    auto shape = [&](const DrawItem& d) { if (const MeshId l = leaves(d); l != MeshId::Count) return static_cast<size_t>(l); return d.cell >= 0 ? static_cast<size_t>(MeshId::Count) + static_cast<size_t>(d.cell) : static_cast<size_t>(d.mesh); };
     std::vector<Batch> casters[kMaps], solid, glass;
     std::vector<const DrawItem*> clear;
     stats_ = {0, static_cast<int>(items.size())};
@@ -480,12 +512,14 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
             if (picture) std::sort(list.begin(), list.end(), [](auto& a, auto& b) { return a.first < b.first; });
             for (int far = 0; far < 2; ++far) {
                 const int first = static_cast<int>(out.size());
+                const bool crown = m == static_cast<size_t>(MeshId::Leafy) || m == static_cast<size_t>(MeshId::Needly), sheets = crown || m == static_cast<size_t>(MeshId::Fronds);
                 for (auto& [near, d] : list) {
                     const bool flat = m == static_cast<size_t>(MeshId::Box) && (!picture || dot > 0 || d->bevel * focal * static_cast<float>(rh_) * 0.5f < 0.7f * near);
-                    if (flat == (far == 1) && out.size() < kMaxItems) write(*d, flat);
+                    const bool few = crown && (picture ? near > (set_.fine ? 10.0f : 5.0f) * glm::length(d->size) || dot > 0 : stage >= 2);           // fewer, larger sheets from far away
+                    if ((flat || few) == (far == 1) && out.size() < kMaxItems) write(*d, flat);
                 }
                 const int count = static_cast<int>(out.size()) - first;
-                if (count) (picture ? solid : casters[stage]).push_back({far ? static_cast<size_t>(MeshId::FlatBox) : m, first, count});
+                if (count) (picture ? solid : casters[stage]).push_back({!far ? m : crown ? m + 1 : static_cast<size_t>(MeshId::FlatBox), first, count, sheets});
                 if (picture) stats_.drawn += count;
             }
         }
@@ -527,7 +561,11 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         use(pDepth_, {c, 0, 0, 0});
         glBindVertexArray(meshVao_);
         glBindBuffer(GL_ARRAY_BUFFER, instances_);
-        if (v.sunDir.y > -0.05f || c == 3) drawBatches(casters[c]);
+        if (v.sunDir.y > -0.05f || c == kRain) {
+            drawBatches(casters[c], false);
+            use(pLeafDepth_, {c, 0, 0, 0});
+            drawBatches(casters[c], true);
+        }
     }
     glEnable(GL_CULL_FACE);
     if (set_.ambientOcclusion) {
@@ -536,7 +574,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         glClearColor(0.5f, 1, 0.5f, 1);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         use(pPrepass_, {-1, 0, 0, 0});
-        drawBatches(solid);
+        drawBatches(solid, false);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);
         pass(pAo_, aoRaw_.fbo, aoRaw_.w, aoRaw_.h);
@@ -554,9 +592,25 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     use(lit, {-1, 0, 0, 0});
     glBindVertexArray(meshVao_);
     glBindBuffer(GL_ARRAY_BUFFER, instances_);
-    drawBatches(solid);
-    glDepthMask(GL_FALSE);
+    drawBatches(solid, false);
     glDisable(GL_CULL_FACE);
+    use(pLeaf_, {-1, 0, 0, 0});
+    drawBatches(solid, true);
+    // Grass, if any can grow around here and the ground is close enough to see it.
+    bool lawn = false;
+    if (set_.grass && v.over <= 0) for (int j = -3; j <= 3; ++j) for (int i = -3; i <= 3; ++i) {
+        const glm::ivec2 p = glm::ivec2(glm::vec2(v.camPos.x, v.camPos.z) - climate::kLo) + glm::ivec2(i, j) * 7;
+        if (p.x < 0 || p.y < 0 || p.x >= groundWide_ || static_cast<size_t>((p.y + 1) * groundWide_) > ground_.size()) continue;
+        const glm::vec2 g = ground_[static_cast<size_t>(p.y * groundWide_ + p.x)];
+        lawn |= g.y > 0 && v.camPos.y - g.x < 30;
+    }
+    if (lawn) {
+        const int side = set_.fine ? 190 : 104, blades = set_.fine ? 5 : 3;
+        use(pGrass_, {side, blades, set_.fine ? 20 : 25, 0});
+        glBindVertexArray(emptyVao_);
+        glDrawArraysInstanced(GL_TRIANGLES, 0, blades * 9, side * side);
+    }
+    glDepthMask(GL_FALSE);
     pass(pSky_, msFbo_ ? msFbo_ : hdr_.fbo, rw_, rh_, {v.over > 0, 0, 0, 0});         // at the far plane, only where nothing else is
     if (!glass.empty()) {
         glEnable(GL_CULL_FACE);
@@ -565,7 +619,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         use(lit, {-1, 1, 0, 0});
         glBindVertexArray(meshVao_);
         glBindBuffer(GL_ARRAY_BUFFER, instances_);
-        drawBatches(glass);
+        drawBatches(glass, false);
         glDisable(GL_BLEND);
         glDisable(GL_CULL_FACE);
     }
@@ -691,5 +745,12 @@ void Renderer::page(int width, int height) {
     glClear(GL_COLOR_BUFFER_BIT);
     glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(Scratch));
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+}
+
+void Renderer::field(const std::vector<glm::vec2>& points, int width, int height) {
+    bind(Field, GL_TEXTURE_2D, field_);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RG16F, width, height, 0, GL_RG, GL_FLOAT, points.data());
+    ground_ = points;
+    groundWide_ = width;
 }
 } // namespace fr

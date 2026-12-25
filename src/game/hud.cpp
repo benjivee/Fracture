@@ -576,6 +576,7 @@ void App::drawMenu() {
             if (choice(sh[i].first, g.shadowSize == sh[i].second, {(full - 8) / 2, 0})) g.shadowSize = sh[i].second;
         }
         ImGui::Dummy({0, 4});
+        ImGui::Checkbox("Blades of grass", &g.grass);
         ImGui::Checkbox("Contact shading", &g.ambientOcclusion);
         ImGui::SameLine(full * 0.5f);
         ImGui::Checkbox("Fine textures", &g.fine);

@@ -7,30 +7,7 @@ flat in float vRound;
 in float vFoam;
 out vec4 oColor;
 
-float sunShadow(vec3 world, vec3 n, float ndl) {
-    float dist = dot(world - F.cam.xyz, F.camFwd.xyz);
-    int c = dist < F.splits.x ? 0 : dist < F.splits.y ? 1 : 2;
-    if (dist > F.splits.z) return 1.0;
-    float texel = F.texel[c];
-    vec3 p = world + n * texel * (1.2 + 2.2 * (1.0 - ndl));
-    vec4 q = F.shadow[c] * vec4(p, 1.0);
-    vec2 uv = q.xy * 0.5 + 0.5;
-    float px = 1.0 / F.opts.w, spread = clamp(0.022 / texel, 1.0, 2.6);
-    float ang = ign(gl_FragCoord.xy) * 6.2831853, sum = 0.0;
-    mat2 r = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
-    for (int i = 0; i < SHADOW_TAPS; ++i) {
-        float t = float(i) * 2.3999632, m = sqrt((float(i) + 0.5) / float(SHADOW_TAPS));
-        sum += texture(shadowMap, vec4(uv + r * vec2(cos(t), sin(t)) * m * spread * px, float(c), q.z * 0.5 + 0.5));
-    }
-    float fade = smoothstep(F.splits.z * 0.85, F.splits.z, dist);
-    return mix(sum / float(SHADOW_TAPS), 1.0, fade);
-}
-vec3 skyLight(vec3 n) {
-    vec3 r = F.sh[0].rgb * 0.282095 + F.sh[1].rgb * 0.488603 * n.y + F.sh[2].rgb * 0.488603 * n.z + F.sh[3].rgb * 0.488603 * n.x
-           + F.sh[4].rgb * 1.092548 * n.x * n.y + F.sh[5].rgb * 1.092548 * n.y * n.z + F.sh[6].rgb * 0.315392 * (3.0 * n.z * n.z - 1.0)
-           + F.sh[7].rgb * 1.092548 * n.x * n.z + F.sh[8].rgb * 0.546274 * (n.x * n.x - n.y * n.y);
-    return max(r, vec3(0.0));
-}
+//LIGHT
 void addAxis(float w, vec2 uv, vec2 dx, vec2 dy, vec3 T, vec3 B, float layer, inout vec4 alb, inout vec4 det, inout vec3 bump) {
     if (w < 0.01) return;
     vec4 d = textureGrad(detailTex, vec3(uv, layer), dx, dy);
@@ -70,8 +47,13 @@ vec3 redRock(vec3 p) {
     band = mix(band, vec3(0.72, 0.52, 0.36), step(0.84, t));
     return band * (1.0 - 0.30 * smoothstep(0.88, 1.0, fract(y)));
 }
-// Something that covers a share `w` of the ground: in patches, whose edges follow the noise.
-float cover(float w, float noise) { return smoothstep(noise - 0.13, noise + 0.13, w * 1.28 - 0.14); }
+// The pattern of a texture repeats every 2 m. A second look at it, turned and larger, breaks that up, and from far away it fades into its mean colour.
+vec3 broken(vec2 uv, vec2 dx, vec2 dy, float layer, float far) {
+    const mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
+    vec3 a = textureGrad(albedoTex, vec3(uv, layer), dx, dy).rgb, b = textureGrad(albedoTex, vec3(turn * uv * 0.23 + 0.37, layer), turn * dx * 0.23, turn * dy * 0.23).rgb, m = textureLod(albedoTex, vec3(uv, layer), 9.0).rgb;
+    a *= a; b *= b; m *= m;
+    return mix(a, m, far * 0.75) * mix(vec3(1.0), b / max(m, vec3(0.004)), 0.5);
+}
 void main() {
     bool glass = Pi.y == 1;
     vec3 N = normalize(vNormal), V = normalize(F.cam.xyz - vWorld);
@@ -88,12 +70,18 @@ void main() {
     float off = vMisc.y;
     vec2 shift = vec2(off, 0.0625 + floor(off * 16.0) * 0.125); // centres boards on planks, varies per object
     vec4 alb = vec4(0), det = vec4(0); vec3 bump = vec3(0);
-    bool snowy = abs(vSize.w - 20.0) < 0.5, strata = abs(vSize.w - 21.0) < 0.5, wild = vSize.w > 22.5, water = vSize.w > 18.5 && !snowy && !strata && !wild;
-    float layer = snowy || wild ? 9.0 : strata ? 5.0 : vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
+    bool snowy = abs(vSize.w - 20.0) < 0.5, strata = abs(vSize.w - 21.0) < 0.5, wild = abs(vSize.w - 23.0) < 0.5, plant = vSize.w > 23.5, water = vSize.w > 18.5 && !snowy && !strata && !wild && !plant;
+    float layer = plant ? (vSize.w < 24.5 ? 18.0 : vSize.w < 25.5 ? 19.0 : vSize.w < 26.5 ? 17.0 : 20.0) : snowy || wild ? 9.0 : strata ? 5.0 : vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
     addAxis(w.x, lp.zy + shift, dx.zy, dy.zy, vec3(0, 0, 1), vec3(0, 1, 0), layer, alb, det, bump);
     addAxis(w.y, lp.zx + shift, dx.zx, dy.zx, vec3(0, 0, 1), vec3(1, 0, 0), layer, alb, det, bump);
     addAxis(w.z, lp.xy + shift, dx.xy, dy.xy, vec3(1, 0, 0), vec3(0, 1, 0), layer, alb, det, bump);
-    N = normalize(N + rotate(vRot, bump) * (glass ? 0.0 : 1.0));
+    float dist = distance(vWorld, F.cam.xyz), away = smoothstep(10.0, 70.0, dist);
+    if (!wild && (layer == 0.0 || layer == 5.0 || layer == 8.0 || layer == 9.0 || layer == 17.0)) {
+        vec2 uv = w.x > 0.5 ? lp.zy : w.y > 0.5 ? lp.zx : lp.xy;
+        alb.rgb = broken(uv + shift, w.x > 0.5 ? dx.zy : w.y > 0.5 ? dx.zx : dx.xy, w.x > 0.5 ? dy.zy : w.y > 0.5 ? dy.zx : dy.xy, layer, away);
+    }
+    if (plant && layer > 17.5) alb.rgb = mix(vec3(0.10, 0.13, 0.06), alb.rgb * 1.8, alb.a);        // hedges and cut wood of trees: dark between the leaves
+    N = normalize(N + rotate(vRot, bump) * (glass ? 0.0 : 1.0 - 0.6 * away));
 
     float bare = layer == 10.0 || (layer == 12.0 && vSize.w < 15.0) ? 1.0 - smoothstep(0.02, 0.10, alb.a) : 0.0; // chipped paint shows rust
     vec3 albedo = mix(alb.rgb * vTint.rgb, alb.rgb, bare);
@@ -112,32 +100,60 @@ void main() {
         albedo = lamp = mix(redRock(vWorld), vec3(0.60, 0.30, 0.16), 0.55 * smoothstep(0.90, 0.99, geoN.y)) * vTint.rgb * (0.70 + 0.45 * alb.a);
         rough = 0.92;
         metal = 0.0;
+        // Weather has worn the layers into ledges and washed gullies down the walls.
+        vec2 along = vec2(dot(vWorld.xz, normalize(vec2(-geoN.z, geoN.x) + 1e-4)), vWorld.y);
+        float gully = texture(noiseTex, along * vec2(0.055, 0.008)).r, ledge = texture(noiseTex, along * vec2(0.012, 0.23) + 0.4).r, crumb = texture(noiseTex, along * 0.31).r, wall = smoothstep(0.95, 0.75, geoN.y);
+        albedo *= mix(1.0, (0.62 + 0.76 * gully) * (0.70 + 0.60 * ledge) * (0.80 + 0.40 * crumb), wall);
+        lamp = albedo;
+        N = normalize(N + (vec3(0.0, 1.2, 0.0) * (ledge - 0.5) + vec3(-geoN.z, 0.0, geoN.x) * (texture(noiseTex, along * vec2(0.055, 0.008) + vec2(0.01, 0.0)).r - gully) * 5.0) * wall);
     }
     // Open ground, and what the regions lay over the roads and yards near their edges.
     vec4 land = glass ? vec4(0.0) : texture(landTex, (vWorld.xz + vec2(520.0, 640.0)) / vec2(1536.0, 1024.0));
-    if (wild) land.rgb = max(land.rgb, vTint.rgb);
+    float matt = 0.0;                                 // grass and sand soak water up
+    bool woods = wild && vTint.b > 1.5;               // the hills beyond the map
+    if (wild) land.rgb = max(land.rgb, min(vTint.rgb, vec3(1.0)));
     if (wild || ((layer == 8.0 || layer == 0.0) && geoN.y > 0.9 && vWorld.y < 0.135 && vWorld.y > -0.2 && land.r + land.b > 0.02)) {
-        float patchy = clamp((texture(noiseTex, vWorld.xz * 0.017).r * 0.45 + texture(noiseTex, vWorld.xz * 0.09).r * 0.33 + texture(noiseTex, vWorld.zx * 0.47).r * 0.22 - 0.5) * 2.4 + 0.5, 0.0, 1.0);
-        vec3 soil = wild ? alb.rgb : pow(textureGrad(albedoTex, vec3(lp.zx, 9.0), dx.zx, dy.zx).rgb, vec3(2.0));
-        vec3 green = soil * mix(vec3(0.42, 0.61, 0.20), vec3(0.80, 0.72, 0.30), smoothstep(0.02, 0.45, land.r));     // grass dries up towards the desert
+        float patchy = patchiness(vWorld.xz);
+        vec2 gu = vWorld.xz * 0.5, gx = dFdx(gu), gy = dFdy(gu);
         float gr, pa, sa;
-        if (wild) {
-            albedo = soil * vec3(0.80, 0.64, 0.47);
-            gr = cover(land.b, patchy); pa = smoothstep(0.25, 0.75, land.a + 0.35 * (patchy - 0.5)); sa = cover(land.r, 1.0 - patchy);
-        } else { gr = cover(land.b * (layer == 8.0 ? 1.0 : 0.72), patchy); pa = 0.0; sa = cover(land.r * (layer == 8.0 ? 0.40 : 0.55), 1.0 - patchy); if (layer == 8.0) { gr *= 1.0 - smoothstep(0.0, 0.15, land.g); green = soil * vec3(0.95, 0.78, 0.55); } }
-        albedo = mix(albedo, green, gr);
-        albedo = mix(albedo, soil * vec3(0.95, 0.78, 0.55), pa);
-        albedo = mix(albedo, soil * vec3(1.25, 0.88, 0.56), sa * (1.0 - 0.6 * pa));
+        if (wild) { gr = cover(land.b, patchy); pa = smoothstep(0.25, 0.75, land.a + 0.35 * (patchy - 0.5)); sa = cover(land.r, 1.0 - patchy); }
+        else { gr = cover(land.b * (layer == 8.0 ? 1.0 : 0.72), patchy); pa = 0.0; sa = cover(land.r * (layer == 8.0 ? 0.40 : 0.55), 1.0 - patchy); if (layer == 8.0) gr *= 1.0 - smoothstep(0.0, 0.15, land.g); }
+        float shows = max(pa, 1.0 - max(gr, sa));
+        vec3 soil = shows < 0.02 || layer == 0.0 ? alb.rgb : broken(gu, gx, gy, 9.0, away);
+        vec3 earth = soil * vec3(0.80, 0.70, 0.56);
+        if (wild) albedo = earth;
+        vec4 laid = vec4(0.5, 0.5, 0.9, 1.0);                                // the relief of what lies on top
+        if (gr > 0.01) {
+            vec3 green = broken(gu * 1.9, gx * 1.9, gy * 1.9, 15.0, away) * mix(vec3(0.86, 0.96, 0.80), vec3(1.9, 1.35, 1.7), smoothstep(0.02, 0.45, land.r));     // grass dries up towards the desert
+            green *= mix(vec3(0.80, 0.84, 0.80), vec3(1.28, 1.14, 0.95), texture(noiseTex, vWorld.xz * 0.006).r) * (0.75 + 0.5 * texture(noiseTex, vWorld.zx * 0.031).r);
+            if (layer == 8.0) green = earth;
+            albedo = mix(albedo, green, gr);
+            laid = mix(laid, textureGrad(detailTex, vec3(gu * 1.9, 15.0), gx * 1.9, gy * 1.9), gr);
+        }
+        albedo = mix(albedo, soil * vec3(0.98, 0.84, 0.66), pa);
+        if (sa > 0.01) {
+            sa *= 1.0 - 0.45 * pa;
+            albedo = mix(albedo, broken(gu, gx, gy, 16.0, away) * vec3(1.02, 0.93, 0.84), sa);
+            laid = mix(laid, textureGrad(detailTex, vec3(gu, 16.0), gx, gy), sa);
+        }
         // Rock comes through where it is steep.
         float steep = wild ? smoothstep(0.86, 0.76, geoN.y + 0.16 * (patchy - 0.5)) * smoothstep(0.985, 0.95, geoN.y) : 0.0;
+        if (woods) {
+            float crowns = texture(noiseTex, (vWorld.xz + vec2(1.1, -0.9) * vWorld.y) * 0.055).r, where = smoothstep(0.40, 0.50, texture(noiseTex, (vWorld.xz + vec2(0.8, 0.6) * vWorld.y) * 0.0043).r + 0.25 * (crowns - 0.5));
+            albedo = mix(albedo, vec3(0.034, 0.058, 0.022) * (0.35 + 1.5 * crowns), where);
+            steep = 0.0;
+        }
         if (steep > 0.0) albedo = mix(albedo, mix(vec3(0.24, 0.23, 0.21), redRock(vWorld), smoothstep(0.1, 0.5, land.r) * step(vWorld.z, 60.0)) * (0.55 + 0.8 * alb.a), steep);
         land.g *= 1.0 - 0.8 * steep;
-        float loose = max(gr, sa);
-        rough = mix(rough, 0.93, loose);
+        float loose = max(gr, sa) * (1.0 - steep);
+        N = normalize(mix(N, normalize(geoN + vec3(laid.x * 2.0 - 1.0, 0.0, laid.y * 2.0 - 1.0) * (1.0 - 0.6 * away)), loose));
+        rough = mix(rough, 0.95, loose);
+        matt = loose;
+        det.w = mix(det.w, laid.w, loose);
         metal = 0.0;
         lamp = albedo;
     }
-    if (vSize.w > 15.0 && !water && !snowy && !strata && !wild) {
+    if (vSize.w > 15.0 && !water && !snowy && !strata && !wild && !plant) {
         bool alongX = vSize.x > vSize.z;
         vec2 q = alongX ? vLocal.xy : vLocal.zy, size = alongX ? vSize.xy : vSize.zy, aa = max(alongX ? abs(dx.xy) + abs(dy.xy) : abs(dx.zy) + abs(dy.zy), vec2(0.001)) * 1.5;
         float side = alongX ? vLocalN.z : -vLocalN.x;
@@ -196,14 +212,14 @@ void main() {
     float ao = det.w;
     // Rain and snow lie only where the sky can be seen from: a depth map from straight above tells.
     float white = max(F.air.z * (1.0 - 0.9 * land.r), land.g * (layer == 8.0 ? 0.52 : 1.1)), damp = F.air.y * (1.0 - 0.85 * land.r) * (1.0 - land.g);
-    if (damp + white > 0.004 && !glass && !snowy) {
+    if (damp + white > 0.004 && !glass && !snowy && !woods) {
         vec4 q = F.shadow[3] * vec4(vWorld + geoN * 0.18 + vec3(0.0, 0.10, 0.0), 1.0);
         float open = any(greaterThan(abs(q.xy), vec2(0.98))) ? 1.0 : texture(shadowMap, vec4(q.xy * 0.5 + 0.5, 3.0, q.z * 0.5 + 0.5));
         float flatUp = smoothstep(0.85, 0.98, geoN.y), wet = damp * open * (0.55 + 0.45 * flatUp);
         albedo *= 1.0 - 0.45 * wet * (1.0 - metal);
-        rough = mix(rough, min(rough, 0.32), wet);
+        rough = mix(rough, min(rough, 0.32), wet * (1.0 - 0.85 * matt));
         // Water stands in the low spots.
-        float pool = smoothstep(0.50, 0.60, texture(noiseTex, vWorld.xz * 0.037).r * 0.7 + broad * 0.3 + 0.10 * (damp - 1.0)) * flatUp * wet * step(vWorld.y, 0.6);
+        float pool = smoothstep(0.50, 0.60, texture(noiseTex, vWorld.xz * 0.037).r * 0.7 + broad * 0.3 + 0.10 * (damp - 1.0)) * flatUp * wet * step(vWorld.y, 0.6) * (1.0 - matt);
         if (pool > 0.0) {
             vec2 r = vec2(texture(noiseTex, vWorld.xz * 0.9 + vec2(F.opts.z * 0.9, 0.0)).r - texture(noiseTex, vWorld.xz * 0.9 - vec2(F.opts.z * 1.1, 0.3)).r,
                           texture(noiseTex, vWorld.zx * 0.8 + vec2(0.0, F.opts.z)).r - texture(noiseTex, vWorld.zx * 0.8 - vec2(0.4, F.opts.z)).r);
@@ -249,16 +265,7 @@ void main() {
     c += refl * Fe * mix(1.0, env.x, 0.35) * specAO;
     c += lamp * max(0.0, vMisc.z);
 
-    // Haze thickens with distance and thins with height.
-    vec3 ray = vWorld - F.cam.xyz;
-    float dist = length(ray);
-    float fog = 1.0 - exp(-dist * haziness() * exp(-max(0.0, 0.5 * (vWorld.y + F.cam.y)) * 0.03));
-    vec3 fd = normalize(vec3(ray.x, abs(ray.y) * 0.3 + dist * 0.04, ray.z));
-    vec3 fogColor = textureLod(skyTex, skyUV(fd), 2.5).rgb * airTint();
-    if (F.air.x > 0.0) {
-        fogColor += vec3(0.35, 0.4, 0.5) * F.weather.x;
-        fog = 1.0 - (1.0 - fog) * (1.0 - fogOver(ray));
-    }
+    vec4 air = haze(vWorld);
     float alpha = 1.0;
     if (glass) {
         float fres = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
@@ -267,8 +274,22 @@ void main() {
         float lo = min(inside.x, min(inside.y, inside.z)), hi = max(inside.x, max(inside.y, inside.z)), second = inside.x + inside.y + inside.z - lo - hi;
         float edge = vRound > 0.0 ? smoothstep(0.016, 0.004, second) : 0.0;
         vec3 body = (skyLight(N) / PI + F.sunColor.rgb * NoL * shadow * 0.06) * mix(vec3(0.16, 0.24, 0.21), vec3(0.20, 0.55, 0.42), edge);
-        alpha = water ? mix(0.86, 1.0, fres) : clamp(mix(0.13, 0.62, edge) + fres, 0.0, 1.0);
-        if (water) { body = vTint.rgb * (skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI * 1.4) * 4.0; edge = 1.0;
+        alpha = clamp(mix(0.13, 0.62, edge) + fres, 0.0, 1.0);
+        if (water) {
+            // The deeper, the bluer and darker; at the edge the ground shows, and foam washes over it.
+            vec2 at = vWorld.xz + vec2(520.0, 640.0);
+            bool known = all(greaterThan(at, vec2(1.0))) && all(lessThan(at, vec2(1535.0, 1023.0))) && vSize.w < 19.5;
+            float depth = vSize.w > 19.5 ? 3.0 : known ? max(0.0, vWorld.y - texture(fieldTex, landUV(vWorld.xz)).x) : 9.0, thick = 1.0 - exp(-depth * 0.55);
+            vec3 day = skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI;
+            body = seaColor(thick) * day;
+            edge = 1.0;
+            alpha = mix(mix(0.22, 0.97, thick), 1.0, fres);
+            if (known && vWorld.y < -1.0) {
+                float wash = depth * 2.6 - 0.55 * sin(F.opts.z * 0.7 + 5.0 * texture(noiseTex, vWorld.xz * 0.02).r) + 1.6 * (texture(noiseTex, vWorld.xz * 0.23 + F.opts.z * 0.02).r - 0.5);
+                float foam = smoothstep(1.1, 0.1, wash) * smoothstep(0.36, 0.60, texture(noiseTex, vWorld.xz * 0.9 - F.opts.z * 0.03).r + 0.12);
+                body = mix(body, vec3(0.72, 0.76, 0.78) * day, foam);
+                alpha = max(alpha, foam * 0.9);
+            }
             if (vFoam > 0.0) {                                       // fast water is brown with sand, and white where it breaks
                 vec3 day = skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI * shadow;
                 vec2 q = vWorld.xz * vec2(0.30, 0.085) - F.opts.z * vec2(0.0, 0.55);                    // streaks, down the canyon
@@ -281,7 +302,7 @@ void main() {
         c += cracked * skyLight(vec3(0, 1, 0)) / PI * 0.8;
         alpha = min(1.0, alpha + cracked * 0.7);
     }
-    c = mix(c, fogColor * alpha, fog);
+    c = mix(c, air.rgb * alpha, air.a);
     if (any(isnan(c))) c = vec3(0.0);       // one bad pixel would spread through the glow
     oColor = vec4(c, alpha);
 }

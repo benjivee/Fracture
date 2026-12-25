@@ -1,4 +1,4 @@
-FRACTURE 0.24.0 - One country from the desert to the snow
+FRACTURE 0.25.0 - More like real life
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -6,7 +6,7 @@ The other buttons there open the map, the challenges, the list of keys and full 
 To leave free play: Tab, "Exit to home page". The world waits as you left it until you press Play again.
 Or open the file index.html in Chrome. It is the whole game and also works without internet.
 
-If it runs slowly: Tab, Graphics, Low, and move Sharpness down. Full screen is in the menu.
+If it runs slowly: Tab, Graphics, Low, and move Sharpness down. The same page has a switch for the blades of grass. Full screen is in the menu.
 
 SOUND
 Starts when you press Play. Volume and Mute are at the bottom of the menu (Tab). Headphones give the best rumble.
@@ -76,6 +76,7 @@ Stop it, in the same row, ends a disaster early. Holding G rebuilds everything.
 - Avalanche: the snow of Frost Peak comes down on the village, wherever you are.
 - Break the dam: the lake of Red Canyon runs down on the town. Do it again and the dam is mended first.
 BETWEEN THE REGIONS
+Trees have leaves that sway in the wind (Tab, World, Wind), and grass grows wherever nothing covers the ground. Look at the shore, too: the water is clear where it is shallow.
 The regions flow into each other. Sand lies on the first roads of the industrial district, snow on the last streets of the city, and the air changes on the way.
 Three stretches of open country join them, each with a dirt track: Dust Hills (Red Canyon to Green Valley), Sunset Beach (Red Canyon to Harbor Bay) and Snowline (Harbor Bay to Frost Peak).
 It snows a little on Frost Peak on every day, rain falls there as snow, and little of either reaches the desert.
