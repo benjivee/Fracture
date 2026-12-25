@@ -16,7 +16,7 @@ They use the same forces as everything else, so what falls depends on what is hi
 M opens a map of the whole world that shows what stands and what has fallen. Click a place, a building or any free spot on it to go there.
 The game is paused while the map, a menu or the job board is open.
 
-Everything that happens is recorded: Y plays the last half minute again, in slow motion, with a camera that circles, flies or looks through your eyes. The biggest collapse is kept.
+Start and stop a recording from the Q screen and watch all of it again, from any side and at any speed. Y plays the last minute, and the biggest collapse is kept from what set it off until the rubble lies still.
 
 There is weather: rain, storms with lightning, fog and snow. Wind pushes loose things, rain puts out fires, and wet roads are slippery.
 Everything can be heard: walls, glass, steel, blasts, engines, fire and the city. Every sound is computed when the page loads, there are no recordings.
@@ -95,7 +95,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/play.mjs
 
 `drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `career.mjs` plays jobs, `city.mjs` plays through the city, `downtown.mjs` visits the new part of it and brings its tallest tower down, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
-`disasters.mjs` starts every disaster, `replay.mjs` watches one again, `map.mjs` travels by map, `pause.mjs` checks that menus stop the world, `interiors.mjs` climbs stairs, plants charges inside and rides a lift, `regions.mjs` drives a boat, swims and finds a gear, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
+`disasters.mjs` starts every disaster, `replay.mjs` watches one again, `record.mjs` starts, stops and watches a recording, `map.mjs` travels by map, `pause.mjs` checks that menus stop the world, `interiors.mjs` climbs stairs, plants charges inside and rides a lift, `regions.mjs` drives a boat, swims and finds a gear, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
 

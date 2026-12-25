@@ -112,7 +112,10 @@ private:
     enum class ShowView { Circle, Fly, Eyes };
     struct Canvas { int w, h; float pixels; };
     Walker walker() const;
-    void openReplay(bool best);                  // or else the last half minute
+    static constexpr int kLast = -2, kBest = -1;  // or else the number of a recording
+    void openReplay(int which);
+    void startRecording();
+    void drawRecording(float y);
     void closeReplay();
     void seek(float to);
     void aimReplay(float dt, const Input& in);
@@ -173,13 +176,16 @@ private:
     Effects shown_;                              // its dust and flames
     std::vector<Cue> showHums_;
     int humAt_ = 0, showSpeed_ = 0;
-    bool showBest_ = false, paused_ = false;
+    int showing_ = kLast;
+    bool paused_ = false, justTaped_ = false;    // justTaped_: the newest recording has not been watched yet
+    float freshBest_ = -1;                       // until then Y shows the biggest collapse, because it has just happened
+    glm::vec4 showMid_{0};                       // what the camera circles, and how far around it things broke
     ShowView showView_ = ShowView::Circle;
     Camera showCam_;
     glm::vec2 orbit_{0}, showTurn_{0};           // yaw and pitch: of the circling camera round its middle, and of where it looks
     glm::vec3 flight_{0};
     float away_ = 40, lift_ = 0, showGloom_ = 0;
-    std::array<glm::ivec2, 2> replayAt_{};       // where its buttons are, for the browser tests
+    std::array<glm::ivec2, 6> replayAt_{};       // where its buttons are, for the browser tests
     std::unique_ptr<Water> water_;
     std::vector<Water::Splash> splashes_;       // to be heard
     float stroke_ = 0;

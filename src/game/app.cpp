@@ -286,7 +286,7 @@ void App::useTool(const Grabber::Aim& now) {
 
 void App::frame(float dt, const Input& in) {
     if (show_) { clock_ += dt; replay(dt, in); return; }
-    if (in.replay && !menu_) { openReplay(false); if (show_) return replay(0, {}); }
+    if (in.replay && !menu_) { openReplay(justTaped_ && !recorder_.tapes().empty() ? static_cast<int>(recorder_.tapes().size()) - 1 : clock_ < freshBest_ ? kBest : kLast); if (show_) return replay(0, {}); }
     if (in.menu) { quick_ = false; setMenu(!menu_); }
     if (in.map) { if (map_) setMenu(false); else openMap(); }
     if (in.board && (!menu_ || board_ != Board::None)) { if (menu_) setMenu(false); else openBoard(Board::List); }
@@ -421,7 +421,8 @@ void App::frame(float dt, const Input& in) {
         shake_ = std::min(1.0f, shake_ + 1.6f * std::cbrt(b.kg) / (4 + glm::distance(b.at, player_->eye(1))));
     }
     shake_ = std::max(0.0f, shake_ - live * 1.8f);
-    if (recorder_.takeNews() && !work_.active()) say("Press Y to watch that again in slow motion");
+    if (recorder_.takeNews() && !work_.active()) { freshBest_ = clock_ + 20; if (!recorder_.taping()) say("Press Y to watch all of that again"); }
+    if (recorder_.takeFull()) { justTaped_ = true; say("The recording is full. It is kept: press Y to watch it"); }
     explore(live);
     showFire(live);
     showDisasters(live * want.timeScale);
@@ -668,7 +669,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
     for (DrawItem d : district_->paint()) { d.glow *= night * 14; out.push_back(d); }
     if (show_) {
         const Recorder::Tick& t = show_->tick();
-        drawVehicles(out, t.vehicles, objs, cam.pos, alpha);
+        drawVehicles(out, *t.vehicles, objs, cam.pos, alpha);
         Walker w = t.walker;
         w.feet = glm::mix(show_->tickBefore().walker.feet, w.feet, alpha);
         if (!w.riding && showView_ != ShowView::Eyes) drawAvatar(out, w);
@@ -848,7 +849,7 @@ std::string App::state() const {
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
       << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
       << ",\"planned\":" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].planned : 0) << ",\"message\":\"" << message_ << "\",\"byGun\":" << (grabber_->held() != kNoObject && grabber_->byGun()) 
-      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"replay\":" << (show_ ? show_->at() : -1.0f) << ",\"replayEnd\":" << (show_ ? show_->end() : 0.0f) << ",\"replayBest\":" << (show_ && showBest_) << ",\"replayView\":" << static_cast<int>(showView_) << ",\"replaySpeed\":" << showSpeed_ << ",\"paused\":" << paused_ << ",\"replayCam\":[" << showCam_.pos.x << "," << showCam_.pos.y << "," << showCam_.pos.z << "],\"bestLost\":" << (recorder_.best() ? recorder_.best()->lost : 0) << ",\"replayAt\":[" << replayAt_[0].x << "," << replayAt_[0].y << "," << replayAt_[1].x << "," << replayAt_[1].y << "],\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disasterAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : disasterAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\"" << mapState() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
+      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"replay\":" << (show_ ? show_->at() : -1.0f) << ",\"replayEnd\":" << (show_ ? show_->end() : 0.0f) << ",\"replayBest\":" << (show_ && showing_ == kBest) << ",\"showing\":" << showing_ << ",\"tapes\":" << recorder_.tapes().size() << ",\"taping\":" << recorder_.taping() << ",\"tapeSeconds\":" << recorder_.tapeSeconds() << ",\"tapeFull\":" << recorder_.tapeFull() << ",\"replayView\":" << static_cast<int>(showView_) << ",\"replaySpeed\":" << showSpeed_ << ",\"paused\":" << paused_ << ",\"replayCam\":[" << showCam_.pos.x << "," << showCam_.pos.y << "," << showCam_.pos.z << "],\"bestLost\":" << (recorder_.best() ? recorder_.best()->lost : 0) << ",\"replayAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : replayAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disasterAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : disasterAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\"" << mapState() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
       << ",\"job\":\"" << (work_.job() ? work_.job()->id : "") << "\",\"jobState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"jobTime\":" << work_.time()
       << ",\"money\":" << career_.money << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
       << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"region\":\"" << region_ << "\",\"swimming\":" << player_->swimming() << ",\"gears\":" << career_.found.size() << ",\"vehicles\":" << garage_->vehicles().size() << "}";

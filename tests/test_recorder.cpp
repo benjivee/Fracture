@@ -1,6 +1,7 @@
 // Replays: what is shown again has to be what happened.
 #include "game/district.h"
 #include "game/recorder.h"
+#include <algorithm>
 #include <cstdio>
 #include <doctest.h>
 using namespace fr;
@@ -61,7 +62,7 @@ TEST_CASE("the recording forgets what is long ago, and still matches") {
     Film s;
     const int b = s.site("Shops");
     s.d.explode(s.d.sites()[size_t(b)].centre, 30);
-    s.run(36);
+    s.run(66);
     const auto clip = s.r.last();
     REQUIRE(clip);
     CHECK(clip->ticks.size() <= size_t(Recorder::kLongest));
@@ -88,5 +89,77 @@ TEST_CASE("the biggest collapse is kept, also after a rebuild, until a bigger on
     std::printf("  first %d parts, then %d in %.1f s from %d, middle %.0f %.0f %.0f\n", small, s.r.best()->lost, double(s.r.best()->seconds()), s.r.best()->from, double(s.r.best()->middle.x), double(s.r.best()->middle.y), double(s.r.best()->middle.z));
     CHECK(s.r.best()->lost > small);
     CHECK(s.r.takeNews());
-    CHECK(s.r.best()->seconds() < 20);
+    CHECK(s.r.best()->seconds() < 60);
+}
+
+TEST_CASE("the biggest collapse is kept from what set it off until it lies still") {
+    Film s;
+    s.run(20);
+    const int b = s.site("Skyline tower");
+    const auto& site = s.d.sites()[size_t(b)];
+    const glm::vec2 mid = (site.lo + site.hi) * 0.5f;
+    const uint32_t steps = 30 * 40;
+    s.r.cues.push_back({Cue::Flash, 0, 0, true, {mid.x, 1, mid.y}});       // as the game does with every blast
+    for (glm::vec2 c : {glm::vec2(-4, 0), {4, 0}, {0, -4}, {0, 4}, {0, 0}}) s.d.explode({mid.x + c.x, 1.5f, mid.y + c.y}, 12);
+    s.run(float(steps) / 30);
+    REQUIRE(s.r.best());
+    const auto& clip = *s.r.best();
+    int most = 0, last = 0;
+    size_t blast = clip.ticks.size();
+    for (size_t i = 0; i < clip.ticks.size(); ++i) {
+        most = std::max(most, int(clip.ticks[i]->poses.size()));
+        for (const Cue& c : clip.ticks[i]->cues) if (c.kind == Cue::Flash) blast = std::min(blast, i);
+        if (i && clip.ticks[i]->lost > clip.ticks[i - 1]->lost) last = int(i);
+    }
+    std::printf("  %d parts lost of %d gone, %.1f s, starts %.1f s before the blast, last break %.1f s before the end, %d moving at most and %zu at the end\n", clip.lost, s.d.missing(b), double(clip.seconds()), double(int(blast) - clip.from) / 30,
+                double(int(clip.ticks.size()) - last) / 30, most, clip.ticks.back()->poses.size());
+    CHECK(blast < clip.ticks.size());
+    CHECK(clip.from < int(blast));
+    CHECK(int(blast) - clip.from < 5 * 30);
+    CHECK(clip.lost > s.d.missing(b) * 9 / 10);
+    CHECK(int(clip.ticks.size()) - last >= 2 * 30);
+}
+
+TEST_CASE("a recording keeps everything from start to stop, longer than a minute and through a rebuild") {
+    Film s;
+    s.run(3);
+    CHECK(!s.r.taping());
+    const auto before = s.p.objects();
+    s.r.startTape();
+    CHECK(s.r.taping());
+    s.run(2);
+    s.d.explode(s.d.sites()[size_t(s.site("Shops"))].centre, 30);
+    s.run(50);
+    const auto fallen = s.p.objects();
+    const size_t half = size_t(s.r.tapeSeconds() * 30 + 0.5f);
+    s.run(20);
+    const float full = s.r.tapeFull();
+    s.city.build();
+    s.run(2);
+    s.d.explode(s.d.sites()[size_t(s.site("Bank"))].centre, 30);
+    s.run(8);
+    s.r.stopTape();
+    CHECK(!s.r.taping());
+    REQUIRE(s.r.tapes().size() == 1);
+    const auto clip = s.r.tapes()[0];
+    std::printf("  %.1f s, %.1f%% full before the rebuild, %zu places to look\n", double(clip->seconds()), double(full * 100), clip->focus.size());
+    CHECK(std::abs(clip->seconds() - 82) < 0.2f);
+    CHECK(clip->from == 0);
+    CHECK(full < 0.15f);
+    Playback play(clip);
+    CHECK(differences(play.world().objects, before) == 0);
+    play.go(float(half - 1));
+    CHECK(differences(play.world().objects, fallen, 0.05f) < 5);
+    play.go(play.end());
+    CHECK(differences(play.world().objects, s.p.objects()) == 0);
+    play.go(float(half - 1));                                // and back over the rebuild
+    CHECK(differences(play.world().objects, fallen, 0.05f) < 5);
+    // The camera looks at the shops first and at the bank at the end.
+    auto near = [&](size_t second, const char* name) { const glm::vec3 c = s.d.sites()[size_t(s.site(name))].centre; return glm::distance(glm::vec2(clip->focus[second].x, clip->focus[second].z), glm::vec2(c.x, c.z)) < 15; };
+    CHECK(near(4, "Shops"));
+    CHECK(near(76, "Bank"));
+    // Only the newest are kept.
+    for (int i = 0; i < 4; ++i) { s.r.startTape(); s.run(1); s.r.stopTape(); }
+    CHECK(s.r.tapes().size() == Recorder::kTapes);
+    CHECK(s.r.tapes().back()->name == "Recording 5");
 }

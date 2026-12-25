@@ -1,4 +1,4 @@
-FRACTURE 0.17.0 - The map
+FRACTURE 0.18.0 - Your own recordings
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -39,10 +39,13 @@ and a lighthouse. The water is real: wood, boats and closed containers float, st
 - Blow four holes in the freighter below the water line and it sinks.
 Green Valley, north of the city: a farm with silos, barns and greenhouses, a windmill that turns with the wind, a brook with two
 bridges, a forest with a cabin, and a village with a church. Its bell has a green button.
-REPLAYS
-Press Y to watch the last half minute again, in slow motion. The world stands still meanwhile. The biggest collapse is kept as well, also after a rebuild: Q, "Biggest collapse, again".
-F pauses. Z and X go back and forward. T changes the speed. R plays it again. B shows the other clip. Q leaves.
-C changes the camera: it circles, it flies (W A S D, Space up, V down, Shift faster), or it looks through your eyes. Scroll to get nearer while it circles.
+RECORDING AND REPLAYS
+Press Q and click Start recording. Everything from then on is kept: walking, driving, every collapse, also when you rebuild in between.
+Press Q and click Stop recording. Its button appears below: click it to watch, or press Y later. The last three recordings are kept until you close the page.
+There is room for about an hour of quiet play, or several minutes of the biggest collapses. A red light at the top shows how long it runs, and how full it is once it is half full.
+Also kept without asking: the last minute (Y), and the biggest collapse, from what set it off until the rubble lies still. Both are on Q.
+While watching: F pauses. Z and X go back and forward. T changes the speed. R plays it again. B shows the next clip. Q leaves.
+C changes the camera: it circles what breaks, it flies (W A S D, Space up, V down, Shift faster), or it looks through your eyes. Scroll to get nearer while it circles.
 DISASTERS (free play)
 Press Q and click one, in the row DISASTERS. They are also on Tab, World, with a slider for their strength.
 - Tornado: touches down beside the spot you look at and goes from building to building for a minute. It picks up cars, and you if you get close.

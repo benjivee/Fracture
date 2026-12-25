@@ -225,6 +225,7 @@ void App::drawHud(float) {
         drawJob();
         if (slow_) centred(d, font_, 16, {mid.x, work_.active() ? 146.0f : 24.0f}, col(kAccent), "SLOW MOTION");
     }
+    if (!menu_) drawRecording(work_.active() ? 172.0f : 50.0f);
     if (user_.showStats) {
         char b[240];
         const FrameStats st = renderer_->stats();
@@ -311,7 +312,7 @@ void App::drawPicker() {
         const bool wide = columns == static_cast<int>(sets.size());
         ImGui::SetCursorPos({left, wide ? top + (bottom - top) * 0.75f : bottom + 6});
         ImGui::BeginGroup();
-        ImGui::TextColored(kQuiet, "Replay: watch it again from any side, in slow motion");
+        ImGui::TextColored(kQuiet, "Record, and watch it again from any side");
         replayButtons(wide ? 3 * cell + 16 : full);
         ImGui::EndGroup();
         bottom = std::max(bottom, ImGui::GetCursorPosY());

@@ -1,0 +1,23 @@
+// Recording on purpose: start and stop in the Q screen, everything in between is kept, and can be watched.
+import {open,ready} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const big=process.argv[2], {b,g}=await open(undefined,1366,768); let bad=0; g.removeAllListeners('console');
+await ready(g); await g.evaluate(s=>localStorage.setItem('fracture-settings','render_scale '+s+'\nauto_scale 0\n'),big?1:0.4); await g.reload(); await ready(g); await g.click('#go'); await wait(500);
+const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
+const check=(n,ok,...x)=>{ console.log(ok?'ok  ':'FAIL',n,...x.map(v=>typeof v==='string'?v:JSON.stringify(v))); if(!ok) bad++; };
+const until=async(f,ms=25000)=>{ const t=Date.now(); let s; do { s=await st(); if(f(s)) return s; await wait(150);} while(Date.now()-t<ms); return s; };
+const key=async(k,ms=150)=>{ await g.keyboard.press(k,{delay:ms}); await wait(400); }, shot=n=>g.screenshot({path:n+'.png'});
+const press=async i=>{ await key('q'); const s=await until(s=>s.menu===1&&s.replayAt[0]>0); await wait(400); if(i===0&&!s.taping) await shot('rec-q0'); await g.mouse.click(s.replayAt[i*2],s.replayAt[i*2+1],{delay:200}); await wait(500); };
+let s,a; await g.evaluate(()=>{Module.ccall('fr_scene',null,['string'],['spot 148 0.2 46 0.35 0.16']); Module._fr_unfreeze();}); await wait(800);
+const none=(await st()).gone; await press(0); s=await st(); check('Start recording closes the screen and records',s.taping===1&&s.menu===0,s.message); await wait(1500); await shot('rec-on');
+a=await st(); await g.keyboard.down('w'); await wait(2500); await g.keyboard.up('w'); s=await st(); check('it runs on',s.tapeSeconds>a.tapeSeconds+0.2,s.tapeSeconds); const walked=[s.x,s.z];
+await key('m'); a=await until(s=>s.map===1); await wait(2500); s=await st(); check('nothing is recorded while the game is paused',s.tapeSeconds===a.tapeSeconds,s.tapeSeconds); await key('m');
+await key('q'); s=await until(s=>s.disasterAt[4]>0); await g.mouse.click(s.disasterAt[4],s.disasterAt[5],{delay:150}); s=await until(s=>s.gone-none>150,240000); check('a meteor comes down meanwhile',s.gone-none>150,s.gone-none); await wait(5000);
+await g.keyboard.down('g'); s=await until(s=>s.gone-none<50,30000); await g.keyboard.up('g'); check('a rebuild does not stop it',s.taping===1&&s.gone-none<50,s.tapeSeconds); await wait(2000);
+await key('q'); await wait(700); s=await st(); await shot('rec-q1'); const length=s.tapeSeconds; await g.mouse.click(s.replayAt[0],s.replayAt[1],{delay:200}); await wait(700); s=await st(); check('Stop recording keeps it, and the screen stays open',!s.taping&&s.tapes===1&&s.menu===1); await shot('rec-q2');
+await g.mouse.click(s.replayAt[6],s.replayAt[7],{delay:200}); s=await until(s=>s.replay>=0); check('its button shows it from the start, all of it',s.showing===0&&s.replay<60&&Math.abs(s.replayEnd/30-length)<0.3,[s.replay,s.replayEnd/30,length]); check('through your eyes, at full speed',s.replayView===2&&s.replaySpeed===2); await wait(900); await shot('rec-r0');
+s=await until(s=>Math.hypot(s.replayCam[0]-walked[0],s.replayCam[2]-walked[1])<0.6,20000); check('it walks where the player walked',Math.hypot(s.replayCam[0]-walked[0],s.replayCam[2]-walked[1])<0.6,s.replayCam);
+await key('c'); for(let i=0;i<12;i++) await key('x',80); await wait(1200); await shot('rec-r1'); s=await st(); check('C circles what falls',s.replayView===0,s.replay);
+s=await until(s=>s.replay>=s.replayEnd,120000); check('it runs to its end, past the rebuild',s.replay>=s.replayEnd,s.replay/30); await shot('rec-r2');
+await key('b'); s=await st(); check('B goes on to the biggest collapse',s.showing===-1,s.showing); await wait(600); await shot('rec-r3'); await key('q'); s=await st(); check('Q leaves it',s.replay<0&&s.menu===0); a=s;
+await press(0); await wait(2500); await press(0); s=await st(); check('a second one is kept beside the first',s.tapes===2); await key('q'); await wait(400); await key('y'); s=await st(); check('Y shows the newest one first',s.showing===1,s.showing); await key('q');
+console.log(bad?bad+' failed':'all passed'); await b.close(); process.exit(bad?1:0);
