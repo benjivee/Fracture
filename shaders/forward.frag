@@ -308,6 +308,26 @@ void main() {
                 float worn = smoothstep(0.03, 0.0, e.x + e.y + e.z - max(e.x, max(e.y, e.z)) - vRound * 0.6) * smoothstep(0.60, 0.72, grit) * 0.7;
                 albedo = mix(mix(albedo, vec3(0.155, 0.128, 0.098), dirt), vec3(0.16, 0.15, 0.14), worn);
                 rough = mix(0.16, 0.8, max(dirt, worn));
+                if (vMisc.x > 20.5) {                             // heavy machines: dull army paint or glossy machine paint, dusty where it faces up, muddy low down
+                    vec3 wp = vLocal;
+                    float a = texture(noiseTex, wp.xz * 0.35 + wp.y * 0.21 + off).r, b = texture(noiseTex, vec2(wp.x + wp.z, wp.y) * 1.7 + off).r;
+                    bool dull = vMisc.x < 21.5;
+                    float dust = clamp(N.y * 0.5 + 0.1, 0.0, 1.0) * smoothstep(0.35, 0.8, a) * 0.55 + smoothstep(1.3, 0.3, vWorld.y) * 0.3 * b;
+                    albedo = vTint.rgb * (0.86 + 0.28 * a) * (1.0 - 0.22 * smoothstep(0.6, 0.85, b));
+                    albedo = mix(albedo, vec3(0.20, 0.17, 0.125), dust * (dull ? 0.8 : 0.45) * step(0.03, vTint.g));
+                    rough = mix(dull ? 0.62 : 0.26, 0.9, dust);
+                } else if (vMisc.x > 19.5) {                             // the skin of an aircraft: sheets with joints and rivets, and streaks that the wind drew
+                    bool above = abs(vLocalN.y) > 0.72;
+                    vec2 q = above ? vLocal.xz : vLocal.xy, step2 = above ? vec2(0.95, 1.25) : vec2(1.15, 0.72), g = q / step2 + vec2(0.31, 0.5), e2 = (0.5 - abs(fract(g) - 0.5)) * step2;
+                    vec2 px = vec2(length(vec2(dFdx(q.x), dFdy(q.x))), length(vec2(dFdx(q.y), dFdy(q.y))));
+                    float joint = max(smoothstep(0.005 + px.x, 0.002, e2.x) * min(1.0, 0.007 / max(px.x, 0.002)), smoothstep(0.005 + px.y, 0.002, e2.y) * min(1.0, 0.007 / max(px.y, 0.002)));
+                    vec2 rv = vec2(abs(fract(q.y / 0.07) - 0.5) * 0.07, abs(fract(q.x / 0.07) - 0.5) * 0.07);
+                    float rivet = max(smoothstep(0.007, 0.004, length(vec2(e2.x - 0.028, rv.x))), smoothstep(0.007, 0.004, length(vec2(e2.y - 0.028, rv.y)))) * (1.0 - smoothstep(2.0, 6.0, dist));
+                    float streak = texture(noiseTex, vec2(q.x * 0.05, q.y * 1.7) + off).r;
+                    albedo = vTint.rgb * mix(1.12, 0.80, pow(1.0 - abs(dot(N, V)), 2.0)) * (0.965 + 0.05 * hash21(floor(g) + 3.0)) * (1.0 - 0.16 * smoothstep(0.55, 0.85, streak));
+                    albedo *= 1.0 - 0.45 * joint - 0.22 * rivet;
+                    rough = 0.24 + 0.16 * streak;
+                }
                 if (vMisc.x > 4.5 && vMisc.x < 6.5) cabSkin(vMisc.x < 5.5, albedo, rough, metal);
             }
         } else if (kind == 32) {                                  // wheel

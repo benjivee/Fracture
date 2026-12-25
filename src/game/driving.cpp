@@ -1,6 +1,7 @@
 // Getting in and out of vehicles, driving them, and how their wheels, tracks and launchers look.
 #include "game/app.h"
 #include "game/look.h"
+#include "render/cells.h"
 #include "game/military.h"
 #include <algorithm>
 #include <cmath>
@@ -171,6 +172,7 @@ void App::showDriving(float dt) {
     }
 }
 
+constexpr float kDull = 21, kGloss = 22;                    // army paint and machine paint, see forward.frag
 void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Vehicle>& all, const std::vector<Object>& objects, glm::vec3 eye, float alpha) const {
     auto item = [&](MeshId mesh, glm::vec3 pos, glm::quat rot, glm::vec3 size, glm::vec3 tint, Surface s, float metallic = 0) {
         DrawItem d;
@@ -184,6 +186,14 @@ void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Veh
         if (mesh == MeshId::SoftBox) d.bevel = std::min({size.x, size.y, size.z}) * 0.2f;
         out.push_back(d);
     };
+    // A shaped part of a machine (render/airframe.h). The roughness is the word for its paint, see forward.frag.
+    auto part = [&](MachinePart p, glm::vec3 pos, glm::quat rot, glm::vec3 size, glm::vec3 tint, Surface s, float word = 0) {
+        item(MeshId::Box, pos, rot, size, tint, s);
+        out.back().cell = machineCell(p);
+        out.back().bevel = 0;
+        if (word > 0) out.back().roughness = word;
+    };
+    const glm::vec3 black(0.045f);
     const glm::quat flat = glm::angleAxis(1.5707963f, glm::vec3(1, 0, 0));                 // a cylinder lying across the vehicle
     const glm::vec3 metal(0.50f);
     for (const Garage::Vehicle& v : all) {
@@ -200,7 +210,12 @@ void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Veh
             const glm::vec3 at = w.at - glm::vec3(0, glm::mix(s.before, s.drop, alpha), 0);
             const glm::quat r = q * (w.steers ? glm::angleAxis(v.steer, glm::vec3(0, 1, 0)) : glm::quat(1, 0, 0, 0)) * glm::angleAxis(-s.spin, glm::vec3(0, 0, 1));
             const float d = w.radius * 2;
-            if (m.tracks) { item(MeshId::Cylinder, spot(at), r * flat, {d * 0.86f, w.wide * 0.7f, d * 0.86f}, metal * 0.5f, Surface::PaintedSmooth); continue; }
+            if (m.tracks) {
+                const glm::quat along = r * glm::angleAxis(1.5707963f, glm::vec3(0, 1, 0));
+                part(MachinePart::Rubber, spot(at), along, {w.wide * 0.86f, d * 0.94f, d * 0.94f}, black * 0.8f, Surface::Trim);
+                part(MachinePart::Disc, spot(at), along, {w.wide * 0.86f, d * 0.94f, d * 0.94f}, m.paint * 0.85f, Surface::Paint, kDull);
+                continue;
+            }
             item(MeshId::CarWheel, spot(at), r * flat, {d, w.wide, d}, glm::vec3(1), Surface::CarWheel);
         }
         if (m.tracks) {                                                                    // plates running round the wheels
@@ -215,7 +230,7 @@ void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Veh
                 else if (s < straight + round) { a = (s - straight) / r; at += glm::vec3(x1 + std::sin(a) * r, r - std::cos(a) * r + 0.03f, 0); }
                 else if (s < 2 * straight + round) { a = 3.14159265f; at += glm::vec3(x1 - (s - straight - round), 2 * r + 0.03f, 0); }
                 else { a = 3.14159265f + (s - 2 * straight - round) / r; at += glm::vec3(x0 + std::sin(a) * r, r - std::cos(a) * r + 0.03f, 0); }
-                item(MeshId::Box, spot(at), q * glm::angleAxis(a, glm::vec3(0, 0, 1)), {all / static_cast<float>(plates) * 0.86f, 0.07f, 0.52f}, glm::vec3(0.075f), Surface::PaintedSmooth);
+                part(MachinePart::Plate, spot(at), q * glm::angleAxis(a, glm::vec3(0, 0, 1)), {all / static_cast<float>(plates) * 0.90f, 0.075f, m.wheels[0].wide}, glm::vec3(0.085f, 0.078f, 0.07f), Surface::Trim);
             }
         }
         if (m.fly == VehicleModel::Fly::Rotor) {
@@ -229,22 +244,20 @@ void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Veh
             for (int k = 0; k < 2; ++k) item(MeshId::Box, tail, q * glm::angleAxis(v.rotor * 2 + 1.5707963f * static_cast<float>(k), glm::vec3(0, 0, 1)), {1.7f, 0.14f, 0.04f}, glm::vec3(0.05f), Surface::PaintedSmooth);
         }
         if (m.cannon) {                                      // the turret and its gun
-            const glm::quat r = q * glm::angleAxis(v.aim, glm::vec3(0, 1, 0)), g = r * glm::angleAxis(v.rise, glm::vec3(0, 0, 1)), along = glm::angleAxis(1.5707963f, glm::vec3(0, 0, 1));
+            const glm::quat r = q * glm::angleAxis(v.aim, glm::vec3(0, 1, 0)), g = r * glm::angleAxis(v.rise, glm::vec3(0, 0, 1));
             const glm::vec3 at = spot(m.mouth);
-            item(MeshId::SoftBox, at, r, {3.0f, 0.75f, 2.4f}, m.paint, Surface::PaintedSmooth);
-            item(MeshId::SoftBox, at + r * glm::vec3(1.6f, -0.02f, 0), g, {0.9f, 0.55f, 0.9f}, m.paint * 0.8f, Surface::PaintedSmooth);
-            item(MeshId::Cylinder, at + g * glm::vec3(3.5f, 0, 0), g * along, {0.20f, 4.0f, 0.20f}, m.paint * 0.8f, Surface::PaintedSmooth);
-            item(MeshId::Cylinder, at + g * glm::vec3(5.4f, 0, 0), g * along, {0.30f, 0.5f, 0.30f}, glm::vec3(0.06f), Surface::PaintedSmooth);
-            item(MeshId::Cylinder, at + r * glm::vec3(-0.5f, 0.45f, 0.5f), r, {0.75f, 0.2f, 0.75f}, m.paint * 0.7f, Surface::PaintedSmooth);
+            part(MachinePart::Turret, at, r, glm::vec3(1), m.paint, Surface::Paint, kDull);
+            part(MachinePart::TurretDark, at, r, glm::vec3(1), black, Surface::Trim);
+            part(MachinePart::Gun, at, g, glm::vec3(1), m.paint * 0.92f, Surface::Paint, kDull);
+            part(MachinePart::GunDark, at, g, glm::vec3(1), black, Surface::Trim);
             item(MeshId::Cylinder, at + r * glm::vec3(-1.2f, 1.1f, -0.8f), r, {0.03f, 1.6f, 0.03f}, glm::vec3(0.05f), Surface::PaintedSmooth);
         }
         if (m.crane) {                                       // what stands on the turntable: cab, engine, boom
             const glm::quat r = q * glm::angleAxis(v.aim, glm::vec3(0, 1, 0));
             const glm::vec3 at = spot(m.mouth), tip = at + r * Garage::boom(), foot = at + r * glm::vec3(1.0f, 0.4f, 0), up = glm::normalize(tip - foot);
-            item(MeshId::SoftBox, at + r * glm::vec3(-0.6f, 0.75f, 0), r, {3.6f, 1.4f, 2.2f}, m.paint, Surface::PaintedSmooth);
-            item(MeshId::SoftBox, at + r * glm::vec3(-2.7f, 0.65f, 0), r, {0.9f, 1.2f, 2.5f}, glm::vec3(0.07f), Surface::PaintedSmooth);
-            item(MeshId::SoftBox, at + r * glm::vec3(0.6f, 0.95f, -1.55f), r, {1.6f, 1.8f, 0.9f}, m.paint * 1.1f, Surface::PaintedSmooth);
-            item(MeshId::Box, at + r * glm::vec3(1.42f, 1.15f, -1.55f), r, {0.03f, 1.0f, 0.75f}, glm::vec3(0.05f, 0.07f, 0.09f), Surface::PaintedSmooth);
+            part(MachinePart::House, at, r, glm::vec3(1), m.paint, Surface::Paint, kGloss);
+            part(MachinePart::HouseDark, at, r, glm::vec3(1), black, Surface::Trim);
+            part(MachinePart::HouseGlass, at, r, glm::vec3(1), glm::vec3(0.012f, 0.016f, 0.02f), Surface::Paint, kGloss);
             const float len = glm::distance(tip, foot);
             const glm::quat b = r * glm::angleAxis(std::atan2(Garage::boom().y - 0.4f, Garage::boom().x - 1.0f), glm::vec3(0, 0, 1));
             for (float y : {-0.35f, 0.35f}) for (float z : {-0.35f, 0.35f}) item(MeshId::Box, (tip + foot) * 0.5f + b * glm::vec3(0, y, z), b, {len, 0.11f, 0.11f}, m.paint, Surface::PaintedSmooth);
@@ -254,7 +267,7 @@ void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Veh
             item(MeshId::Cylinder, tip, b * flat, {0.7f, 0.25f, 0.7f}, glm::vec3(0.08f), Surface::PaintedSmooth);
             const glm::vec3 mast = at + r * glm::vec3(-2.2f, 3.4f, 0);                     // cables that hold the boom
             for (float z : {-0.6f, 0.6f}) for (auto [p0, p1] : {std::pair{at + r * glm::vec3(-2.2f, 1.2f, z), mast}, {mast, tip}})
-                item(MeshId::Cylinder, (p0 + p1) * 0.5f, glm::rotation(glm::vec3(0, 1, 0), glm::normalize(p1 - p0)), {0.05f, glm::distance(p0, p1), 0.05f}, glm::vec3(0.10f), Surface::PaintedSmooth);
+                item(MeshId::Cylinder, (p0 + p1) * 0.5f, glm::rotation(glm::vec3(0, 1, 0), glm::normalize(p1 - p0)), {p1 == tip ? 0.05f : 0.13f, glm::distance(p0, p1), p1 == tip ? 0.05f : 0.13f}, p1 == tip ? glm::vec3(0.10f) : m.paint, Surface::PaintedSmooth);
         }
         if (m.rockets && m.fly == VehicleModel::Fly::No) {
             glm::vec3 dir = q * kForward;

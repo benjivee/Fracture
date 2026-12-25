@@ -7,6 +7,7 @@ Downtown has skyscrapers, a hospital, a school, police and fire stations, a mall
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
 
 Ten kinds of vehicle can be driven or flown: a racer, the parked cars, a ram truck, a bulldozer, a rocket truck, a wrecking crane, a tank, a helicopter, a fighter jet and a bomber. They go through walls, as far as their weight and steel allow.
+Aircraft, tank and crane have bodies cut from smooth outlines (`src/render/airframe.cpp`): when a wing or a fin breaks off, it is still that piece of the aircraft.
 
 The military base has a runway, hangars, a control tower and a bomb store. The bomber drops nuclear bombs: a fireball, a pressure wave that runs through the city, and a mushroom cloud that stands for most of a minute.
 
@@ -41,6 +42,12 @@ Most city buildings can be walked through: stairs lead from floor to floor, ther
 Plant charges inside, or knock the stairs out from under yourself. All of it breaks like the rest.
 
 Every tool is there from the start, at full strength. Five challenges with stars and 17 awards are there for those who want a goal.
+
+![An airliner](docs/pictures/airliner.jpg)
+
+![A fighter jet](docs/pictures/jet.jpg)
+
+![A tank](docs/pictures/tank.jpg)
 
 ![Craters in a street](docs/pictures/crater-street.jpg)
 

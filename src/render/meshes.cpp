@@ -1,6 +1,7 @@
 #include "render/meshes.h"
 #include "render/cells.h"
 #include "render/body.h"
+#include "render/airframe.h"
 #include "render/carbody.h"
 #include "destruction/patterns.h"
 #include "physics/land.h"
@@ -205,6 +206,7 @@ MeshData buildMeshes() {
         });
     for (int k = 0; k < static_cast<int>(BodyPart::Count); ++k)
         b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + cellMeshCount() + k), [k](auto& v, auto& ix) { bodyMesh(static_cast<BodyPart>(k), v, ix); });
+    for (size_t k = 0; k < airMeshes().size(); ++k) b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + airCell(static_cast<int>(k))), [k](auto& v, auto& ix) { v = airMeshes()[k].v; ix = airMeshes()[k].ix; });
     const auto& hills = land::pieces();
     for (size_t p = 0; p < hills.size(); ++p)
         b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + landCell(static_cast<int>(p))), [&](auto& v, auto& ix) {

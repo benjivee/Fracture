@@ -68,7 +68,7 @@ template <class S, class T, class F> void list(S& s, std::vector<T>& v, F&& each
 template <class S> void f(S& s, ObjectDesc& d) {
     s.word(d.name);
     f(s, d.shape); f(s, d.size); f(s, d.mat); f(s, d.fill); f(s, d.tint); f(s, d.surface); f(s, d.uvScale); f(s, d.dynamic); f(s, d.structural); f(s, d.profile);
-    f(s, d.word); int hidden = d.inside | d.model << 8; f(s, hidden); d.inside = hidden & 255; d.model = std::min(hidden >> 8 & 255, 7); f(s, d.buoy); f(s, d.sheet); f(s, d.light); f(s, d.cell); f(s, d.bend); f(s, d.armour);
+    f(s, d.word); int hidden = d.inside | d.model << 8; f(s, hidden); d.inside = hidden & 255; d.model = std::min(hidden >> 8 & 255, kAirModel + airPieces() - 1); f(s, d.buoy); f(s, d.sheet); f(s, d.light); f(s, d.cell); f(s, d.bend); f(s, d.armour);
     if (d.shape == ShapeKind::Cell && d.cell >= cellMeshCount()) { d.cell = -1; d.shape = ShapeKind::Box; }           // cut in a way this version does not know
 }
 template <class S> void f(S& s, Object& o) { f(s, o.alive); if (!o.alive) return; f(s, o.desc); f(s, o.curr); f(s, o.mass); f(s, o.spawned); f(s, o.debris); f(s, o.damage); if constexpr (S::reading) o.prev = o.curr; }

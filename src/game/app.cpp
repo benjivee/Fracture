@@ -2,6 +2,8 @@
 #include "game/app.h"
 #include "physics/climate.h"
 #include "game/look.h"
+#include "render/airframe.h"
+#include "render/cells.h"
 #include "render/carbody.h"
 #include "platform/web.h"
 #include <algorithm>
@@ -667,6 +669,24 @@ void App::collect(std::vector<DrawItem>& out, float alpha, const Camera* eye, bo
             d.mesh = MeshId::SoftBox;
             d.bevel = o.desc.word == 1 ? 0.13f : 0.09f;
             d.surface = static_cast<int>(Surface::Coach);
+        } else if (o.desc.model >= kAirModel) {
+            // Aircraft: the skin of this piece, and what is dark about it. The physics lays round pieces on their side, the skins have the nose at +x.
+            const size_t skin = static_cast<size_t>(o.desc.model - kAirModel) * 2;
+            if (!o.debris && skin + 1 < airMeshes().size() && (o.desc.shape == ShapeKind::Box || o.desc.shape == ShapeKind::Cylinder)) {
+                if (o.desc.shape == ShapeKind::Cylinder) { d.size = {d.size.y, d.size.x, d.size.z}; d.rot = d.rot * glm::angleAxis(-1.5707963f, glm::vec3(0, 0, 1)); }
+                d.bevel = 0;
+                d.mesh = MeshId::Box;
+                if (!airMeshes()[skin + 1].ix.empty()) {
+                    DrawItem dark = d;
+                    dark.cell = airCell(static_cast<int>(skin) + 1);
+                    dark.surface = static_cast<int>(Surface::Trim);
+                    dark.tint = glm::vec3(0.045f);
+                    out.push_back(dark);
+                }
+                if (airMeshes()[skin].ix.empty()) continue;
+                d.cell = airCell(static_cast<int>(skin));
+                if (o.desc.mat == MaterialId::Steel) { d.surface = static_cast<int>(Surface::Paint); d.roughness = skin >= 2 * static_cast<size_t>(flyingPieces()) ? (d.tint.g > d.tint.r ? 21.0f : 22.0f) : 20.0f; }     // the word for panel lines, dull or glossy paint, see forward.frag
+            }
         } else if (o.desc.model && o.desc.shape == ShapeKind::Box && !o.debris) {
             static constexpr Surface kLooks[] = {Surface::CarBody, Surface::CarGlass, Surface::CarRoof, Surface::CarLamp, Surface::CarTail};
             d.mesh = static_cast<MeshId>(static_cast<int>(MeshId::CarBody) + o.desc.model - 1);

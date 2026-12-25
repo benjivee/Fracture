@@ -29,6 +29,11 @@ struct VehicleModel {
 };
 enum class VehicleKind { Racer, Car, RamTruck, Bulldozer, RocketTruck, Crane, Tank, Helicopter, Count, PoliceCar = Count, Ambulance, FireTruck, Bus, Boat, Bomber, Jet, Airliner };   // up to Count they are on the Q screen, the others stand in the city
 const VehicleModel& vehicleModel(VehicleKind k);
+// What flies has skins of its own, see render/airframe.h: the pieces of all aircraft in one row.
+constexpr int kAirModel = 8;                                 // ObjectDesc::model of the first of them
+int airPieces();
+int flyingPieces();                                          // how many of them belong to aircraft, they come first
+std::pair<VehicleKind, int> airPiece(int index);
 
 struct DriveInput {
     float gas = 0, steer = 0;                                // steer: 1 = right

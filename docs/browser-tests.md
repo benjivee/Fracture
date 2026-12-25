@@ -1,6 +1,10 @@
-# Browser build 0.28.0 test report (2026-12-25)
+# Browser build 0.29.0 test report (2026-12-25)
 
 ## Passed
+- New bodies for the airliner, the bomber, the fighter jet, the helicopter, the tank and the wrecking crane, looked at from close up and from afar. What the physics knows about them has not changed:
+  all 114 simulation tests passed.
+- `base.mjs` flies the bomber and the helicopter and uses the tank and the crane with real key presses. All 17 browser checks passed, two of them (replay, record) on a second run after the machine had been too busy with other work.
+- Every piece of these machines was checked to have a shape, with no broken numbers in it. That found a list of triangles read from memory that was already given back; mended.
 - Craters: 5 new simulation tests. They are dug in every region and grow with the blast; people and cars get in and out, things roll in; a street light falls over when its footing is gone;
   many craters stay cheap and recordings know them; a meteor leaves one. All 114 simulation tests passed.
 - `crater.mjs`, new: a rocket digs one with real key presses, the player walks in and out, a recording begins with whole ground and shows the crater being made, and holding G fills it.

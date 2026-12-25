@@ -105,7 +105,7 @@ std::vector<VehicleModel> makeModels() {
     }
     {
         VehicleModel v{"Helicopter", "Space up, Shift down. Click fires rockets", {
-            {"Helicopter", {-0.2f, 0.80f, 0}, {3.6f, 0.40f, 1.60f}, M::Steel, kDark, 0.09f, true},
+            {"Helicopter", {-0.2f, 0.80f, 0}, {3.6f, 0.40f, 1.60f}, M::Steel, kPaint, 0.09f, true},
             {"Cabin", {-1.0f, 1.65f, 0}, {2.0f, 1.30f, 1.70f}, M::Steel, kPaint, 0.022f},
             {"Cockpit", {0.85f, 1.60f, 0}, {1.70f, 1.20f, 1.50f}, M::Glass, kGlass, 0.04f},
             {"Nose", {1.90f, 0.85f, 0}, {0.60f, 0.40f, 1.20f}, M::Steel, kPaint, 0.05f},
@@ -280,6 +280,18 @@ std::vector<VehicleModel> makeModels() {
 }
 const std::vector<VehicleModel>& models() { static const auto m = makeModels(); return m; }
 
+// These have skins cut to shape: what flies, the tank and the crane.
+constexpr VehicleKind kAircraft[] = {VehicleKind::Helicopter, VehicleKind::Bomber, VehicleKind::Jet, VehicleKind::Airliner, VehicleKind::Tank, VehicleKind::Crane};
+int airModel(const Piece& p) {                                // 0 for a piece of anything else
+    int n = kAirModel;
+    for (VehicleKind k : kAircraft) {
+        const auto& all = models()[static_cast<size_t>(k)].pieces;
+        if (const auto at = std::find_if(all.begin(), all.end(), [&](const Piece& q) { return &q == &p; }); at != all.end()) return n + static_cast<int>(at - all.begin());
+        n += static_cast<int>(all.size());
+    }
+    return 0;
+}
+
 const VehicleModel* modelOf(const Object& o) {
     if (o.desc.mat != M::Steel || o.debris) return nullptr;
     for (const VehicleModel& m : models()) if (std::string_view(o.desc.name) == m.pieces[0].name) return &m;
@@ -306,6 +318,7 @@ ObjectDesc describe(const Piece& p, glm::vec3 paint) {
         if (part == CarPart::Glass) o.surface = -1;                                              // to see through
         if (part == CarPart::Body) o.word = n[0] == 'R' ? 3 : p.size.x > 4.4f ? 2 : 0;          // racing stripes, or the blue band of the police
     }
+    if (const int air = airModel(p)) o.model = air;
     o.fill = p.fill;
     o.buoy = p.buoy;
     if (p.round) {
@@ -321,6 +334,12 @@ glm::quat yawed(float a) { return glm::angleAxis(a, glm::vec3(0, 1, 0)); }
 } // namespace
 
 const VehicleModel& vehicleModel(VehicleKind k) { return models()[static_cast<size_t>(k)]; }
+int airPieces() { int n = 0; for (VehicleKind k : kAircraft) n += static_cast<int>(vehicleModel(k).pieces.size()); return n; }
+int flyingPieces() { int n = airPieces(); for (VehicleKind k : {VehicleKind::Tank, VehicleKind::Crane}) n -= static_cast<int>(vehicleModel(k).pieces.size()); return n; }
+std::pair<VehicleKind, int> airPiece(int i) {
+    for (VehicleKind k : kAircraft) { const int n = static_cast<int>(vehicleModel(k).pieces.size()); if (i < n) return {k, i}; i -= n; }
+    return {VehicleKind::Airliner, 0};
+}
 
 void addCar(Destruction& d, glm::vec3 at, bool alongX, glm::vec3 paint, VehicleKind kind) {
     Kit k{d, at};
