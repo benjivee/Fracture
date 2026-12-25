@@ -1,4 +1,5 @@
 #include "render/meshes.h"
+#include "render/body.h"
 #include "destruction/patterns.h"
 #include "physics/physics.h"
 #include <cmath>
@@ -82,7 +83,7 @@ void lathe(std::vector<Vertex>& v, std::vector<uint32_t>& ix, const std::vector<
 
 MeshData buildMeshes() {
     Builder b;
-    b.out.ranges.resize(static_cast<size_t>(static_cast<int>(MeshId::Count) + cellMeshCount()));
+    b.out.ranges.resize(static_cast<size_t>(static_cast<int>(MeshId::Count) + cellMeshCount() + static_cast<int>(BodyPart::Count)));
     b.shape(MeshId::Sphere, [](auto& v, auto& ix) {
         const int rows = 24, cols = 40;
         for (int j = 0; j <= rows; ++j)
@@ -137,6 +138,8 @@ MeshData buildMeshes() {
                 for (uint32_t i = 1; i + 1 < face.size(); ++i) ix.insert(ix.end(), {at, at + i, at + i + 1});
             }
         });
+    for (int k = 0; k < static_cast<int>(BodyPart::Count); ++k)
+        b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + cellMeshCount() + k), [k](auto& v, auto& ix) { bodyMesh(static_cast<BodyPart>(k), v, ix); });
     b.shape(MeshId::FlatBox, [](auto& v, auto& ix) {             // for boxes too far away to see their rounded edges
         for (int axis = 0; axis < 3; ++axis) for (float side : {-0.5f, 0.5f}) {
             const uint32_t at = static_cast<uint32_t>(v.size());

@@ -9,7 +9,7 @@ struct MeshRange { uint32_t firstIndex = 0, indexCount = 0; int32_t vertexOffset
 struct MeshData {
     std::vector<Vertex> vertices;
     std::vector<uint32_t> indices;
-    std::vector<MeshRange> ranges;               // one per MeshId, then one per cut piece
+    std::vector<MeshRange> ranges;               // one per MeshId, then one per cut piece, then one per BodyPart
 };
 MeshData buildMeshes(); // all shapes fit a 1 m cube centred on zero
 } // namespace fr

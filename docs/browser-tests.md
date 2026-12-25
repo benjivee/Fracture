@@ -1,6 +1,9 @@
-# Browser build 0.20.0 test report (2026-12-25)
+# Browser build 0.21.0 test report (2026-12-25)
 
 ## Passed
+- `menu.mjs`: every page of the new menu and of the Q screen opened with real clicks, settings that are still there after a reload, and a tool taken from each.
+- `map.mjs` with the new map: the same travelling as before, now on pictures of the world itself. Every screen was looked at in a window of 1366 by 768 and of 1366 by 620.
+- The new character was looked at from behind and from the front, standing, walking, running, crouching and with a tool in hand.
 - 8 new simulation tests for the military base: its 18 buildings stand still, none loaded above 80%; both kinds of plane take off, turn, land and roll to a stop; the helicopter goes up, along, round and down;
   a jet that flies into the control tower breaks it and blows up; a nuclear bomb lands within its ring and flattens what is around it; a hard knock sets off a bomb in the store; the crane swings its ball through a wall.
 - `base.mjs`: the same machines with real key presses in Chrome: a take-off, a climb, a turn to the city and the bomb, a tank that hits the headquarters, a helicopter and the crane.

@@ -11,7 +11,6 @@ namespace {
 constexpr float kSpeeds[] = {0.25f, 0.10f, 1.0f, 0.5f};
 constexpr const char* kSpeedNames[] = {"Quarter speed", "A tenth of the speed", "Full speed", "Half speed"};
 constexpr const char* kViewNames[] = {"Circling", "Flying", "Through your eyes"};
-std::string clockTime(float s) { char b[16]; std::snprintf(b, sizeof b, "%d:%02d", static_cast<int>(s) / 60, static_cast<int>(s) % 60); return b; }
 glm::quat turned(float yaw, float pitch) { return glm::angleAxis(yaw, glm::vec3(0, 1, 0)) * glm::angleAxis(pitch, glm::vec3(1, 0, 0)); }
 } // namespace
 
@@ -210,33 +209,23 @@ void App::drawReplay() {
 // Start and stop recording, and everything that can be watched again.
 void App::replayButtons(float full) {
     const auto& tapes = recorder_.tapes();
-    const float w = (full - 16) / 3;
-    auto note = [&](size_t i) { const ImVec2 p = ImGui::GetCursorScreenPos(); replayAt_[i] = {static_cast<int>(p.x + w * 0.5f), static_cast<int>(p.y + 14)}; };
-    note(0);
-    if (!recorder_.taping()) {
-        if (choice("Start recording", false, {w, 0})) startRecording();
-    } else if (choice(("Stop recording   " + clockTime(recorder_.tapeSeconds())).c_str(), true, {w, 0})) {
-        recorder_.stopTape();                                // the button to watch it appears below
-        justTaped_ = true;
-    }
-    ImGui::SameLine(0, 8);
-    note(1);
+    const int across = full > 620 ? 2 : 1;
+    const float w = (full - 10.0f * static_cast<float>(across - 1)) / static_cast<float>(across);
+    constexpr ImVec4 blue(0.42f, 0.70f, 1.0f, 1);
+    if (card(icon::kHistory, "Last minute", "What just happened. Y does the same", {w, 76}, false, blue)) openReplay(kLast);
+    if (across > 1) ImGui::SameLine(0, 10);
     ImGui::BeginDisabled(!recorder_.best());
-    if (choice(recorder_.best() ? "Biggest collapse" : "No collapse yet", false, {w, 0})) openReplay(kBest);
+    if (!show_ && card(icon::kTrophy, "Biggest collapse", recorder_.best() ? "From what set it off until the rubble lay still" : "Nothing big has fallen yet", {w, 76}, false, blue)) openReplay(kBest);
     ImGui::EndDisabled();
-    ImGui::SameLine(0, 8);
-    note(2);
-    if (choice("Last minute   (Y)", false, {w, 0})) openReplay(kLast);
     if (show_) return;
+    title("Your recordings, the last three");
     for (size_t i = 0; i < tapes.size(); ++i) {
-        if (i) ImGui::SameLine(0, 8);
-        note(3 + i);
-        if (choice((tapes[i]->name + "   " + clockTime(tapes[i]->seconds())).c_str(), justTaped_ && i + 1 == tapes.size(), {w, 0})) { openReplay(static_cast<int>(i)); return; }
+        ImGui::PushID(static_cast<int>(i));
+        const bool hit = card(icon::kFilm, tapes[i]->name.c_str(), (clockTime(tapes[i]->seconds()) + " long").c_str(), {full, 66}, justTaped_ && i + 1 == tapes.size());
+        ImGui::PopID();
+        if (hit) { openReplay(static_cast<int>(i)); return; }
     }
-    if (tapes.empty()) {                                     // as high as the row of buttons, so that nothing moves when it comes
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(kQuiet, "Your recordings appear here, the last three");
-    }
+    if (tapes.empty()) ImGui::TextColored(kQuiet, "None yet. Press Start recording below, and stop it here when you are done.");
 }
 
 void App::startRecording() {

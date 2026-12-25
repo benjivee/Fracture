@@ -252,15 +252,11 @@ void App::drawChallengePicker(float full) {
 // ---------------------------------------------------------------- the board
 
 void App::drawBoard() {
-    const ImVec2 sz = ImGui::GetIO().DisplaySize;
-    ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, sz, IM_COL32(4, 6, 9, 130));
-    ImGui::SetNextWindowPos({sz.x * 0.5f, sz.y * 0.5f}, 0, {0.5f, 0.5f});
-    ImGui::SetNextWindowSize({std::min(940.0f, sz.x - 24), std::min(660.0f, sz.y - 24)});
-    ImGui::Begin("board", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
+    openScreen("board", {980, 660});
     const float full = ImGui::GetContentRegionAvail().x;
-    ImGui::PushFont(font_, 28);
-    ImGui::TextUnformatted("Challenges and awards");
-    ImGui::PopFont();
+    headline("Challenges and awards", 28);
+    ImGui::SameLine(full - 40 + ImGui::GetStyle().WindowPadding.x);
+    const bool shut = button(icon::kX, "##Close", {40, 36});
     ImGui::TextColored(kQuiet, "%d of %d stars", career_.stars(), static_cast<int>(challenges().size()) * 3);
     if (!kept_) { ImGui::SameLine(0, 16); ImGui::TextColored(kBad, "This browser does not let the game save. Your stars last until you close the page."); }
     const std::pair<Tab, const char*> tabs[] = {{Tab::Challenges, "Challenges"}, {Tab::Awards, "Awards"}};
@@ -268,21 +264,21 @@ void App::drawBoard() {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {4, 10});
     for (int i = 0; i < 2; ++i) {
         if (i) ImGui::SameLine(0, 8);
-        if (choice(tabs[i].second, boardTab_ == tabs[i].first, {tab, 0})) { boardTab_ = tabs[i].first; sure_ = false; }
+        if (choice(tabs[i].second, boardTab_ == tabs[i].first, {tab, 42}, i ? icon::kAward : icon::kTrophy)) { boardTab_ = tabs[i].first; sure_ = false; }
     }
     ImGui::PopStyleVar();
     ImGui::Dummy({0, 2});
 
     if (boardTab_ == Tab::Challenges) {
         const Challenge* shown = &find(chosen_);
-        ImGui::BeginChild("list", {full * 0.46f, -58});
+        ImGui::BeginChild("list", {full * 0.46f, -62});
         const float w = ImGui::GetContentRegionAvail().x - kGutter;
         for (const Challenge& j : challenges()) {
             const bool on = &j == shown;
             ImGui::PushID(j.id);
             const ImVec2 at = ImGui::GetCursorScreenPos();
             if (on && scrollTo_) { ImGui::SetScrollHereY(0.5f); scrollTo_ = false; }
-            if (choice("##row", on, {w, 44})) { chosen_ = j.id; shown = &j; }
+            if (button(nullptr, (std::string("##") + j.name).c_str(), {w, 44}, {.on = on})) { chosen_ = j.id; shown = &j; }
             ImDrawList* d = ImGui::GetWindowDrawList();
             const ImU32 ink = on ? col({0.08f, 0.05f, 0.03f, 1}) : col(kInk);
             d->AddText(font_, 17, {at.x + 14, at.y + 13}, ink, j.name);
@@ -292,7 +288,7 @@ void App::drawBoard() {
         }
         ImGui::EndChild();
         ImGui::SameLine(0, 18);
-        ImGui::BeginChild("chosen", {0, -58});
+        ImGui::BeginChild("chosen", {0, -62});
         const Challenge& j = *shown;
         const float right = ImGui::GetContentRegionAvail().x;
         ImGui::PushFont(font_, 26);
@@ -332,7 +328,7 @@ void App::drawBoard() {
         ImGui::EndChild();
         if (go) { ImGui::End(); startChallenge(j); return; }
     } else {
-        ImGui::BeginChild("awards", {0, -58});
+        ImGui::BeginChild("awards", {0, -62});
         const float w = (ImGui::GetContentRegionAvail().x - kGutter - 10) / 2;
         int i = 0;
         for (const Award& a : awards()) {
@@ -340,7 +336,7 @@ void App::drawBoard() {
             const ImVec2 at = ImGui::GetCursorScreenPos();
             ImDrawList* d = ImGui::GetWindowDrawList();
             const bool on = career_.has(a.id);
-            d->AddRectFilled(at, {at.x + w, at.y + 54}, col(kField), 6);
+            d->AddRectFilled(at, {at.x + w, at.y + 54}, col(kField), 10);
             star(d, {at.x + 24, at.y + 27}, 11, on);
             d->AddText(font_, 17, {at.x + 48, at.y + 7}, col(kInk, on ? 1 : 0.7f), a.name);
             d->AddText(font_, 13, {at.x + 48, at.y + 30}, col(kQuiet), a.text);
@@ -357,7 +353,7 @@ void App::drawBoard() {
         ImGui::EndChild();
     }
     ImGui::Dummy({0, 2});
-    if (choice(work_.active() ? "Back to the challenge" : fromHome_ ? "Back to the home page" : "Back to free play", false, {full, 0})) setMenu(false);
+    if (choice(work_.active() ? "Back to the challenge" : fromHome_ ? "Back to the home page" : "Back to free play", false, {full, 44}) || shut) setMenu(false);
     ImGui::End();
 }
 
@@ -367,7 +363,7 @@ void App::drawResult() {
     const ImVec2 sz = ImGui::GetIO().DisplaySize;
     ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, sz, IM_COL32(4, 6, 9, 60));
     ImGui::SetNextWindowPos({sz.x * 0.5f, sz.y * 0.5f}, 0, {0.5f, 0.5f});
-    ImGui::SetNextWindowSize({std::min(520.0f, sz.x - 24), 0});
+    ImGui::SetNextWindowSize({std::min(560.0f, sz.x - 24), 0});
     ImGui::Begin("result", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
     const float full = ImGui::GetContentRegionAvail().x;
     ImGui::PushFont(font_, 28);
@@ -394,14 +390,14 @@ void App::drawResult() {
     const Challenge* next = nextChallenge();
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 12});
     const bool first = !won || !next;                              // what Enter does
-    const bool again = choice(first ? "Try again   (Enter)" : "Try again", first, {half, 0}) || (first && enter_);
+    const bool again = choice(first ? "Try again   (Enter)" : "Try again", first, {half, 46}, icon::kRotateCcw) || (first && enter_);
     ImGui::SameLine(0, 8);
-    const bool on = next ? choice((std::string("Next: ") + next->name + (won ? "   (Enter)" : "")).c_str(), won, {half, 0}) || (won && enter_) : false;
+    const bool on = next ? choice((std::string("Next: ") + next->name + (won ? "   (Enter)" : "")).c_str(), won, {half, 46}, icon::kPlay) || (won && enter_) : false;
     enter_ = false;
     if (!next) ImGui::Dummy({half, 1});
-    const bool board = choice("Challenge board", false, {half, 0});
+    const bool board = choice("All challenges", false, {half, 46}, icon::kTrophy);
     ImGui::SameLine(0, 8);
-    const bool stay = choice("Look around, free play", false, {half, 0});
+    const bool stay = choice("Free play", false, {half, 46}, icon::kFootprints);
     ImGui::PopStyleVar();
     ImGui::EndDisabled();
     ImGui::End();

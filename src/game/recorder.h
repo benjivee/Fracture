@@ -68,7 +68,7 @@ public:
     std::shared_ptr<const Clip> best() const { return best_; }   // the biggest collapse so far, from what set it off until it lies still; a rebuild does not end it
     // Recording on purpose: everything from start to stop, also through a rebuild.
     void startTape();
-    void stopTape();
+    bool stopTape();     // false when it was too short to keep
     bool taping() const { return taping_; }
     float tapeSeconds() const { return static_cast<float>(tape_.ticks.size()) / kRate; }
     float tapeFull() const { return static_cast<float>(tapeBytes_) / static_cast<float>(kTape); }

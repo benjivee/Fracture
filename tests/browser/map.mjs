@@ -1,5 +1,5 @@
 // The map, on M and from Tab, World: opens, closes, zooms, and takes the player to the place that is clicked.
-import {open,ready} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
+import {open,ready,press as ui} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const {b,g}=await open(undefined,1366,768); let bad=0; g.removeAllListeners('console');
 await ready(g); await g.evaluate(()=>localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n')); await g.reload(); await ready(g); await g.click('#go'); await wait(500);
 const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
@@ -30,9 +30,9 @@ await key('-'); await key('-'); s=await st(); check('minus zooms out',s.mapZoom<
 // Keys only.
 await go('City gate'); s=await openIt(); await key('ArrowRight'); s=await st(); const first=s.mapPick; await key('d'); s=await st(); check('arrows and D go from place to place',first&&s.mapPick&&s.mapPick!==first,first,s.mapPick); const n=s.mapPick; await key('Enter'); s=await until(s=>!s.menu); check('Enter goes there',!s.menu&&dist(s,100,32)>5&&s.message.startsWith(n),s.message,s.x,s.z);
 // From the menu.
-await key('Tab'); await until(s=>s.menu===1); await click(350,95); await wait(600); await shot('map-menu'); await click(240,203); s=await until(s=>s.map===1); check('the button in Tab, World opens it',s.map===1); await key('Tab'); s=await until(s=>!s.menu); check('Tab closes it',!s.menu&&!s.map);
+await key('Tab'); await until(s=>s.menu===1); await shot('map-menu'); await ui(g,'Map'); s=await until(s=>s.map===1); check('the button in the menu opens it',s.map===1); await key('Tab'); s=await until(s=>!s.menu); check('Tab closes it',!s.menu&&!s.map);
 // While driving, and on a job.
-await g.setViewport({width:1366,height:620}); await go('City gate'); await key('q'); await until(s=>s.menu===1); const drive=process.argv[2]||'1090,285'; await click(...drive.split(',').map(Number)); await until(s=>!s.menu); await wait(1500); s=await until(s=>s.driving); check('at the wheel of a truck',!!s.driving,s.driving);
+await g.setViewport({width:1366,height:620}); await go('City gate'); await key('q'); await until(s=>s.menu===1); await ui(g,'Vehicles'); await shot('map-vehicles'); await ui(g,'Ram truck'); await until(s=>!s.menu); await wait(1500); s=await until(s=>s.driving); check('at the wheel of a truck',!!s.driving,s.driving);
 s=await openIt(); p=s.mapPins.Windmill; await click(...p); s=await until(s=>!s.menu); await wait(500); s=await st(); check('travelling from the driving seat gets you out first',!s.driving&&dist(s,158,-116)<2,s.driving,s.x,s.z);
 await key('j'); await until(s=>s.board===1); await key('Enter'); s=await until(s=>s.challenge&&!s.menu); check('in a challenge',!!s.challenge,s.challenge); s=await openIt(); const q=[s.x,s.z]; await shot('map-job'); p=s.mapPins.Lighthouse; await click(...p); await wait(800); s=await st(); check('the map opens but does not travel in a challenge',s.map===1&&dist(s,...q)<1); await key('m'); s=await until(s=>!s.menu); check('and closes again',!s.menu);
 console.log(bad,'failed'); await b.close(); process.exit(bad?1:0);

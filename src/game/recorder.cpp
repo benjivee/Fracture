@@ -189,10 +189,10 @@ void Recorder::tape(const std::shared_ptr<const Tick>& t) {
     if (tapeBytes_ > kTape) { stopTape(); full_ = true; }
 }
 
-void Recorder::stopTape() {
-    if (!taping_) return;
+bool Recorder::stopTape() {
+    if (!taping_) return false;
     taping_ = false;
-    if (tape_.ticks.size() < 15) { tape_ = {}; return; }
+    if (tape_.ticks.size() < 15) { tape_ = {}; return false; }
     study(tape_);
     // Where to look: the middle of what breaks within the next seconds, or else the player.
     const auto& t = tape_.ticks;
@@ -217,6 +217,7 @@ void Recorder::stopTape() {
     tapeSizes_.push_back(tapeBytes_);
     if (tapes_.size() > kTapes) { tapes_.pop_front(); tapeSizes_.pop_front(); }
     tape_ = {};
+    return true;
 }
 
 std::shared_ptr<const Recorder::Clip> Recorder::last() const {

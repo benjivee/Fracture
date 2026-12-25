@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(FRACTURE VERSION 0.20.0 LANGUAGES C CXX)
+project(FRACTURE VERSION 0.21.0 LANGUAGES C CXX)
 # With Emscripten this builds the game as one page, index.html. With a normal compiler it builds the tests.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -60,10 +60,12 @@ if(EMSCRIPTEN)
   add_custom_command(OUTPUT ${GEN}/shaders.h DEPENDS ${SHADERS} cmake/embed.cmake VERBATIM
     COMMAND ${CMAKE_COMMAND} -DDIR=${CMAKE_SOURCE_DIR}/shaders -DOUT=${GEN}/shaders.h -P ${CMAKE_SOURCE_DIR}/cmake/embed.cmake)
   add_custom_command(OUTPUT ${GEN}/font_ttf.h DEPENDS cmake/embed.cmake VERBATIM
-    COMMAND ${CMAKE_COMMAND} -DFONT=${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf -DOUT=${GEN}/font_ttf.h -P ${CMAKE_SOURCE_DIR}/cmake/embed.cmake)
+    COMMAND ${CMAKE_COMMAND} -DFONT=${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf -DNAME=font_ttf -DOUT=${GEN}/font_ttf.h -P ${CMAKE_SOURCE_DIR}/cmake/embed.cmake)
+  add_custom_command(OUTPUT ${GEN}/icons_ttf.h DEPENDS cmake/embed.cmake assets/icons.ttf VERBATIM
+    COMMAND ${CMAKE_COMMAND} -DFONT=${CMAKE_SOURCE_DIR}/assets/icons.ttf -DNAME=icons_ttf -DOUT=${GEN}/icons_ttf.h -P ${CMAKE_SOURCE_DIR}/cmake/embed.cmake)
 
-  add_executable(index src/main.cpp src/platform/web.cpp src/audio/sound.cpp src/game/app.cpp src/game/hearing.cpp src/game/hud.cpp src/game/board.cpp src/game/armoury.cpp src/game/disaster_view.cpp src/game/replay.cpp src/game/map.cpp src/game/driving.cpp src/game/effects.cpp src/render/renderer.cpp src/render/meshes.cpp
-    ${GEN}/shaders.h ${GEN}/font_ttf.h)
+  add_executable(index src/main.cpp src/platform/web.cpp src/audio/sound.cpp src/game/app.cpp src/game/hearing.cpp src/game/hud.cpp src/game/board.cpp src/game/armoury.cpp src/game/disaster_view.cpp src/game/replay.cpp src/game/map.cpp src/game/avatar.cpp src/game/driving.cpp src/game/effects.cpp src/render/renderer.cpp src/render/meshes.cpp src/render/body.cpp
+    ${GEN}/shaders.h ${GEN}/font_ttf.h ${GEN}/icons_ttf.h)
   set_target_properties(index PROPERTIES SUFFIX .html LINK_DEPENDS "${CMAKE_SOURCE_DIR}/web/shell.html;${CMAKE_SOURCE_DIR}/web/sound.js")
   target_include_directories(index PRIVATE ${GEN})
   target_compile_definitions(index PRIVATE FRACTURE_VERSION="${PROJECT_VERSION}")

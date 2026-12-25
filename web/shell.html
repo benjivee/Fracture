@@ -39,41 +39,51 @@ html,body{margin:0;height:100%;background:#15181b;color:#f1f0ec;font:16px/1.5 Ro
 /* Not quite opaque, so that Chrome always mixes the game into the page. Otherwise it may hand the game straight to the screen,
    and each time it switches between the two ways, the last picture of the page, the start screen, can flash up. */
 #canvas{opacity:.999}
-#cover{position:fixed;inset:0;display:flex;flex-direction:column;padding:clamp(20px,5vw,64px);background:linear-gradient(to top,rgba(12,14,16,.94),rgba(12,14,16,.45) 60%,rgba(12,14,16,.15));overflow:auto}
+#cover{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);grid-template-rows:1fr;gap:clamp(24px,5vw,72px);padding:clamp(20px,5vh,56px) clamp(20px,5vw,72px);background:linear-gradient(90deg,rgba(9,11,14,.95) 0,rgba(9,11,14,.86) 30%,rgba(9,11,14,.30) 62%,rgba(9,11,14,.10));overflow:auto}
 #cover[hidden]{display:none}
-h1{margin:auto 0 0;font-size:clamp(44px,9vw,104px);line-height:.95;font-weight:800;letter-spacing:-.02em}
-#cover p{margin:10px 0 0;max-width:58ch}
-#start{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
-#start button{min-height:56px;padding:0 24px;border:1px solid rgba(255,255,255,.22);border-radius:12px;background:rgba(18,21,24,.72);color:#f1f0ec;font-family:inherit;font-size:17px;font-weight:600;line-height:1;cursor:pointer;transition:background .12s,border-color .12s,transform .12s}
-#start button:hover{background:rgba(52,58,64,.9);border-color:rgba(255,255,255,.5);transform:translateY(-1px)}
-#start button:active{transform:none}
-#start #go{min-width:190px;padding:0 34px;border-color:transparent;background:#ff7a1a;color:#140b04;font-size:21px;font-weight:800}
+#side{display:flex;flex-direction:column;justify-content:center;min-height:0}
+h1{margin:0;font-size:clamp(46px,6.4vw,76px);line-height:1;font-weight:800;letter-spacing:-.025em}
+h1::after{content:"";display:block;width:56px;height:5px;margin-top:16px;border-radius:3px;background:#ff7a1a}
+#note{margin:16px 0 0;color:#c3c9ce;font-size:15px;min-height:4.5em}
+#start{display:grid;gap:8px;margin-top:20px}
+#start button{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 18px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(255,255,255,.06);color:#eef0f2;font:600 17px/1 inherit;font-family:inherit;text-align:left;cursor:pointer;transition:background .12s,border-color .12s}
+#start button:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28)}
+#start button:active{background:rgba(255,255,255,.2)}
+#start button[aria-expanded=true]{border-color:#ff7a1a}
+#start #go{min-height:60px;border-color:transparent;background:#ff7a1a;color:#140b04;font-size:20px;font-weight:800}
 #start #go:hover{background:#ff9444}
-#start #go:disabled{background:#3a3f44;color:#c9ccce;cursor:default;transform:none}
-#start button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#start #go:disabled{background:#33383d;color:#c9ccce;cursor:default}
+#start button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #start .more[hidden]{display:none}
+#start svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media(prefers-reduced-motion:reduce){#start button{transition:none}}
-#bar{width:min(420px,100%);height:6px;margin-top:16px;border-radius:3px;background:#3a3f44;overflow:hidden}
+#bar{width:100%;height:5px;margin-top:20px;border-radius:3px;background:#33383d;overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:#ff7a1a}
-#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px 28px;margin:26px 0 0;max-width:1080px;font-size:15px}
-#keys div{display:flex;align-items:center;gap:10px}
-#keys dt{flex:none;display:flex;gap:4px;min-width:118px}#keys dd{margin:0;color:#d5d8da}
-kbd{min-width:26px;padding:2px 7px;border:1px solid rgba(255,255,255,.28);border-bottom-width:2px;border-radius:6px;background:rgba(18,21,24,.8);color:#ffb277;font-family:inherit;font-size:13px;font-weight:600;line-height:1.5;text-align:center;white-space:nowrap}
+#bar[hidden]{display:none}
+#keys{align-self:center;justify-self:end;width:min(560px,100%);margin:0;padding:22px 26px;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:rgba(9,11,14,.86);font-size:15px}
+#keys[hidden]{display:none}
+#keys div{display:flex;align-items:center;gap:14px;padding:5px 0}
+#keys dt{flex:none;display:flex;gap:4px;align-items:center;min-width:140px}#keys dd{margin:0;color:#c3c9ce}
+kbd{min-width:26px;padding:2px 7px;border:1px solid rgba(255,255,255,.16);border-bottom-width:2px;border-radius:6px;background:rgba(255,255,255,.08);color:#eef0f2;font-family:inherit;font-size:13px;font-weight:600;line-height:1.5;text-align:center;white-space:nowrap}
+@media(max-width:860px){#cover{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;align-content:center;background:rgba(9,11,14,.84)}#keys{justify-self:stretch;width:100%}}
 </style>
 </head>
 <body>
 <canvas id="canvas" tabindex="0" aria-label="FRACTURE game view"></canvas>
 <div id="cover">
-  <h1>FRACTURE</h1>
-  <p id="note">Loading the yard</p>
-  <div id="bar"><i></i></div>
-  <div id="start">
-    <button id="go" disabled>Loading</button>
-    <button class="more" data-open="map" hidden>Pick a place on the map</button>
-    <button class="more" data-open="challenges" hidden>Challenges</button>
-    <button class="more" id="wide" hidden>Full screen</button>
+  <div id="side">
+    <h1>FRACTURE</h1>
+    <p id="note">Loading</p>
+    <div id="bar"><i></i></div>
+    <div id="start">
+      <button id="go" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg><span>Loading</span></button>
+      <button class="more" data-open="map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span>Pick a place on the map</span></button>
+      <button class="more" data-open="challenges" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/></svg><span>Challenges</span></button>
+      <button class="more" id="help" aria-expanded="false" aria-controls="keys" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg><span>Controls</span></button>
+      <button class="more" id="wide" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>Full screen</span></button>
+    </div>
   </div>
-  <dl id="keys">
+  <dl id="keys" hidden>
     <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>walk, drive, swim</dd></div>
     <div><dt><kbd>Trackpad</kbd></dt><dd>look around, or the arrow keys</dd></div>
     <div><dt><kbd>Click</kbd><kbd>F</kbd></dt><dd>use the tool, throw</dd></div>
@@ -116,12 +126,14 @@ var Module = (() => {
   };
   go.addEventListener('click', () => start());
   for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => start(b.dataset.open));
+  const help = $('help'), keys = $('keys');
+  help.addEventListener('click', () => { keys.hidden = !keys.hidden; help.setAttribute('aria-expanded', !keys.hidden); });
   const wide = $('wide');
   wide.addEventListener('click', () => Module.fullscreen(!document.fullscreenElement));
   document.addEventListener('fullscreenchange', () => {
     // In full screen Chrome can hand Ctrl+W to the game, though not to a game inside another page.
     if (document.fullscreenElement) navigator.keyboard?.lock?.(['KeyW']).catch(() => {}); else navigator.keyboard?.unlock?.();
-    wide.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen';
+    wide.lastElementChild.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen';
   });
 
   // Esc lets go of the pointer before the game sees the key, so that opens the menu.
@@ -162,7 +174,7 @@ var Module = (() => {
   const fail = text => {
     broken = true; playing = false;
     document.body.append(cover); cover.querySelector('#bar').hidden = true;
-    note.textContent = text; go.textContent = 'Reload'; go.disabled = false;
+    note.textContent = text; go.lastElementChild.textContent = 'Reload'; go.disabled = false;
     for (const b of document.querySelectorAll('.more')) b.hidden = true;
     go.onclick = () => location.reload();
     capture(false);
@@ -178,8 +190,8 @@ var Module = (() => {
       if (p < 1) return;
       ready = true;
       $('bar').hidden = true;
-      note.textContent = 'A city, a harbour, a green valley, an industrial district and a military base, made of parts that hold each other up. Knock them out, blow them up or cut them, and watch what falls. Then rebuild it all.';
-      go.disabled = false; go.textContent = 'Play';
+      note.textContent = 'A whole city, a harbour, a valley and a military base. Every building stands because its parts hold it up. Take some away and see what falls.';
+      go.disabled = false; go.lastElementChild.textContent = 'Play';
       for (const b of document.querySelectorAll('.more')) b.hidden = b === wide && !document.fullscreenEnabled;
     },
     print: t => console.log(t), printErr: t => console.warn(t),

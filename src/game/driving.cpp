@@ -16,7 +16,7 @@ glm::quat facing(glm::vec3 dir) { return glm::rotation(kForward, glm::normalize(
 
 ObjectId App::ownVehicle(const Grabber::Aim& now) const {
     if (const auto hit = pick(*physics_, now, 7))      // a boat lies lower than the quay, so it can be reached from further
-        if (const ObjectId f = garage_->frameOf(hit->object); f != kNoObject && glm::distance(hit->point, now.eye) < (std::string_view(physics_->objects()[f].desc.name) == "Boat" ? 7.0f : 4.6f)) return f;
+        if (const ObjectId f = garage_->frameOf(hit->object); f != kNoObject && glm::distance(hit->point, now.eye) < (std::string_view(physics_->objects()[f].desc.name) == "Boat" ? 7.0f : Grabber::kReach)) return f;
     return kNoObject;
 }
 

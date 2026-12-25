@@ -2,7 +2,7 @@
 if(FONT)
   file(READ "${FONT}" hex HEX)
   string(REGEX REPLACE "(..)" "0x\\1," words "${hex}")
-  file(WRITE "${OUT}" "#pragma once\ninline constexpr unsigned char font_ttf[] = {${words}};\n")
+  file(WRITE "${OUT}" "#pragma once\ninline constexpr unsigned char ${NAME}[] = {${words}};\n")
 else()
   set(all "#pragma once\n")
   file(GLOB files "${DIR}/*.glsl" "${DIR}/*.vert" "${DIR}/*.frag")

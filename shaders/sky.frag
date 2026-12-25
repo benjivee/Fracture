@@ -6,9 +6,10 @@ void main() {
     c += F.sunColor.rgb * smoothstep(0.99994, 0.99997, dot(d, F.sun.xyz)) * 60.0 * step(0.0, d.y);
     c += vec3(0.7, 0.8, 1.0) * F.weather.x * (0.5 + 0.5 * texture(noiseTex, d.xz / (abs(d.y) + 0.2) * 0.2).r);
     // The country and the sea beyond the map, seen from the air. They lie a little below the ground of the map and are never reached.
+    if (Pi.x > 0) d = vec3(0.0, -1.0, 0.0);                      // a map: every point is seen from straight above
     if (d.y < -0.0005) {
         float t = (max(F.cam.y, 1.0) + 3.0) / -d.y;
-        vec3 p = F.cam.xyz + d * t;
+        vec3 p = Pi.x > 0 ? worldFromDepth(vUV, 0.999) : F.cam.xyz + d * t;
         vec3 above = textureLod(skyTex, skyUV(vec3(0.0, 1.0, 0.0)), 5.0).rgb, light = F.sunColor.rgb * max(F.sun.y, 0.0) / PI + above;
         vec3 far = textureLod(skyTex, skyUV(normalize(vec3(d.x, abs(d.y) * 0.3 + 0.04, d.z))), 2.5).rgb;
         float shore = p.z - 170.0 - 30.0 * (texture(noiseTex, p.xx * 0.0009).r - 0.5) * smoothstep(130.0, 300.0, abs(p.x - 219.0));

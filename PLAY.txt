@@ -1,9 +1,9 @@
-FRACTURE 0.20.0 - The military base
+FRACTURE 0.21.0 - A real map, new menus, and somebody to play
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
-The other buttons there open the map, the challenges and full screen. The game only starts when you choose a place or a challenge; close them and you are back on the home page.
-To leave free play: Tab, "Exit free play, go to the home page". The world waits as you left it until you press Play again.
+The other buttons there open the map, the challenges, the list of keys and full screen. The game only starts when you choose a place or a challenge; close them and you are back on the home page.
+To leave free play: Tab, "Exit to home page". The world waits as you left it until you press Play again.
 Or open the file index.html in Chrome. It is the whole game and also works without internet.
 
 If it runs slowly: Tab, Graphics, Low, and move Sharpness down. Full screen is in the menu.
@@ -12,8 +12,9 @@ SOUND
 Starts when you press Play. Volume and Mute are at the bottom of the menu (Tab). Headphones give the best rumble.
 
 THE MAP
-Press M, or Tab, World, "Open the map". It shows the whole world, where you are, and which buildings are damaged (orange) or mostly gone (red).
-Click a dot, a building or any free spot and you are there. Blue dots are indoors: a bank, a hospital, a lift, an office, hotel rooms.
+Press M, or Tab, Map. It is the world itself, seen from above as it is right now, with the holes you made. Damaged buildings have an orange frame, those mostly gone a red one.
+Every place has an icon. Point at one, or at a building, and a picture on the left shows what it looks like there.
+Click an icon, a building or any free spot and you are there. Purple icons are indoors: a bank, a hospital, a lift, an office, hotel rooms.
 Scroll or + and - zoom, dragging moves the map. By keyboard: arrows or W A S D choose a place, Enter goes there. M closes it.
 In a challenge the map only shows the way. Travelling belongs to free play.
 
@@ -57,13 +58,13 @@ Green Valley, north of the city: a farm with silos, barns and greenhouses, a win
 bridges, a forest with a cabin, and a village with a church. Its bell has a green button.
 RECORDING AND REPLAYS
 Press Q and click Start recording. Everything from then on is kept: walking, driving, every collapse, also when you rebuild in between.
-Press Q and click Stop recording. Its button appears below: click it to watch, or press Y later. The last three recordings are kept until you close the page.
+Press Q and click Stop recording. It appears on the page Recordings: click it to watch, or press Y later. The last three recordings are kept until you close the page.
 There is room for about an hour of quiet play, or several minutes of the biggest collapses. A red light at the top shows how long it runs, and how full it is once it is half full.
 Also kept without asking: the last minute (Y), and the biggest collapse, from what set it off until the rubble lies still. Both are on Q.
 While watching: F pauses. Z and X go back and forward. T changes the speed. R plays it again. B shows the next clip. Q leaves.
 C changes the camera: it circles what breaks, it flies (W A S D, Space up, V down, Shift faster), or it looks through your eyes. Scroll to get nearer while it circles.
 DISASTERS (free play)
-Press Q and click one, in the row DISASTERS. They are also on Tab, World, with a slider for their strength.
+Press Q, Disasters, and click one. They are also on Tab, World, with a slider for their strength.
 - Tornado: touches down beside the spot you look at and goes from building to building for a minute. It picks up cars, and you if you get close.
 - Earthquake: shakes everything within about 100 metres of you for a quarter of a minute.
 - Meteor: comes down where you look, straight through the roof. Look up!
@@ -100,7 +101,7 @@ T .................. slow motion     Hold G .. rebuild everything, or start the 
 Tab or Esc ......... menu            H ....... show FPS
 
 VEHICLES (free play)
-Look at a car and press E to get in, E again to get out. Q has a button for each of eight vehicles: you start in the seat.
+Look at a car and press E to get in, E again to get out. Q, Vehicles, has a button for each of eight: you start in the seat.
 Four stand at the city gate: racer, ram truck, bulldozer, rocket truck.
 W A S D ............ drive           Shift ... more speed        Space ... brake
 Click or F ......... rockets (rocket truck)
@@ -124,7 +125,7 @@ Five of them, with up to three stars each. Press J, choose one, press Enter.
 - Awards come by themselves while you play. Stars, awards and golden gears are kept in this browser.
 
 DOWNTOWN
-Walk or drive east along the main street, or press Tab, World and pick a place.
+Walk or drive east along the main street, or press M and pick a place.
 Skyscrapers: Meridian tower (144 m, the tallest), Twin towers, Crown building, Grand hotel, a tower under construction with its crane.
 Public buildings: hospital, school with a gym, police station, fire station, train station, shopping mall, cinema, stadium.
 All of them can be knocked down and rebuilt. Police cars, ambulances, fire trucks and buses are parked there: press E to drive one.
@@ -155,10 +156,10 @@ TRY THIS
 - Throw a nitro can into a shop and shoot it with the rifle.
 - Call an air strike on a tower, then press T.
 - M, Skyline tower: put charges on the ground-floor columns, step back, press R.
-- Tab, World, Petrol station: one charge on a pump sets off all four.
+- M, Petrol station: one charge on a pump sets off all four.
 - Lift a parked car with the gravity gun and throw it at a shop.
 - Climb the footbridge over the main street for the view.
-- Tab, World takes you straight to any building, or rebuilds just one of them.
+- Tab, World rebuilds just one building, if you like. M takes you straight to any of them.
 - Shoot a red fuel drum at the factory with the gravity gun.
 - Hold F or click with the repair gun on a ruin and watch it go back up.
 - Look at a building with the scanner, knock out a column, and see where the load goes.

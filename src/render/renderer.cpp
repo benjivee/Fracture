@@ -336,6 +336,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     proj[2][2] = -(kFar + kNear) / (kFar - kNear);
     proj[2][3] = -1;
     proj[3][2] = -2 * kFar * kNear / (kFar - kNear);
+    if (v.over > 0) proj = glm::ortho(-v.over * aspect, v.over * aspect, -v.over, v.over, kNear, kFar);
     // Clouds take the sunlight and give back a grey, even light from above. The sky itself is painted anew in small steps.
     const FrameView::Sky& sky = v.sky;
     const float closed = glm::smoothstep(0.25f, 0.95f, sky.cover), sunny = 1 - 0.93f * closed;
@@ -373,6 +374,18 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     const float tx = std::tan(v.fovY * 0.5f) * aspect, ty = std::tan(v.fovY * 0.5f);
     bool fresh[kMaps];
     for (int c = 0; c < kCascades; ++c) {
+        if (v.over > 0) {                                  // one map for all of it, whatever its height
+            const float radius = v.over * std::sqrt(1 + aspect * aspect) + 4;
+            fresh[c] = c == 0;
+            const glm::vec3 lc = glm::vec3(glm::lookAt(v.sunDir, glm::vec3(0), glm::vec3(0, 1, 0)) * glm::vec4(v.camPos.x, 0, v.camPos.z, 1));
+            cascade_[c] = glm::ortho(lc.x - radius, lc.x + radius, lc.y - radius, lc.y + radius, -lc.z - radius - 220.0f, -lc.z + radius + 10.0f) * glm::lookAt(v.sunDir, glm::vec3(0), glm::vec3(0, 1, 0));
+            cascadeTexel_[c] = 2 * radius / static_cast<float>(set_.shadowSize);
+            cascadeRadius_[c] = radius;
+            g.shadow[c] = cascade_[c];
+            g.splits[c] = 1e6f;
+            g.texel[c] = cascadeTexel_[c];
+            continue;
+        }
         fresh[c] = frame_ == 0 || c == 0 || (c == 1 ? frame_ % 2 == 0 : frame_ % 4 == 1);
         if (fresh[c]) {
             const float n = c ? ends[c - 1] * 0.88f : 0.05f, e = ends[c] * (c ? 1.06f : 1.0f), k = tx * tx + ty * ty;
@@ -427,7 +440,8 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         return true;
     };
     // Too small to cover a pixel.
-    auto seen = [&](const DrawItem& d) { return glm::length(d.size) * focal * static_cast<float>(rh_) * 0.5f > 0.9f * glm::distance(d.pos, v.camPos); };
+    const float dot = v.over > 0 ? static_cast<float>(rh_) * 0.5f / v.over : 0;                  // pixels per metre from above
+    auto seen = [&](const DrawItem& d) { if (dot > 0) return glm::length(d.size) * dot > 0.9f; return glm::length(d.size) * focal * static_cast<float>(rh_) * 0.5f > 0.9f * glm::distance(d.pos, v.camPos); };
     // Does it throw a shadow into this map? Anything on the way to the sun counts.
     auto shades = [&](const DrawItem& d, int c) {
         const glm::vec4 q = cascade_[c] * glm::vec4(d.pos, 1);
@@ -458,7 +472,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
             for (int far = 0; far < 2; ++far) {
                 const int first = static_cast<int>(out.size());
                 for (auto& [near, d] : list) {
-                    const bool flat = m == static_cast<size_t>(MeshId::Box) && (!picture || d->bevel * focal * static_cast<float>(rh_) * 0.5f < 0.7f * near);
+                    const bool flat = m == static_cast<size_t>(MeshId::Box) && (!picture || dot > 0 || d->bevel * focal * static_cast<float>(rh_) * 0.5f < 0.7f * near);
                     if (flat == (far == 1) && out.size() < kMaxItems) write(*d, flat);
                 }
                 const int count = static_cast<int>(out.size()) - first;
@@ -534,7 +548,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     drawBatches(solid);
     glDepthMask(GL_FALSE);
     glDisable(GL_CULL_FACE);
-    pass(pSky_, msFbo_ ? msFbo_ : hdr_.fbo, rw_, rh_);         // at the far plane, only where nothing else is
+    pass(pSky_, msFbo_ ? msFbo_ : hdr_.fbo, rw_, rh_, {v.over > 0, 0, 0, 0});         // at the far plane, only where nothing else is
     if (!glass.empty()) {
         glEnable(GL_CULL_FACE);
         glEnable(GL_BLEND);
@@ -587,9 +601,41 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         glDisable(GL_BLEND);
     }
     bind(Src, GL_TEXTURE_2D, noise_);
-    pass(pFinal_, 0, width, height);
+    pass(pFinal_, into_ ? into_->fbo : 0, width, height, {into_ ? 1 : 0, 0, 0, 0});
+    if (into_) { frame_ = 0; return; }
     glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(Scratch));       // the interface may bind its own textures here
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     ++frame_;
+}
+
+void Renderer::picture(Picture& into, const FrameView& v, const std::vector<DrawItem>& items, int width, int height) {
+    if (into.w != width || into.h != height) {
+        glDeleteTextures(1, &into.tex);
+        glDeleteFramebuffers(1, &into.fbo);
+        const Target t = target(width, height, GL_RGBA8, 4);
+        into = {t.tex, t.fbo, width, height};
+    }
+    const GraphicsSettings mine = set_;
+    set_.ambientOcclusion = false;
+    set_.renderScale = 1.4f;                                  // drawn larger, then shrunk: clean edges
+    set_.bloom = 0;
+    set_.brightness = 1;
+    into_ = &into;
+    frame_ = 0;                                               // all its shadows are its own
+    draw(v, items, {}, width, height);
+    into_ = nullptr;
+    set_ = mine;
+    bind(Scratch, GL_TEXTURE_2D, into.tex);
+    glGenerateMipmap(GL_TEXTURE_2D);
+}
+
+void Renderer::page(int width, int height) {
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, width, height);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(0.035f, 0.047f, 0.059f, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(Scratch));
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
 } // namespace fr

@@ -56,15 +56,19 @@ public:
     std::string state() const;                   // JSON, read by the browser tests
 
 private:
+    enum class Pick { Tools, Vehicles, Disasters, Objects, Recordings };
     enum class Page { Tools, Spawn, Physics, Graphics, World, Controls };
     void frame(float dt, const Input& in);
     Input readInput(float dt);
     void adapt();
-    void collect(std::vector<DrawItem>& out, float alpha) const;
+    void collect(std::vector<DrawItem>& out, float alpha, const Camera* eye = nullptr, bool all = false) const;     // eye: for a picture from there; all: also what it cannot see
     void drawTool(std::vector<DrawItem>& out, const Camera& cam) const;
-    void drawAvatar(std::vector<DrawItem>& out, const Walker& w) const;
+    void drawAvatar(std::vector<DrawItem>& out, const Walker& w, const glm::vec3* grip = nullptr) const;     // grip: where the tool in the right hand is
+    std::pair<glm::vec3, glm::quat> toolHand() const;     // in third person
+    bool bare_ = false;       // no words on the screen, for pictures
     Grabber::Aim aim(float alpha) const;
-    glm::vec3 sunDirection() const;
+    static glm::vec3 sunAt(float hour);
+    glm::vec3 sunDirection() const { return sunAt(hour_); }
     void reset();
     void say(std::string text);
     void load();
@@ -147,6 +151,7 @@ private:
     void openMap();                                          // the big one (map.cpp)
     void drawWorldMap();
     void mapKey(const std::string& code);
+    void mapPictures();                                      // the world from above, a piece a frame, and the chosen place
     void travel(const District::Place& p);
     std::string mapState() const;                            // for the browser tests
     void drawTools();
@@ -185,7 +190,7 @@ private:
     size_t meteors_ = 0;
     size_t clouds_ = 0;
     float nextShot_ = 0;                         // of the gun of a vehicle, on the clock of the game
-    std::array<glm::ivec2, 5> disasterAt_{};     // where the buttons are, for the browser tests
+    Pick pick_ = Pick::Tools;                    // the page of the Q screen
     Recorder recorder_;
     std::optional<Playback> show_;               // the replay on the screen
     Effects shown_;                              // its dust and flames
@@ -200,7 +205,6 @@ private:
     glm::vec2 orbit_{0}, showTurn_{0};           // yaw and pitch: of the circling camera round its middle, and of where it looks
     glm::vec3 flight_{0};
     float away_ = 40, lift_ = 0, showGloom_ = 0;
-    std::array<glm::ivec2, 6> replayAt_{};       // where its buttons are, for the browser tests
     std::unique_ptr<Water> water_;
     std::vector<Water::Splash> splashes_;       // to be heard
     float stroke_ = 0;
@@ -238,6 +242,13 @@ private:
     glm::vec2 mapMid_{0}, mapMouse_{-1}, mapHold_{-9}, mapHeld_{0};      // mapHeld_: the spot in the world that stays under the pointer, at mapHold_, while zooming
     int mapPick_ = -1;                                       // the place chosen with the keys, or under the pointer
     std::vector<glm::vec2> mapPins_;                         // where they are drawn, on the screen
+    static constexpr glm::ivec2 kPieces{5, 4};
+    std::array<Picture, 20> mapPieces_{};                    // the world from above
+    int mapFresh_ = 0;                                       // how many of them show the world as it is now
+    std::vector<DrawItem> mapItems_;
+    Picture mapShot_;                                        // the place that is pointed at
+    std::string mapShotOf_, mapShotWanted_;
+    Camera mapShotFrom_;
     glm::vec4 mapView_{0};                                   // world x and z at the left top, pixels per metre
     Tab boardTab_ = Tab::Challenges;
     std::string chosen_ = "sixty";               // the challenge shown on the board

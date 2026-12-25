@@ -1,5 +1,5 @@
 // The challenges with real keys: the board, one started, played, won and saved, one lost, leaving, and old saves.
-import {open,ready} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms)); let bad=0;
+import {open,ready,press as ui} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms)); let bad=0;
 const {b,g}=await open(undefined,1366,768); g.removeAllListeners('console'); await ready(g);
 const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
 const ok=(v,what,more='')=>{console.log(v?'ok  ':'FAIL',what,more); if(!v) bad++;};
@@ -19,7 +19,7 @@ await key('r'); c=await until(c=>c.challengeState>=4,90000); ok(c.challengeState
 await key('Escape'); c=await st(); ok(!c.menu&&c.challengeState===0,'Esc goes back to free play'); await key('z'); c=await st(); ok(c.spawned===1,'spawning works again');
 await key('q'); await g.screenshot({path:'c3.png'}); await key('q'); await key('j'); await key('ArrowUp'); await key('ArrowUp'); await key('Enter'); c=await until(c=>c.challengeState===1); ok(c.challenge==='sixty','another one from the board',c.challenge);
 await key('2'); await key('f'); c=await until(c=>c.challengeTime>3,60000); ok(c.challengeState===2&&c.challengeTime>3,'its clock runs after the first swing',c.challengeTime.toFixed(1)+'s');
-await key('q'); await g.screenshot({path:'c4.png'}); await key('q'); await key('Tab'); await click(246,625); c=await st(); ok(c.board===1,'the menu has the board too'); for(let i=0;i<5;i++) await key('ArrowDown',150,350); await key('Enter'); c=await until(c=>c.challenge==='rebuild'&&c.challengeState===1); ok(c.challenge==='rebuild'&&c.tool===5,'Master builder starts with the repair gun',c.tool);
+await key('q'); await g.screenshot({path:'c4.png'}); await key('q'); await key('Tab'); await ui(g,'Challenges'); c=await st(); ok(c.board===1,'the menu has the board too'); for(let i=0;i<5;i++) await key('ArrowDown',150,350); await key('Enter'); c=await until(c=>c.challenge==='rebuild'&&c.challengeState===1); ok(c.challenge==='rebuild'&&c.tool===5,'Master builder starts with the repair gun',c.tool);
 await turn(Math.atan2(-(57-c.x),-(2-c.z)),.12); await g.keyboard.down('f'); c=await until(c=>c.challengeState>=4,200000); await g.keyboard.up('f'); ok(c.challengeState===4&&c.board===2&&c.stars>2,'and is won by repairing',`${c.done}%, ${c.stars} stars`); await wait(900); await g.screenshot({path:'c5.png'});
 const saved=await g.evaluate(()=>localStorage.getItem('fracture-career')); ok(/challenge rebuild [1-3]/.test(saved)&&!/money|study/.test(saved),'it is saved, without money',saved.replace(/\n/g,', '));
 await g.reload(); await ready(g); const d=await st(); ok(d.stars===c.stars,'and still there after a reload',d.stars);

@@ -1,4 +1,4 @@
-import {open,ready} from './lib.mjs';
+import {open,ready,press as ui} from './lib.mjs';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const {b,g}=await open(undefined,1100,768); let bad=0;
 await ready(g); await g.evaluate(l=>localStorage.setItem('fracture-settings',`render_scale ${l}\nauto_scale 0\n`),process.argv[2]==='speed'?0.8:0.4); await g.reload(); await ready(g); await g.click('#go'); await wait(500);
@@ -9,8 +9,8 @@ const go=async n=>{ await g.evaluate(n=>{Module.ccall('fr_scene',null,['string']
 const click=async(x,y)=>{ await g.mouse.move(x,y,{steps:3}); await wait(400); await g.mouse.down(); await wait(300); await g.mouse.up(); await wait(600); };
 if(process.argv[2]!=='speed'){
 let s=await st(); check('the first day starts clear, and the weather may change',s.weather==='Clear'&&s.weatherChanges===1,s.weather);
-await go('City gate'); await g.keyboard.press('Tab',{delay:200}); await wait(900); await click(350,95); await g.screenshot({path:'w-menu.png'});
-await click(97,521); s=await st(); check('the Storm button',s.weather==='Storm',s.weather);
+await go('City gate'); await g.keyboard.press('Tab',{delay:200}); await wait(900); await ui(g,'World'); await g.screenshot({path:'w-menu.png'});
+await ui(g,'Storm'); s=await st(); check('the Storm button',s.weather==='Storm',s.weather);
 await g.screenshot({path:'w-menu2.png'}); await g.keyboard.press('Tab',{delay:200});
 s=await until(s=>s.rain>0.05,st,60000); check('clouds first, then the rain begins',s.rain>0.05,s.rain);
 await go('Storm@City gate'); let q=await until(s=>s.loops.Rain>0.2,so); check('rain can be heard',q.loops.Rain>0.2,q.loops);

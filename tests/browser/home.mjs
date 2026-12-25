@@ -1,10 +1,10 @@
 // The start screen: every button does what it says.
-import {open,ready} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
+import {open,ready,press as ui} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const {b,g}=await open(undefined,1366,768); let bad=0; g.removeAllListeners('console');
 const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
 const check=(n,ok,...x)=>{ console.log(ok?'ok  ':'FAIL',n,...x.map(v=>typeof v==='string'?v:JSON.stringify(v))); if(!ok) bad++; };
 const until=async(f,ms=20000)=>{ const t=Date.now(); let s; do { s=await st(); if(f(s)) return s; await wait(150);} while(Date.now()-t<ms); return s; };
-const button=async t=>{ for(const h of await g.$$('#start button')) if((await h.evaluate(e=>e.textContent))===t){ await h.click(); return true; } return false; };
+const button=async t=>{ for(const h of await g.$$('#start button')) if((await h.evaluate(e=>e.textContent.trim()))===t){ await h.click(); return true; } return false; };
 const again=async()=>{ await g.reload(); await ready(g); await wait(300); };
 await ready(g); await g.evaluate(()=>localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n')); await again(); await g.screenshot({path:'home.png'});
 const onHome=()=>g.evaluate(()=>{const c=document.getElementById('cover'); return !!c&&c.getClientRects().length>0&&!document.pointerLockElement;}); let s; const text=await g.$eval('#cover',e=>e.innerText); check('nothing about jobs, money or upgrades',!/\bjobs?\b|money|upgrade|research/i.test(text));
@@ -16,7 +16,7 @@ await again(); await button('Challenges'); s=await until(s=>s.board===1); check(
 await again(); await g.focus('[data-open=map]'); await g.keyboard.press('Enter'); s=await until(s=>s.map===1); check('the buttons work from the keyboard',s.map===1); await g.keyboard.press('m',{delay:150}); s=await until(s=>s.home); check('closing the map without a choice goes back to the home page',s.home===1&&await onHome());
 await again(); await g.mouse.click(1000,120); await wait(700); s=await st(); check('a click beside the buttons starts nothing',s.home===1&&await onHome());
 await button('Play'); await until(s=>!s.home); await wait(500); await g.keyboard.down('w'); await wait(1500); await g.keyboard.up('w'); const was=await st(); await g.keyboard.press('Tab',{delay:150}); await until(s=>s.menu); await wait(500); await g.screenshot({path:'home-menu.png'});
-await g.mouse.click(240,708,{delay:200}); s=await until(s=>s.home); check('the menu leads out of free play, to the home page',s.home===1&&await onHome()); await wait(500); await g.screenshot({path:'home-back.png'}); const t0=(await st()).z; await wait(800); check('where the world waits',Math.abs((await st()).z-t0)<1e-3);
+await ui(g,'Exit to home page'); s=await until(s=>s.home); check('the menu leads out of free play, to the home page',s.home===1&&await onHome()); await wait(500); await g.screenshot({path:'home-back.png'}); const t0=(await st()).z; await wait(800); check('where the world waits',Math.abs((await st()).z-t0)<1e-3);
 await button('Play'); s=await until(s=>!s.home&&!s.menu); check('and Play goes on in the same spot',Math.hypot(s.x-was.x,s.z-was.z)<.6&&await g.evaluate(()=>!!document.pointerLockElement));
 const tap=async(d)=>{ await g.keyboard.press('ControlLeft',{delay:d}); await wait(500); return (await st()).crouch; };
 check('a tap on Ctrl crouches',await tap(80)===1); await g.keyboard.down('w'); await wait(500); check('also while walking',(await st()).crouch===1); await g.keyboard.up('w'); check('the next one stands up',await tap(80)===0);

@@ -1,5 +1,5 @@
 // Replays with real keys and clicks: knock something down, watch it again, steer the camera and the time, and go on playing.
-import {open,ready} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
+import {open,ready,press as ui} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const big=process.argv[2], {b,g}=await open(undefined,big?1280:1100,big?720:640); let bad=0; g.removeAllListeners('console');
 await ready(g); await g.evaluate(s=>localStorage.setItem('fracture-settings','render_scale '+s+'\nauto_scale 0\n'),big?1:0.4); await g.reload(); await ready(g); await g.click('#go'); await wait(500);
 const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
@@ -8,7 +8,7 @@ const until=async(f,ms=25000)=>{ const t=Date.now(); let s; do { s=await st(); i
 const shot=n=>g.screenshot({path:n+'.jpg',type:'jpeg',quality:88}), key=async(k,ms=150)=>{ await g.keyboard.press(k,{delay:ms}); await wait(400); };
 const far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 let s,a; await g.evaluate(()=>{Module.ccall('fr_scene',null,['string'],['spot 148 0.2 46 0.35 0.16']); Module._fr_unfreeze();}); await wait(800);
-await key('q'); s=await until(s=>s.disasterAt[4]>0); await g.mouse.click(s.disasterAt[4],s.disasterAt[5],{delay:150});
+await key('q'); await ui(g,'Disasters'); await ui(g,'Meteor');
 s=await until(s=>s.bestLost>0,240000); check('a big collapse is kept',s.bestLost>100,s.bestLost,s.message);
 await key('y'); s=await st(); check('Y shows the collapse again',s.replayBest===1&&s.replay>=0&&s.replayEnd>30,[s.replay,s.replayEnd]); await wait(1500); await shot('r-0');
 a=await st(); await wait(2500); s=await st(); check('it runs, slowly',s.replay>a.replay&&s.replay-a.replay<45,s.replay-a.replay); check('and the camera circles',s.replayView===0&&far(s.replayCam,a.replayCam)>0.2,far(s.replayCam,a.replayCam));
@@ -20,5 +20,5 @@ await key('c'); s=await st(); check('C shows it through your eyes',s.replayView=
 await key('t'); s=await st(); check('T changes the speed',s.replaySpeed===1); await key('b'); s=await st(); check('B shows the other clip',s.showing===-2&&s.replay>=0,s.showing); await wait(800); await shot('r-4');
 await key('t'); await key('t'); s=await until(s=>s.replay>=s.replayEnd,90000); check('it runs to its end',s.replay>=s.replayEnd,s.replay); await shot('r-5'); await key('r'); s=await st(); check('R plays it again',s.replay<s.replayEnd-30,s.replay);
 await key('q'); s=await st(); check('Q leaves it',s.replay<0&&s.menu===0); a=s; await g.keyboard.down('s'); await wait(2000); await g.keyboard.up('s'); s=await st(); check('and the game goes on',Math.hypot(s.x-a.x,s.z-a.z)>0.5);
-await g.keyboard.down('g'); await until(s=>s.gone<a.gone-50,20000); await g.keyboard.up('g'); await key('q'); await wait(500); s=await st(); await shot('r-6'); await g.mouse.click(s.replayAt[2],s.replayAt[3],{delay:150}); await wait(800); s=await st(); check('after a rebuild the picker still shows the biggest one',s.replay>=0&&s.replayBest===1&&s.menu===0,s.replay); await key('Tab'); s=await st(); check('Tab leaves it too',s.replay<0);
+await g.keyboard.down('g'); await until(s=>s.gone<a.gone-50,20000); await g.keyboard.up('g'); await key('q'); await wait(500); await ui(g,'Recordings'); await shot('r-6'); await ui(g,'Biggest collapse'); await wait(800); s=await st(); check('after a rebuild the picker still shows the biggest one',s.replay>=0&&s.replayBest===1&&s.menu===0,s.replay); await key('Tab'); s=await st(); check('Tab leaves it too',s.replay<0);
 await b.close(); console.log(bad?bad+' failed':'all passed'); process.exit(bad?1:0);

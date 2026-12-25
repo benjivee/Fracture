@@ -29,7 +29,10 @@ struct FrameView {
     glm::vec3 sunDir{0, 1, 0};
     float time = 0;
     struct Sky { float cover = 0, dark = 0, fog = 0, rain = 0, snow = 0, wet = 0, white = 0, flash = 0; glm::vec3 wind{0}; } sky;     // the weather
+    float over = 0;           // when not 0: from straight above without perspective, this many metres from the middle to the upper edge
 };
+
+struct Picture { GLuint tex = 0, fbo = 0; int w = 0, h = 0; };                 // the world drawn into a texture, for the map
 
 struct FrameStats { int drawn = 0, total = 0; };
 
@@ -39,6 +42,8 @@ public:
     float prepare();                                       // does a little start-up work; 1 when ready
     void apply(const GraphicsSettings& s) { set_ = s; }
     void draw(const FrameView& view, const std::vector<DrawItem>& items, const std::vector<Dust>& dust, int width, int height);  // after ImGui::Render()
+    void picture(Picture& into, const FrameView& view, const std::vector<DrawItem>& items, int width, int height);
+    void page(int width, int height);                      // only the interface, when it covers the whole world
     const std::string& gpuName() const { return gpu_; }
     int maxMsaa() const { return maxMsaa_; }
     FrameStats stats() const { return stats_; }
@@ -76,5 +81,6 @@ private:
     float exposure_ = 0.2f;
     bool skyDirty_ = true, rained_ = false;
     FrameStats stats_;
+    const Picture* into_ = nullptr;              // where draw() leaves the picture; the page when null
 };
 } // namespace fr

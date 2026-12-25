@@ -1,8 +1,10 @@
 #include "font_ttf.h"
+#include "icons_ttf.h"
 #include "game/app.h"
 #include "game/look.h"
 #include "platform/web.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <imgui.h>
 
@@ -15,6 +17,14 @@ std::string mass(float kg) {
     else std::snprintf(b, sizeof b, "%.1f kg", kg);
     return b;
 }
+// A slider that shows how far it is, not only where its handle stands.
+bool bar(const char* id, float* v, float lo, float hi, const char* fmt, ImGuiSliderFlags f = 0) {
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const float w = ImGui::CalcItemWidth(), h = ImGui::GetFrameHeight();
+    const float at = f & ImGuiSliderFlags_Logarithmic ? std::log(*v / lo) / std::log(hi / lo) : (*v - lo) / (hi - lo);
+    ImGui::GetWindowDrawList()->AddRectFilled(a, {a.x + 10 + (w - 20) * std::clamp(at, 0.0f, 1.0f), a.y + h}, col(kAccent, 0.30f), 8, ImDrawFlags_RoundCornersLeft);
+    return ImGui::SliderFloat(id, v, lo, hi, fmt, f | ImGuiSliderFlags_AlwaysClamp);
+}
 void slider(const char* label, float* v, float lo, float hi, const char* fmt, float standard, ImGuiSliderFlags f = 0) {
     ImGui::PushID(label);
     ImGui::TextUnformatted(label);
@@ -24,9 +34,31 @@ void slider(const char* label, float* v, float lo, float hi, const char* fmt, fl
     if (ImGui::SmallButton("Default")) *v = standard;
     ImGui::EndDisabled();
     ImGui::SetNextItemWidth(-kGutter);
-    ImGui::SliderFloat("##v", v, lo, hi, fmt, f | ImGuiSliderFlags_AlwaysClamp);
+    bar("##v", v, lo, hi, fmt, f);
     ImGui::PopID();
 }
+const char* pictureOf(Tool t) {
+    static constexpr const char* list[] = {icon::kHand, icon::kMagnet, icon::kHammer, icon::kBomb, icon::kScissors, icon::kWrench, icon::kScanEye, icon::kToyBrick,
+                                           icon::kFishingHook, icon::kZap, icon::kDrill, icon::kLaser, icon::kSparkles, icon::kCrosshair, icon::kDisc3, icon::kCircle, icon::kGrape,
+                                           icon::kRocket, icon::kTimer, icon::kFuel, icon::kPlane, icon::kFlame, icon::kFireExtinguisher};
+    static_assert(std::size(list) == kToolCount);
+    return list[static_cast<int>(t)];
+}
+const char* pictureOf(VehicleKind k) {
+    switch (k) {
+    case VehicleKind::Bulldozer: return icon::kTractor;
+    case VehicleKind::RocketTruck: return icon::kRocket;
+    case VehicleKind::Crane: return icon::kConstruction;
+    case VehicleKind::Tank: return icon::kTarget;
+    case VehicleKind::Helicopter: return icon::kHelicopter;
+    case VehicleKind::RamTruck: return icon::kTruck;
+    case VehicleKind::Racer: return icon::kGauge;
+    default: return icon::kCar;
+    }
+}
+constexpr const char* kDisasterPictures[] = {icon::kTornado, icon::kActivity, icon::kFlame, icon::kSparkles};
+constexpr const char* kDisasterWords[] = {"Goes from building to building for a minute", "Shakes everything around you", "One big one, where you look", "Twelve small ones around that spot"};
+constexpr const char* kWeatherPictures[] = {icon::kSun, icon::kCloud, icon::kCloudRain, icon::kCloudLightning, icon::kCloudFog, icon::kSnowflake};
 } // namespace
 
 void App::styleUi() {
@@ -34,15 +66,20 @@ void App::styleUi() {
     ImFontConfig fc;
     fc.FontDataOwnedByAtlas = false;
     font_ = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(font_ttf), sizeof font_ttf, 17.0f, &fc);
+    fc.MergeMode = true;                                      // the pictures are letters of the same font
+    fc.GlyphOffset = {0, 0};
+    io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(icons_ttf), sizeof icons_ttf, 17.0f, &fc);
     ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowPadding = {22, 18};
+    s.WindowPadding = {20, 18};
     s.FramePadding = {12, 8};
     s.ItemSpacing = {8, 9};
-    s.WindowRounding = 10;
-    s.FrameRounding = 6;
-    s.GrabRounding = 5;
+    s.WindowRounding = 14;
+    s.ChildRounding = 10;
+    s.FrameRounding = 8;
+    s.GrabRounding = 6;
+    s.ScrollbarRounding = 5;
     s.GrabMinSize = 16;
-    s.WindowBorderSize = 1;
+    s.WindowBorderSize = s.FrameBorderSize = 1;
     s.ScrollbarSize = 10;
     ImVec4* c = s.Colors;
     c[ImGuiCol_Text] = kInk;
@@ -52,6 +89,10 @@ void App::styleUi() {
     c[ImGuiCol_FrameBg] = c[ImGuiCol_Button] = kField;
     c[ImGuiCol_FrameBgHovered] = c[ImGuiCol_ButtonHovered] = kFieldHot;
     c[ImGuiCol_FrameBgActive] = c[ImGuiCol_ButtonActive] = {1, 1, 1, 0.18f};
+    c[ImGuiCol_ScrollbarBg] = {0, 0, 0, 0};
+    c[ImGuiCol_ScrollbarGrab] = {1, 1, 1, 0.14f};
+    c[ImGuiCol_ScrollbarGrabHovered] = c[ImGuiCol_ScrollbarGrabActive] = {1, 1, 1, 0.28f};
+    c[ImGuiCol_NavCursor] = kInk;
     c[ImGuiCol_SliderGrab] = c[ImGuiCol_SliderGrabActive] = c[ImGuiCol_CheckMark] = kAccent;
 }
 
@@ -130,6 +171,7 @@ void App::keyList(const char* keys, float low) {
 }
 
 void App::drawHud(float) {
+    if (bare_ && !menu_) return;
     ImDrawList* d = ImGui::GetBackgroundDrawList();
     const ImVec2 sz = ImGui::GetIO().DisplaySize, mid(sz.x * 0.5f, sz.y * 0.5f);
     const float line = 17;
@@ -226,7 +268,7 @@ void App::drawHud(float) {
         if (slow_) centred(d, font_, 16, {mid.x, work_.active() ? 146.0f : 24.0f}, col(kAccent), "SLOW MOTION");
     }
     if (!menu_) drawRecording(work_.active() ? 172.0f : 50.0f);
-    if (user_.showStats) {
+    if (user_.showStats && !menu_) {
         char b[240];
         const FrameStats st = renderer_->stats();
         std::snprintf(b, sizeof b, "%.0f FPS\n%.1f ms slowest frame\n%.2f ms physics\n%d moving, %d spawned\n%d of %d drawn", static_cast<double>(fps_), static_cast<double>(worst_),
@@ -241,109 +283,119 @@ void App::drawHud(float) {
 // The quick picker, on Q: everything that is chosen often, on one screen and one click away.
 void App::disasterButtons(float full) {
     constexpr int n = static_cast<int>(Disasters::Kind::Count);
-    const float w = (full - 8.0f * n) / (n + 1);
-    auto note = [&](int i) { const ImVec2 p = ImGui::GetCursorScreenPos(); disasterAt_[static_cast<size_t>(i)] = {static_cast<int>(p.x + w * 0.5f), static_cast<int>(p.y + 14)}; };
+    const int across = full > 620 ? 2 : 1;
+    const float w = (full - 10.0f * static_cast<float>(across - 1)) / static_cast<float>(across);
     for (int i = 0; i < n; ++i) {
-        if (i) ImGui::SameLine(0, 8);
-        note(i);
-        if (choice(Disasters::kNames[i], false, {w, 0})) { setMenu(false); startDisaster(static_cast<Disasters::Kind>(i)); }
+        if (i % across) ImGui::SameLine(0, 10);
+        if (card(kDisasterPictures[i], Disasters::kNames[i], kDisasterWords[i], {w, 76}, false, {1.0f, 0.42f, 0.30f, 1})) { setMenu(false); startDisaster(static_cast<Disasters::Kind>(i)); }
     }
-    ImGui::SameLine(0, 8);
-    note(n);
     ImGui::BeginDisabled(!disasters_->active());
-    if (choice("Stop it", false, {w, 0})) { disasters_->stop(); setMenu(false); say("It is dying down"); }
+    if (button(icon::kX, "Stop it", {full, 0})) { disasters_->stop(); setMenu(false); say("It is dying down"); }
     ImGui::EndDisabled();
 }
 
+// One screen with a few pages. The page that was open last comes back, and what is needed quickly sits below all of them.
 void App::drawPicker() {
-    const ImVec2 sz = ImGui::GetIO().DisplaySize;
-    ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, sz, IM_COL32(4, 6, 9, 90));
-    ImGui::SetNextWindowPos({sz.x * 0.5f, sz.y * 0.5f}, 0, {0.5f, 0.5f});
-    ImGui::SetNextWindowSize({std::min(960.0f, sz.x - 24), 0});
-    ImGui::SetNextWindowSizeConstraints({0, 0}, {sz.x, sz.y - 16});
-    ImGui::Begin("picker", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
-    const float full = ImGui::GetContentRegionAvail().x, cells = full < 800 ? 5.0f : 10.0f, quarter = (full - 8 * (cells - 1)) / cells;
-    auto row = [&](int i) { if (i % static_cast<int>(cells)) ImGui::SameLine(0, 8); };
-    if (work_.active()) drawChallengePicker(full);
-    else {
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 13});
-        if (choice(("Challenges and awards      " + std::to_string(career_.stars()) + " stars").c_str(), false, {full, 0})) openBoard(Board::List);
-        ImGui::PopStyleVar();
-        ImGui::Dummy({0, 2});
+    openScreen("picker", {1000, 640});
+    const float full = ImGui::GetContentRegionAvail().x;
+    const bool challenge = work_.active();
+    if (challenge) drawChallengePicker(full);
+    struct Page { Pick at; const char *picture, *name; };
+    std::vector<Page> pages{{Pick::Tools, icon::kHammer, "Tools"}};
+    if (!challenge) for (Page p : {Page{Pick::Vehicles, icon::kCar, "Vehicles"}, {Pick::Disasters, icon::kTornado, "Disasters"}, {Pick::Objects, icon::kBox, "Objects"}}) pages.push_back(p);
+    pages.push_back({Pick::Recordings, icon::kVideo, "Recordings"});
+    if (challenge && pick_ != Pick::Recordings) pick_ = Pick::Tools;
+    const float tab = (full - 8 * static_cast<float>(pages.size() - 1)) / static_cast<float>(pages.size());
+    for (size_t i = 0; i < pages.size(); ++i) {
+        if (i) ImGui::SameLine(0, 8);
+        if (button(pages[i].picture, pages[i].name, {tab, 42}, {.on = pick_ == pages[i].at})) pick_ = pages[i].at;
     }
-    const auto& sets = toolSets();
-    const int columns = full < 800 ? 3 : static_cast<int>(sets.size());      // two rows of sets on a small window
-    const float cell = (full - 8 * static_cast<float>(columns - 1)) / static_cast<float>(columns);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {4, 8});
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8, 6});
-    const float left = ImGui::GetCursorPosX();
-    float top = ImGui::GetCursorPosY(), bottom = top;
-    for (int s = 0; s < static_cast<int>(sets.size()); ++s) {
-        if (s && s % columns == 0) top = bottom;
-        ImGui::SetCursorPos({left + static_cast<float>(s % columns) * (cell + 8), top});
-        ImGui::BeginGroup();
-        ImGui::TextColored(setOf(tool_) == s ? kAccent : kQuiet, "%d  %s", s + 1, sets[static_cast<size_t>(s)].name);
-        for (Tool t : sets[static_cast<size_t>(s)].tools) {
-            ImGui::BeginDisabled(!work_.allows(t));
-            if (choice(info(t).name, tool_ == t, {cell, 0})) {
-                take(t);
-                if (tool_ != Tool::Build) setMenu(false);     // the builder still needs a piece
+    ImGui::Dummy({0, 2});
+    ImGui::BeginChild("pick", {0, -54});
+    const float wide = ImGui::GetContentRegionAvail().x - kGutter;
+    auto grid = [&](int i, int across) { if (i % across) ImGui::SameLine(0, 8); return (wide - 8 * static_cast<float>(across - 1)) / static_cast<float>(across); };
+    if (pick_ == Pick::Tools) {
+        const auto& sets = toolSets();
+        const int columns = wide < 780 ? 3 : static_cast<int>(sets.size());                       // two rows of sets on a small window
+        const float cell = (wide - 10 * static_cast<float>(columns - 1)) / static_cast<float>(columns), left = ImGui::GetCursorPosX();
+        float top = ImGui::GetCursorPosY(), bottom = top;
+        for (int s = 0; s < static_cast<int>(sets.size()); ++s) {
+            if (s && s % columns == 0) top = bottom + 8;
+            ImGui::SetCursorPos({left + static_cast<float>(s % columns) * (cell + 10), top});
+            ImGui::BeginGroup();
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            ImDrawList* d = ImGui::GetWindowDrawList();
+            const bool here = setOf(tool_) == s;
+            d->AddRectFilled(p, {p.x + 22, p.y + 22}, here ? col(kAccent) : col(kInk, 0.12f), 6);
+            centred(d, font_, 14, {p.x + 11, p.y + 4}, here ? col(kOnAccent) : col(kInk), std::to_string(s + 1));
+            d->AddText(font_, 16, {p.x + 31, p.y + 3}, here ? col(kInk) : col(kQuiet), sets[static_cast<size_t>(s)].name);
+            ImGui::Dummy({cell, 24});
+            for (Tool t : sets[static_cast<size_t>(s)].tools) {
+                ImGui::BeginDisabled(!work_.allows(t));
+                if (button(pictureOf(t), info(t).name, {cell, 42}, {.on = tool_ == t, .left = true})) {
+                    take(t);
+                    if (tool_ == Tool::Build) pick_ = Pick::Objects;              // the builder still needs a piece
+                    else setMenu(false);
+                }
+                ImGui::EndDisabled();
             }
-            ImGui::EndDisabled();
+            ImGui::EndGroup();
+            bottom = std::max(bottom, ImGui::GetCursorPosY());
         }
-        ImGui::EndGroup();
-        bottom = std::max(bottom, ImGui::GetCursorPosY());
-    }
-    // The space under the short lists on the right holds the vehicles. A small window gives them rows of their own.
-    if (!work_.active()) {
-        const bool wide = columns == static_cast<int>(sets.size());
-        const float x = left + (wide ? 4 * (cell + 8) : 0), room = wide ? 2 * cell + 8 : full, w = (room - 16) / 3;
-        ImGui::SetCursorPos({x, wide ? top + (bottom - top) * 0.60f : bottom + 6});
-        ImGui::BeginGroup();
-        ImGui::TextColored(kQuiet, "Vehicles: get in a new one");
+        ImGui::SetCursorPos({left, bottom + 6});
+        ImGui::PushTextWrapPos(left + wide);
+        ImGui::TextColored(kInk, "%s", info(tool_).name);
+        ImGui::TextColored(kQuiet, "%s", info(tool_).about);
+        ImGui::PopTextWrapPos();
+        if (!challenge) {
+            ImGui::Dummy({0, 6});
+            if (button(icon::kTrophy, ("Challenges and awards,  " + std::to_string(career_.stars()) + " stars").c_str(), {0, 0})) openBoard(Board::List);
+        }
+    } else if (pick_ == Pick::Vehicles) {
+        ImGui::TextColored(kQuiet, "Pick one and you sit in it. The planes stand at the military base.");
         for (int i = 0; i < static_cast<int>(VehicleKind::Count); ++i) {
-            if (i % 3) ImGui::SameLine(0, 8);
-            const char* name = vehicleModel(static_cast<VehicleKind>(i)).name;
-            if (static_cast<VehicleKind>(i) == VehicleKind::Crane) name = "Crane";   // the full name is wider than the button
-            if (choice(name, false, {w, 0})) { setMenu(false); bring(static_cast<VehicleKind>(i)); }
+            const VehicleModel& m = vehicleModel(static_cast<VehicleKind>(i));
+            const float w = grid(i, wide < 700 ? 1 : 2);
+            if (card(pictureOf(static_cast<VehicleKind>(i)), m.name, m.about, {w, 78})) { setMenu(false); bring(static_cast<VehicleKind>(i)); }
         }
-        ImGui::EndGroup();
-        bottom = std::max(bottom, ImGui::GetCursorPosY());
-    }
-    {                                                        // the replays, under the short lists on the left
-        const bool wide = columns == static_cast<int>(sets.size());
-        ImGui::SetCursorPos({left, wide ? top + (bottom - top) * 0.75f : bottom + 6});
-        ImGui::BeginGroup();
-        ImGui::TextColored(kQuiet, "Record, and watch it again from any side");
-        replayButtons(wide ? 3 * cell + 16 : full);
-        ImGui::EndGroup();
-        bottom = std::max(bottom, ImGui::GetCursorPosY());
-    }
-    ImGui::SetCursorPos({left, bottom});
-    ImGui::PopStyleVar(2);
-    if (!work_.active()) { title("DISASTERS"); disasterButtons(full); }
-    if (work_.active()) {
-    } else if (tool_ == Tool::Build) {
-        title("PIECE TO BUILD");
-        for (int i = 0; i < Builder::Count; ++i) {
-            row(i);
-            if (choice(Builder::kNames[i], builder_->piece == i, {quarter, 0})) builder_->piece = i;
-        }
-    } else {
-        title("OBJECT TO SPAWN");
+        if (button(icon::kPlaneTakeoff, "Go to the runway", {0, 0})) for (const auto& p : district_->places()) if (std::string_view(p.name) == "Runway") { travel(District::Place(p)); break; }
+    } else if (pick_ == Pick::Disasters) {
+        ImGui::TextColored(kQuiet, "They start where you look. Hold G afterwards to rebuild everything.");
+        disasterButtons(wide);
+        slider("Strength", &disasters_->power, 0.3f, 3.0f, "%.1f x", 1.0f);
+    } else if (pick_ == Pick::Objects) {
+        const int across = wide < 700 ? 3 : 5;
+        title("Shape. Z puts one in front of you");
         const auto items = spawnCatalogue();
         for (int i = 0; i < static_cast<int>(items.size()); ++i) {
-            row(i);
-            if (choice(items[static_cast<size_t>(i)].name, item_ == i, {quarter, 0})) item_ = i;
+            const float w = grid(i, across);
+            if (choice(items[static_cast<size_t>(i)].name, item_ == i, {w, 40})) item_ = i;
         }
+        title("Material, for objects and for the builder");
+        for (int i = 0; i < kMaterialCount; ++i) {
+            const float w = grid(i, across - 1);
+            if (choice(material(static_cast<MaterialId>(i)).name, mat_ == i, {w, 40})) mat_ = i;
+        }
+        title("Building piece. Takes the builder in hand");
+        for (int i = 0; i < Builder::Count; ++i) {
+            const float w = grid(i, 4);
+            if (choice(Builder::kNames[i], tool_ == Tool::Build && builder_->piece == i, {w, 40})) { builder_->piece = i; take(Tool::Build); }
+        }
+    } else {
+        ImGui::TextColored(kQuiet, "Record as long as you like, then watch it from any side and at any speed.");
+        replayButtons(wide);
     }
-    if (!work_.active()) title("MATERIAL");
-    if (!work_.active()) for (int i = 0; i < kMaterialCount; ++i) {
-        row(i);
-        if (choice(material(static_cast<MaterialId>(i)).name, mat_ == i, {quarter, 0})) mat_ = i;
+    ImGui::EndChild();
+    if (!menu_ || show_) { ImGui::End(); return; }
+    const float third = (full - 16) / 3;
+    const bool taping = recorder_.taping();
+    if (button(taping ? icon::kSquare : icon::kCircle, taping ? ("Stop recording,  " + clockTime(recorder_.tapeSeconds())).c_str() : "Start recording", {third, 44}, {.on = taping, .tone = {1.0f, 0.36f, 0.30f, 1}})) {
+        if (taping) { const bool kept = recorder_.stopTape(); justTaped_ = kept; pick_ = Pick::Recordings; if (!kept) say("Too short to keep"); } else startRecording();
     }
-    ImGui::Dummy({0, 4});
-    if (choice("Back to the game   (Q)", true, {full, 0})) setMenu(false);
+    ImGui::SameLine(0, 8);
+    if (button(icon::kHistory, "Watch the last minute", {third, 44})) openReplay(kLast);
+    ImGui::SameLine(0, 8);
+    if (button(icon::kPlay, "Back to the game", {third, 44}, {.on = true})) setMenu(false);
     ImGui::End();
 }
 
@@ -352,78 +404,104 @@ void App::drawMenu() {
     if (board_ == Board::Result) { drawResult(); return; }
     if (quick_) { drawPicker(); return; }
     if (map_) { drawWorldMap(); return; }
-    const ImVec2 sz = ImGui::GetIO().DisplaySize;
-    ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, sz, IM_COL32(4, 6, 9, 90));
-    ImGui::SetNextWindowPos({12, 12});
-    ImGui::SetNextWindowSize({std::min(470.0f, sz.x - 24), sz.y - 24});
-    ImGui::Begin("menu", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
-    ImGui::PushFont(font_, 30);
-    ImGui::TextUnformatted("FRACTURE");
-    ImGui::PopFont();
-    ImGui::SameLine();
-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 13);
-    ImGui::TextColored(kQuiet, "%s   The game is paused", FRACTURE_VERSION);
-    ImGui::Dummy({0, 2});
-
-    const std::pair<Page, const char*> pages[] = {{Page::Tools, "Tools"}, {Page::Spawn, "Spawn"}, {Page::Physics, "Physics"}, {Page::Graphics, "Graphics"}, {Page::World, "World"}, {Page::Controls, "Controls"}};
-    const float tab = (ImGui::GetContentRegionAvail().x - 5 * 6) / 6;
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {2, 9});
-    for (int i = 0; i < 6; ++i) {
-        if (i) ImGui::SameLine(0, 6);
-        if (choice(pages[i].second, page_ == pages[i].first, {tab, 0})) page_ = pages[i].first;
-    }
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
+    openScreen("menu", {1060, 700});
     ImGui::PopStyleVar();
+    const ImVec2 size = ImGui::GetWindowSize(), corner = ImGui::GetWindowPos();
+    const bool narrow = size.x < 700;
+    const float rail = narrow ? 64 : 226;
+    ImGui::GetWindowDrawList()->AddRectFilled(corner, {corner.x + rail, corner.y + size.y}, col(kRail), 14, ImDrawFlags_RoundCornersLeft);
+
+    // The rail: where to go, always in the same place.
+    struct Entry { Page page; const char *picture, *name, *about; };
+    static constexpr Entry entries[] = {{Page::Tools, icon::kHammer, "Tools", "What you hold, and how hard it hits"}, {Page::Spawn, icon::kBox, "Objects", "Make a block of anything and put it into the world"},
+                                        {Page::World, icon::kGlobe, "World", "Time, weather, disasters and buildings"}, {Page::Physics, icon::kOrbit, "Physics", "Gravity, time and friction"},
+                                        {Page::Graphics, icon::kMonitor, "Graphics", "How it looks, and how fast it runs"}, {Page::Controls, icon::kKeyboard, "Controls", "Every key, and how you look around"}};
+    ImGui::SetCursorPos({12, 16});
+    ImGui::BeginChild("rail", {rail - 20, size.y - 28}, 0, ImGuiWindowFlags_NoBackground);
+    const float in = ImGui::GetContentRegionAvail().x;
+    const float step = std::clamp((size.y - 28 - 165) / 10, 30.0f, 49.0f), gap = step > 45 ? 9.0f : 4.0f, row = step - gap;        // all ten fit, also in a low window
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8, gap});
+    auto word = [&](const char* s) { return narrow ? std::string("##") + s : std::string(s); };
+    if (!narrow) {
+        ImGui::SetCursorPosX(12);
+        headline("FRACTURE", 25);
+        ImGui::SetCursorPosX(12);
+        ImGui::PushFont(nullptr, 13);
+        ImGui::TextColored(kQuiet, "Paused   %s", FRACTURE_VERSION);
+        ImGui::PopFont();
+        ImGui::Dummy({0, 4});
+    }
+    if (button(icon::kPlay, word("Continue").c_str(), {in, 44}, {.on = true, .left = !narrow})) setMenu(false);
+    ImGui::Dummy({0, 6});
+    for (const Entry& e : entries) {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const bool on = page_ == e.page;
+        if (on) { ImGui::GetWindowDrawList()->AddRectFilled(p, {p.x + in, p.y + row}, col(kInk, 0.10f), 8); ImGui::GetWindowDrawList()->AddRectFilled({p.x, p.y + row * 0.25f}, {p.x + 3, p.y + row * 0.75f}, col(kAccent), 2); }
+        if (button(e.picture, word(e.name).c_str(), {in, row}, {.left = !narrow, .bare = true})) page_ = e.page;
+    }
+    ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY() + 8, size.y - 28 - (narrow ? 3 : 4) * step + gap));
+    if (button(icon::kMap, word("Map").c_str(), {in, row}, {.left = !narrow, .bare = true})) { ImGui::PopStyleVar(); ImGui::EndChild(); ImGui::End(); openMap(); return; }
+    if (button(icon::kTrophy, word("Challenges").c_str(), {in, row}, {.left = !narrow, .bare = true})) { ImGui::PopStyleVar(); ImGui::EndChild(); ImGui::End(); openBoard(Board::List); return; }
+    if (!narrow && button(web::isFullscreen() ? icon::kMinimize : icon::kMaximize, web::isFullscreen() ? "Leave full screen" : "Full screen", {in, row}, {.left = true, .bare = true})) web::fullscreen(!web::isFullscreen());
+    if (button(icon::kLogOut, word(work_.active() ? "Leave the challenge" : "Exit to home page").c_str(), {in, row}, {.left = !narrow, .bare = true})) { ImGui::PopStyleVar(); ImGui::EndChild(); ImGui::End(); goHome(); return; }
+    ImGui::PopStyleVar();
+    ImGui::EndChild();
+
+    ImGui::SetCursorPos({rail + 24, 18});
+    ImGui::BeginChild("side", {size.x - rail - 34, size.y - 34}, 0, ImGuiWindowFlags_NoBackground);
+    const Entry& open = *std::find_if(std::begin(entries), std::end(entries), [&](const Entry& e) { return e.page == page_; });
+    headline(open.name);
+    ImGui::TextColored(kQuiet, "%s", open.about);
     ImGui::Dummy({0, 2});
-    ImGui::Separator();
-    ImGui::BeginChild("page", {0, -192});
+    ImGui::BeginChild("page", {0, -52});
     const float full = ImGui::GetContentRegionAvail().x - kGutter;
 
     if (work_.active() && page_ != Page::Graphics && page_ != Page::Controls) {
-        title("IN A CHALLENGE");
+        title("In a challenge");
         ImGui::PushTextWrapPos(full);
         ImGui::Text("This is \"%s\". Tool power, spawning, gravity and travel belong to free play, and come back when it is over.", work_.challenge()->name);
         ImGui::PopTextWrapPos();
         ImGui::Dummy({0, 6});
         if (choice("Leave this challenge", false, {full, 0})) leaveChallenge();
     } else if (page_ == Page::Tools) {
-        title("TOOL IN HAND");
+        const int across = full > 620 ? 4 : 3;
         for (const ToolSet& set : toolSets()) {
             int i = 0;
             for (Tool t : set.tools) {
-                if (i++ % 3) ImGui::SameLine(0, 8);
-                if (choice(info(t).name, tool_ == t, {(full - 16) / 3, 0})) take(t);
+                if (i++ % across) ImGui::SameLine(0, 8);
+                if (button(pictureOf(t), info(t).name, {(full - 8 * static_cast<float>(across - 1)) / static_cast<float>(across), 38}, {.on = tool_ == t, .left = true})) take(t);
             }
-            ImGui::Dummy({0, 2});
         }
         ImGui::PushTextWrapPos(full);
         ImGui::TextColored(kQuiet, "%s", info(tool_).about);
         ImGui::PopTextWrapPos();
-        title("POWER");
+        title("Power");
         slider("Hammer force", &breaker_->hammerForce, 0.25f, 5.0f, "%.2f x", Power::hammer);
         slider("Charge size", &breaker_->chargeSize, 0.5f, 8.0f, "%.1f kg", Power::charge);
         slider("Guns, rockets, bombs, boosters, winches", &arsenal_->power, 0.25f, 5.0f, "%.2f x", 1.0f);
         slider("How easily things break", &destruction_->energyScale, 0.25f, 4.0f, "%.2f x", 1.0f);
         slider("Wait between charges", &breaker_->fuseGap, 0.0f, 1.5f, "%.2f s", 0.09f);
-        title("BUILDER");
+        title("Builder");
         for (int i = 0; i < Builder::Count; ++i) {
             if (i) ImGui::SameLine(0, 8);
             if (choice(Builder::kNames[i], builder_->piece == i, {(full - 24) / 4, 0})) { builder_->piece = i; tool_ = Tool::Build; }
         }
     } else if (page_ == Page::Spawn) {
-        title("SHAPE");
+        title("Shape");
         const auto items = spawnCatalogue();
         const float w = (full - 16) / 3;
         for (int i = 0; i < static_cast<int>(items.size()); ++i) {
             if (i % 3) ImGui::SameLine(0, 8);
             if (choice(items[static_cast<size_t>(i)].name, item_ == i, {w, 0})) item_ = i;
         }
-        title("MATERIAL");
+        title("Material");
         const float w4 = (full - 24) / 4;
         for (int i = 0; i < kMaterialCount; ++i) {
             if (i % 4) ImGui::SameLine(0, 8);
             if (choice(material(static_cast<MaterialId>(i)).name, mat_ == i, {w4, 0})) mat_ = i;
         }
-        title("SIZE");
+        title("Size");
         slider("Scale", &scale_, 0.5f, 3.0f, "%.2f x", 1.0f);
         const ObjectDesc p = describe(item_, static_cast<MaterialId>(mat_), scale_);
         const Material& m = material(p.mat);
@@ -437,7 +515,7 @@ void App::drawMenu() {
         }
         ImGui::TextColored(kQuiet, "%d of %d spawned. The oldest is removed after that.", physics_->spawnedCount(), Physics::kMaxSpawned);
     } else if (page_ == Page::Physics) {
-        title("WORLD");
+        title("World");
         slider("Gravity", &phys_.gravity, 0.0f, 30.0f, "%.2f m/s2", 9.81f);
         const float w = (full - 24) / 4;
         const std::pair<const char*, float> worlds[] = {{"None", 0}, {"Moon", 1.62f}, {"Earth", 9.81f}, {"Jupiter", 24.79f}};
@@ -448,12 +526,12 @@ void App::drawMenu() {
         slider("Time speed", &phys_.timeScale, 0.05f, 2.0f, "%.2f x", 1.0f);
         slider("Friction", &phys_.frictionScale, 0.0f, 3.0f, "%.2f x", 1.0f);
         slider("Bounce", &phys_.bounceScale, 0.0f, 3.0f, "%.2f x", 1.0f);
-        title("OBJECT GRABBER");
+        title("Object grabber");
         slider("Strength", &grabber_->strength, 1.0f, 100.0f, "%.1f x", 1.0f, ImGuiSliderFlags_Logarithmic);
         ImGui::TextColored(kQuiet, "Can lift about %s", mass(Grabber::kBaseForce * grabber_->strength / std::max(phys_.gravity, 0.5f)).c_str());
     } else if (page_ == Page::Graphics) {
         GraphicsSettings& g = user_.gfx;
-        title("QUALITY");
+        title("Quality");
         struct Preset { const char* name; int msaa, shadow; bool ao, fine; float scale; int debris; };
         const Preset ps[] = {{"Low", 1, 1024, false, false, 0.8f, 300}, {"Medium", 2, 1024, false, true, 1, 500}, {"High", 4, 2048, true, true, 1, 800}};
         const float w = (full - 16) / 3;
@@ -463,7 +541,7 @@ void App::drawMenu() {
             const bool on = g.msaa == ms && g.shadowSize == ps[i].shadow && g.ambientOcclusion == ps[i].ao && g.fine == ps[i].fine && g.renderScale == ps[i].scale && user_.debris == ps[i].debris;
             if (choice(ps[i].name, on, {w, 0})) { g.msaa = ms; g.shadowSize = ps[i].shadow; g.ambientOcclusion = ps[i].ao; g.fine = ps[i].fine; g.renderScale = ps[i].scale; user_.debris = ps[i].debris; }
         }
-        title("EDGE SMOOTHING");
+        title("Edge smoothing");
         const std::pair<const char*, int> aa[] = {{"Basic", 1}, {"2x", 2}, {"4x", 4}};
         for (int i = 0; i < 3; ++i) {
             if (i) ImGui::SameLine(0, 8);
@@ -473,7 +551,7 @@ void App::drawMenu() {
             ImGui::PopID();
             ImGui::EndDisabled();
         }
-        title("SHADOW DETAIL");
+        title("Shadow detail");
         const std::pair<const char*, int> sh[] = {{"Standard", 1024}, {"Sharp", 2048}};
         for (int i = 0; i < 2; ++i) {
             if (i) ImGui::SameLine(0, 8);
@@ -498,14 +576,11 @@ void App::drawMenu() {
         slider("Field of view", &user_.fov, 55, 110, "%.0f", 75);
         ImGui::TextColored(kQuiet, "%s", renderer_->gpuName().c_str());
     } else if (page_ == Page::World) {
-        title("MAP");
-        if (choice("Open the map   (M)", true, {full, 0})) { openMap(); ImGui::EndChild(); ImGui::End(); return; }
-        ImGui::TextColored(kQuiet, "The whole world. Click a place on it to go there.");
-        title("TIME OF DAY");
+        title("Time of day");
         char label[32];
         std::snprintf(label, sizeof label, "%02d:%02d", static_cast<int>(hour_), static_cast<int>((hour_ - std::floor(hour_)) * 60));
         ImGui::SetNextItemWidth(-kGutter);
-        ImGui::SliderFloat("##hour", &hour_, 0, 23.99f, label, ImGuiSliderFlags_AlwaysClamp);
+        bar("##hour", &hour_, 0, 23.99f, label);
         const float w = (full - 24) / 4;
         const std::pair<const char*, float> times[] = {{"Dawn", 6.3f}, {"Morning", 9.4f}, {"Noon", 12.0f}, {"Evening", 17.6f}};
         for (int i = 0; i < 4; ++i) {
@@ -513,31 +588,31 @@ void App::drawMenu() {
             if (choice(times[i].first, std::abs(hour_ - times[i].second) < 0.02f, {w, 0})) hour_ = times[i].second;
         }
         ImGui::Checkbox("Day passes, one hour a minute", &dayCycle_);
-        title("WEATHER");
+        title("Weather");
         for (int k = 0; k < static_cast<int>(WeatherKind::Count); ++k) {
             if (k % 3) ImGui::SameLine(0, 8);
-            if (choice(Weather::kNames[k], static_cast<int>(weather_->kind()) == k, {(full - 16) / 3, 0})) weather_->set(static_cast<WeatherKind>(k));
+            if (button(kWeatherPictures[k], Weather::kNames[k], {(full - 16) / 3, 40}, {.on = static_cast<int>(weather_->kind()) == k})) weather_->set(static_cast<WeatherKind>(k));
         }
         ImGui::Checkbox("Weather changes by itself", &weather_->changes);
         slider("Strength of the wind", &weather_->force, 0.0f, 5.0f, "%.1f x", 1.0f);
-        title("DISASTERS");
+        title("Disasters");
         ImGui::BeginDisabled(work_.active());
         disasterButtons(full);
         ImGui::EndDisabled();
         slider("Strength of disasters", &disasters_->power, 0.3f, 3.0f, "%.1f x", 1.0f);
-        title("GOLDEN GEARS");
+        title("Golden gears");
         ImGui::PushTextWrapPos(full);
         ImGui::Text("%d of %d found", static_cast<int>(career_.found.size()), static_cast<int>(District::finds().size()));
         ImGui::TextColored(kQuiet, "Five are hidden in Harbor Bay, five in Green Valley, five in the city and the district. Look inside buildings, on board, high up and under water.");
         ImGui::PopTextWrapPos();
-        title("BUILDINGS");
+        title("Buildings");
         const auto& sites = destruction_->sites();
         for (size_t i = 0; i < sites.size() && i < whole_.size(); ++i) {
             if (!sites[i].planned || sites[i].small) continue;
             ImGui::PushID(static_cast<int>(i));
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(sites[i].name.c_str());
-            ImGui::SameLine(150);
+            ImGui::SameLine(190);
             ImGui::TextColored(kQuiet, "%d of %d whole", whole_[i], sites[i].planned);
             ImGui::SameLine(full - 90);
             ImGui::BeginDisabled(whole_[i] == sites[i].planned);
@@ -549,37 +624,32 @@ void App::drawMenu() {
         if (choice("Rebuild everything", false, {full, 0})) reset();
         ImGui::TextColored(kQuiet, "Puts every object back and removes what you added.");
     } else {
-        title("CONTROLS");
+        title("Controls");
         const std::pair<const char*, const char*> keys[] = {
             {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"Ctrl or V", "Crouch, dive (tap Ctrl)"}, {"Space", "Jump"},
             {"C", "Camera: eyes, behind, front"}, {"E", "Pick up, drop, press a button, get in and out"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, vehicles, recording, challenges"}, {"Scroll", "Next tool of the set, or distance"},
             {"1 to 6", "A set of tools. Again: the next one"}, {"R", "Set off charges, boosters, winches. Turn a piece"}, {"Hold R + look", "Rotate what you hold"}, {"Z", "Spawn"}, {"X", "Delete an object or a part"},
             {"While driving", "W A S D, Shift boost, Space brake, R upright"}, {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the challenge again"}, {"H", "Show or hide FPS"}, {"M", "Map: click a place to go there"}, {"Tab or Esc", "Menu"}};
         for (const auto& [k, v] : keys) {
-            ImGui::TextColored(kAccent, "%s", k);
-            ImGui::SameLine(170);
-            ImGui::TextUnformatted(v);
+            const ImVec2 p = ImGui::GetCursorScreenPos(), t = ImGui::CalcTextSize(k);
+            ImDrawList* l = ImGui::GetWindowDrawList();
+            l->AddRectFilled(p, {p.x + t.x + 16, p.y + 26}, col(kInk, 0.09f), 6);
+            l->AddRect(p, {p.x + t.x + 16, p.y + 26}, col(kInk, 0.14f), 6);
+            l->AddText({p.x + 8, p.y + 4}, col(kInk), k);
+            l->AddText({p.x + 190, p.y + 4}, col(kQuiet), v);
+            ImGui::Dummy({full, 26});
         }
-        title("LOOKING AROUND");
+        title("Looking around");
         slider("Sensitivity", &user_.sensitivity, 0.1f, 4.0f, "%.2f x", 1.0f);
         ImGui::Checkbox("Invert up and down", &user_.invertY);
     }
     ImGui::EndChild();
-    ImGui::Dummy({0, 2});
     float loud = user_.volume * 100;
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Sound");
-    ImGui::SameLine(0, 12);
-    ImGui::SetNextItemWidth(-96);
-    if (ImGui::SliderFloat("##volume", &loud, 0, 100, user_.muted ? "off" : "%.0f %%", ImGuiSliderFlags_AlwaysClamp)) { user_.volume = loud / 100; user_.muted = false; }
-    ImGui::SameLine(0, 8);
-    if (choice(user_.muted ? "Turn on" : "Mute", user_.muted, {88, 0})) user_.muted = !user_.muted;
-    if (choice("Challenges and awards", false, {ImGui::GetContentRegionAvail().x, 0})) openBoard(Board::List);
-    const float half = (ImGui::GetContentRegionAvail().x - 8) / 2;
-    if (choice("Continue", true, {half, 0})) setMenu(false);
-    ImGui::SameLine(0, 8);
-    if (choice(web::isFullscreen() ? "Leave full screen" : "Full screen", false, {half, 0})) web::fullscreen(!web::isFullscreen());
-    if (choice(work_.active() ? "Leave the challenge, go to the home page" : "Exit free play, go to the home page", false, {ImGui::GetContentRegionAvail().x, 0})) goHome();
+    if (button(user_.muted ? icon::kVolumeX : icon::kVolume2, "##Mute", {46, 36}, {.on = user_.muted})) user_.muted = !user_.muted;
+    ImGui::SameLine(0, 10);
+    ImGui::SetNextItemWidth(-kGutter);
+    if (bar("##volume", &loud, 0, 100, user_.muted ? "Sound off" : "Sound  %.0f %%")) { user_.volume = loud / 100; user_.muted = false; }
+    ImGui::EndChild();
     ImGui::End();
 }
 } // namespace fr

@@ -1,4 +1,5 @@
 #include "game/app.h"
+#include "game/look.h"
 #include "platform/web.h"
 #include <algorithm>
 #include <cmath>
@@ -170,8 +171,8 @@ void App::count() {
     if (near_ >= 0 && sites[static_cast<size_t>(near_)].small) near_ = -1;
 }
 
-glm::vec3 App::sunDirection() const {
-    const float a = (hour_ - 12.0f) / 24.0f * 6.2831853f;                 // 0 at noon
+glm::vec3 App::sunAt(float hour) {
+    const float a = (hour - 12.0f) / 24.0f * 6.2831853f;                 // 0 at noon
     const glm::vec3 d(std::sin(-a), std::cos(a), 0);                      // rises in the +x east
     const float lean = 0.62f;                                             // about 45 degrees north
     return glm::normalize(glm::vec3(d.x, d.y * std::cos(lean) + 0.06f, d.y * std::sin(lean) + 0.18f));
@@ -472,8 +473,14 @@ void App::frame(float dt, const Input& in) {
     const Canvas page = beginPage(dt);
     if (started_) drawHud(dt);
     drawFlash(disasters_->clouds(), player_->eye(1));
+    spots().clear();
     if (menu_ && !atHome_) drawMenu();
     ImGui::Render();
+    if (menu_ && map_) {                                                  // it covers the world, so the graphics chip draws the map's pictures instead
+        mapPictures();
+        renderer_->page(static_cast<int>(static_cast<float>(page.w) * page.pixels), static_cast<int>(static_cast<float>(page.h) * page.pixels));
+        return;
+    }
     items_.clear();
     dust_.clear();
     collect(items_, alpha_);
@@ -561,14 +568,14 @@ static MeshId meshFor(ShapeKind k) {
     return MeshId::Box;
 }
 
-void App::collect(std::vector<DrawItem>& out, float alpha) const {
+void App::collect(std::vector<DrawItem>& out, float alpha, const Camera* eye, bool all) const {
     const ObjectId held = grabber_->held();
     const auto look = !show_ && held == kNoObject && !menu_ && !garage_->driven() ? grabber_->look(aim(alpha), tool_ == Tool::Gravity ? Grabber::kGunReach : Grabber::kReach) : std::nullopt;
     const auto press = !show_ && held == kNoObject && !menu_ && !garage_->driven() ? pick(*physics_, aim(alpha), 3.4f) : std::nullopt;
     const bool scan = !show_ && tool_ == Tool::Scanner && held == kNoObject;
     const float night = glm::smoothstep(0.10f, -0.02f, sunDirection().y);
-    const Camera cam = show_ ? showCam_ : player_->camera(alpha, 1.2f);       // a replay shows the recorded world instead
-    const glm::vec3 from = show_ ? cam.pos : player_->eye(alpha);
+    const Camera cam = eye ? *eye : show_ ? showCam_ : player_->camera(alpha, 1.2f);       // a replay shows the recorded world instead
+    const glm::vec3 from = show_ || eye ? cam.pos : player_->eye(alpha);
     const glm::vec3 forward = cam.forward;
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     const float wide = std::tan(glm::radians(user_.fov) * 0.5f), side = wide * std::max(1.0f, screen.x / std::max(1.0f, screen.y));
@@ -579,7 +586,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
     for (ObjectId i = 0; i < objs.size(); ++i) {
         // Far things matter only when they are in view and big enough to see. Nearer ones may still throw a shadow into it.
         const Physics::Spot& spot = spots[i];
-        if (const glm::vec3 v = spot.pos - cam.pos; glm::dot(v, v) > kFarAway * kFarAway) {
+        if (const glm::vec3 v = spot.pos - cam.pos; !all && glm::dot(v, v) > kFarAway * kFarAway) {
             const float dist = glm::length(v);
             if (spot.across * 700 < dist || glm::dot(v, forward) < dist * corner - spot.reach) continue;
         }
@@ -724,10 +731,15 @@ void App::collect(std::vector<DrawItem>& out, float alpha) const {
     }
     drawArsenal(out);
     drawVehicles(out, garage_->vehicles(), objs, player_->eye(1), alpha);
-    if (player_->bodyVisible() && !garage_->driven()) { Walker w = walker(); w.feet = player_->feet(alpha); drawAvatar(out, w); }
+    if (!eye && player_->bodyVisible() && !garage_->driven()) { Walker w = walker(); w.feet = player_->feet(alpha); const glm::vec3 grip = toolHand().first; drawAvatar(out, w, tool_ == Tool::Hands || w.carry ? nullptr : &grip); }
 }
 
 // The tool in view, and the charges already placed.
+std::pair<glm::vec3, glm::quat> App::toolHand() const {
+    const glm::quat turn = glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0)) * glm::angleAxis(player_->pitch() * 0.7f, glm::vec3(1, 0, 0));
+    return {player_->feet(alpha_) + glm::vec3(0, 1.08f - 0.45f * walker().crouch, 0) + turn * glm::vec3(0.24f, 0, -0.34f), turn};
+}
+
 void App::drawTool(std::vector<DrawItem>& out, const Camera& cam) const {
     auto box = [&](glm::vec3 pos, glm::quat rot, glm::vec3 size, float round, glm::vec3 tint, Surface s, float metallic = 0) {
         DrawItem d;
@@ -759,8 +771,7 @@ void App::drawTool(std::vector<DrawItem>& out, const Camera& cam) const {
     glm::vec3 hand = cam.pos + cam.rot * glm::vec3(0.46f, -0.46f, -0.80f);
     glm::quat turn = cam.rot;
     if (player_->bodyVisible()) {                                         // third person: beside the right hand
-        turn = glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0)) * glm::angleAxis(player_->pitch() * 0.7f, glm::vec3(1, 0, 0));
-        hand = player_->feet(alpha_) + glm::vec3(0, 1.05f, 0) + turn * glm::vec3(0.30f, 0, -0.30f);
+        std::tie(hand, turn) = toolHand();
     }
     if (handTool(out, hand, turn)) return;
     if (tool_ == Tool::Hammer) {
@@ -802,80 +813,6 @@ void App::drawTool(std::vector<DrawItem>& out, const Camera& cam) const {
     }
 }
 
-// A worker figure posed from the walk cycle: hips, knees, shoulders and elbows are worked out every frame.
-void App::drawAvatar(std::vector<DrawItem>& out, const Walker& w) const {
-    const glm::vec3 up(0, 1, 0), X(1, 0, 0);
-    const glm::quat face = glm::angleAxis(w.bodyYaw, up);
-    const glm::vec3 v = w.velocity;
-    const float speed = glm::length(glm::vec2(v.x, v.z)), go = std::clamp(speed / 3.8f, 0.0f, 1.0f), run = std::clamp((speed - 3.8f) / 3.0f, 0.0f, 1.0f);
-    const float s = w.stride, crouch = w.crouch;
-    const bool air = !w.ground, carry = w.carry;
-    const glm::vec3 feet = w.feet;
-    const float bob = std::abs(std::cos(s)) * 0.035f * go;
-    const float thigh = 0.43f, shin = 0.43f;
-    const float bend = crouch * 1.05f;                                    // half the knee angle when crouched
-    const float hipY = 0.09f + (thigh + shin) * std::cos(bend) + bob - 0.02f * go;
-    const glm::vec3 hip = feet + up * hipY;
-    const glm::quat lean = face * glm::angleAxis(-(0.05f * go + 0.13f * run + 0.42f * crouch), X);
-
-    auto part = [&](glm::vec3 pos, glm::quat rot, glm::vec3 size, float round, glm::vec3 tint, Surface surf = Surface::Fabric, float rough = 1.0f) {
-        DrawItem d;
-        d.mesh = MeshId::SoftBox;
-        d.pos = pos;
-        d.rot = rot;
-        d.size = size;
-        d.bevel = std::min(round, std::min({size.x, size.y, size.z}) * 0.499f);
-        d.surface = static_cast<int>(surf);
-        d.tint = tint;
-        d.roughness = rough;
-        out.push_back(d);
-    };
-    auto limb = [&](glm::vec3 from, glm::quat rot, float len, float wide, glm::vec3 tint, Surface surf = Surface::Fabric) {
-        const glm::vec3 to = from + rot * glm::vec3(0, -len, 0);
-        part((from + to) * 0.5f, rot, {wide, len + wide * 0.8f, wide}, wide * 0.48f, tint, surf);
-        return to;
-    };
-    const glm::vec3 vest(0.95f, 0.27f, 0.03f), strip(0.86f, 0.90f, 0.78f), trousers(0.07f, 0.09f, 0.14f), shirt(0.12f, 0.15f, 0.21f), skin(0.62f, 0.40f, 0.29f),
-        glove(0.10f, 0.09f, 0.08f), helmet(1.0f, 0.78f, 0.08f);
-
-    for (float side : {-1.0f, 1.0f}) {
-        const float ph = s + (side > 0 ? 3.14159265f : 0.0f);
-        float swing = std::sin(ph) * (0.52f + 0.28f * run) * go, knee = std::max(0.0f, std::cos(ph)) * (0.75f + 0.65f * run) * go;
-        if (air) { swing = side > 0 ? 0.55f : -0.15f; knee = side > 0 ? 0.95f : 0.45f; }
-        const glm::quat a = face * glm::angleAxis(swing + bend, X), b = a * glm::angleAxis(-(knee + 2 * bend), X);
-        const glm::vec3 k = limb(hip + face * glm::vec3(side * 0.095f, -0.02f, 0), a, thigh, 0.155f, trousers);
-        const glm::vec3 ankle = limb(k, b, shin, 0.125f, trousers);
-        const glm::quat foot = face * glm::angleAxis(go * (std::sin(ph) * 0.25f - knee * 0.35f), X);
-        part(ankle + foot * glm::vec3(0, -0.025f, -0.055f), foot, {0.105f, 0.11f, 0.27f}, 0.045f, {0.16f, 0.10f, 0.06f}, Surface::PaintedSmooth, 1.4f);
-    }
-    auto on = [&](glm::vec3 p) { return hip + lean * p; };
-    part(on({0, 0.02f, 0}), lean, {0.33f, 0.20f, 0.21f}, 0.09f, trousers);
-    part(on({0, 0.31f, 0}), lean, {0.39f, 0.50f, 0.245f}, 0.10f, vest);
-    part(on({0, 0.20f, 0}), lean, {0.396f, 0.050f, 0.251f}, 0.024f, strip, Surface::Fabric, 0.6f);
-    for (float side : {-1.0f, 1.0f}) part(on({side * 0.105f, 0.36f, 0}), lean, {0.045f, 0.36f, 0.253f}, 0.02f, strip, Surface::Fabric, 0.6f);
-    part(on({0, 0.60f, 0}), lean, {0.115f, 0.13f, 0.115f}, 0.055f, skin);
-
-    const glm::quat headRot = glm::angleAxis(w.bodyYaw + std::clamp(std::remainder(w.yaw - w.bodyYaw, 6.2831853f), -1.0f, 1.0f), up)
-                            * glm::angleAxis(std::clamp(w.pitch, -0.7f, 0.6f) * 0.7f, X);
-    const glm::vec3 head = on({0, 0.725f, 0});
-    part(head, headRot, {0.165f, 0.225f, 0.195f}, 0.080f, skin);
-    part(head + headRot * glm::vec3(0, 0.075f, 0.008f), headRot, {0.235f, 0.155f, 0.275f}, 0.077f, helmet, Surface::Plastic);
-    part(head + headRot * glm::vec3(0, 0.030f, -0.055f), headRot, {0.215f, 0.022f, 0.25f}, 0.010f, helmet, Surface::Plastic);
-    part(head + headRot * glm::vec3(0, -0.012f, -0.092f), headRot, {0.150f, 0.050f, 0.030f}, 0.014f, {0.04f, 0.05f, 0.06f}, Surface::PaintedSmooth, 0.3f);
-
-    for (float side : {-1.0f, 1.0f}) {
-        const float ph = s + (side > 0 ? 0.0f : 3.14159265f);
-        float swing = std::sin(ph) * (0.42f + 0.38f * run) * go + 0.04f, elbow = 0.22f + 0.30f * go + 0.75f * run;
-        if (air) { swing = 0.35f; elbow = 0.7f; }
-        glm::quat base = lean;
-        if (carry) { swing = 1.0f + w.pitch * 0.8f; elbow = 0.55f; base = glm::angleAxis(w.yaw, up); }
-        const glm::quat a = base * glm::angleAxis(side * (carry ? -0.10f : 0.10f), glm::vec3(0, 0, 1)) * glm::angleAxis(swing, X), b = a * glm::angleAxis(elbow, X);
-        const glm::vec3 e = limb(on({side * 0.235f, 0.49f, 0}), a, 0.275f, 0.105f, shirt);
-        const glm::vec3 wrist = limb(e, b, 0.255f, 0.085f, shirt);
-        part(wrist + b * glm::vec3(0, -0.055f, 0), b, {0.080f, 0.135f, 0.065f}, 0.032f, glove);
-    }
-}
-
 std::string App::state() const {
     const glm::vec3 f = player_->feet(1);
     std::ostringstream o;
@@ -886,10 +823,13 @@ std::string App::state() const {
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
       << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
       << ",\"planned\":" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].planned : 0) << ",\"message\":\"" << message_ << "\",\"byGun\":" << (grabber_->held() != kNoObject && grabber_->byGun()) 
-      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"replay\":" << (show_ ? show_->at() : -1.0f) << ",\"replayEnd\":" << (show_ ? show_->end() : 0.0f) << ",\"replayBest\":" << (show_ && showing_ == kBest) << ",\"showing\":" << showing_ << ",\"tapes\":" << recorder_.tapes().size() << ",\"taping\":" << recorder_.taping() << ",\"tapeSeconds\":" << recorder_.tapeSeconds() << ",\"tapeFull\":" << recorder_.tapeFull() << ",\"replayView\":" << static_cast<int>(showView_) << ",\"replaySpeed\":" << showSpeed_ << ",\"paused\":" << paused_ << ",\"replayCam\":[" << showCam_.pos.x << "," << showCam_.pos.y << "," << showCam_.pos.z << "],\"bestLost\":" << (recorder_.best() ? recorder_.best()->lost : 0) << ",\"replayAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : replayAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disasterAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : disasterAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\"" << mapState() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
+      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"replay\":" << (show_ ? show_->at() : -1.0f) << ",\"replayEnd\":" << (show_ ? show_->end() : 0.0f) << ",\"replayBest\":" << (show_ && showing_ == kBest) << ",\"showing\":" << showing_ << ",\"tapes\":" << recorder_.tapes().size() << ",\"taping\":" << recorder_.taping() << ",\"tapeSeconds\":" << recorder_.tapeSeconds() << ",\"tapeFull\":" << recorder_.tapeFull() << ",\"replayView\":" << static_cast<int>(showView_) << ",\"replaySpeed\":" << showSpeed_ << ",\"paused\":" << paused_ << ",\"replayCam\":[" << showCam_.pos.x << "," << showCam_.pos.y << "," << showCam_.pos.z << "],\"bestLost\":" << (recorder_.best() ? recorder_.best()->lost : 0) << ",\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\"" << mapState() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
       << ",\"challenge\":\"" << (work_.challenge() ? work_.challenge()->id : "") << "\",\"challengeState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"challengeTime\":" << work_.time()
       << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
-      << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"height\":" << (garage_->driven() ? garage_->height(*garage_->driven()) : 0.0f) << ",\"flying\":" << (garage_->driven() && garage_->driven()->cruise > 0) << ",\"nukes\":" << disasters_->nukes().size() << ",\"clouds\":" << disasters_->clouds().size() << ",\"cloudAge\":" << (disasters_->clouds().empty() ? 0.0f : disasters_->clouds().back().age) << ",\"armed\":" << disasters_->armed() << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"region\":\"" << region_ << "\",\"swimming\":" << player_->swimming() << ",\"gears\":" << career_.found.size() << ",\"vehicles\":" << garage_->vehicles().size() << "}";
+      << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"height\":" << (garage_->driven() ? garage_->height(*garage_->driven()) : 0.0f) << ",\"flying\":" << (garage_->driven() && garage_->driven()->cruise > 0) << ",\"nukes\":" << disasters_->nukes().size() << ",\"clouds\":" << disasters_->clouds().size() << ",\"cloudAge\":" << (disasters_->clouds().empty() ? 0.0f : disasters_->clouds().back().age) << ",\"armed\":" << disasters_->armed() << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"region\":\"" << region_ << "\",\"swimming\":" << player_->swimming() << ",\"gears\":" << career_.found.size() << ",\"vehicles\":" << garage_->vehicles().size() << ",\"pick\":" << static_cast<int>(pick_) << ",\"ui\":{";
+    const char* comma = "";
+    for (const auto& [name, at] : spots()) { o << std::exchange(comma, ",") << "\"" << name << "\":[" << static_cast<int>(at.x) << "," << static_cast<int>(at.y) << "]"; }     // where every button is
+    o << "}}";
     return o.str();
 }
 
@@ -921,6 +861,7 @@ void App::scene(const std::string& full) {
     if (const size_t cut = full.find_first_of("@!"); cut != std::string::npos)
         for (int k = 0; k < static_cast<int>(WeatherKind::Count); ++k) if (full.substr(0, cut) == Weather::kNames[k]) weather_->set(static_cast<WeatherKind>(k), true);
     for (const auto& p : district_->places()) if (name == p.name || name == std::string("scan ") + p.name) { stand(p.at, p.yaw, p.pitch + 0.04f); if (name != p.name) tool_ = Tool::Scanner; }
+    if (name == "bare") { bare_ = !bare_; return; }
     if (float x, y, z, yaw, pitch; std::sscanf(name.c_str(), "spot %f %f %f %f %f", &x, &y, &z, &yaw, &pitch) == 5) stand({x, y, z}, yaw, pitch);
     // "nuke x z seconds" is what stands over that spot so long after a nuclear bomb went off there, seen from the valley.
     if (float x, z, after; std::sscanf(name.c_str(), "nuke %f %f %f", &x, &z, &after) == 3) {
