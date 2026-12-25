@@ -75,7 +75,7 @@ void App::drawMap() {
         ImVec2 p = at(sites[i].lo), q = at(sites[i].hi);
         q = {std::max(q.x, p.x + 3), std::max(q.y, p.y + 3)};
         d->AddRectFilled(p, q, c, 1);
-        if (work_.active() && (work_.target(i) || work_.guarded(i))) d->AddRect({p.x - 4, p.y - 4}, {q.x + 4, q.y + 4}, work_.target(i) ? IM_COL32(255, 80, 50, 255) : IM_COL32(90, 190, 255, 255), 2, 0, 2.4f);
+        if (work_.active() && work_.target(i)) d->AddRect({p.x - 4, p.y - 4}, {q.x + 4, q.y + 4}, IM_COL32(90, 190, 255, 255), 2, 0, 2.4f);
         else if (static_cast<int>(i) == near_) d->AddRect({p.x - 2, p.y - 2}, {q.x + 2, q.y + 2}, col(kAccent), 2, 0, 1.6f);
     }
     const glm::vec3 v = glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0)) * glm::vec3(0, 0, -1);
@@ -194,7 +194,7 @@ void App::drawHud(float) {
         const std::string sel = objectName(preview);
         const std::string weighs = mass(material(preview.mat).density * shapeVolume(preview.shape, preview.size) * preview.fill);
         const ImVec2 a(24, sz.y - 88), b(290, sz.y - 24);
-        if (!work_.active()) {                               // on a job there is nothing to spawn
+        if (!work_.active()) {                               // in a challenge there is nothing to spawn
         d->AddRectFilled(a, b, col(kPanel, 0.80f), 8);
         d->AddRectFilled({a.x, a.y + 10}, {a.x + 3, b.y - 10}, col(kAccent), 2);
         d->AddText(font_, 18, {a.x + 18, a.y + 11}, col(kInk), sel.c_str());
@@ -217,12 +217,12 @@ void App::drawHud(float) {
             d->PathArcTo(mid, 16, -1.5708f, -1.5708f + 6.2832f * breaker_->cutting(), 32);
             d->PathStroke(col(kAccent), 4.0f);
         }
-        const char* keys = work_.active() ? "Q  tools, leave job\nC  camera\nT  slow motion\nM  map\nHold G  start again\nTab  menu" : "Q  tools, objects, jobs\nC  camera\nT  slow motion\nY  replay\nM  map\nHold G  rebuild\nTab  menu";
+        const char* keys = work_.active() ? "Q  tools, leave\nC  camera\nT  slow motion\nM  map\nHold G  start again\nTab  menu" : "Q  tools, objects, record\nC  camera\nT  slow motion\nY  replay\nM  map\nHold G  rebuild\nTab  menu";
         const float low = sz.x > 1180 ? 24.0f : 102.0f;         // above the two rows of tools on a narrow window
         if (sz.x > 760) keyList(keys, low);
         drawTools();
         if (sz.x > 760 && sz.y > 420 && user_.showMap) drawMap();
-        drawJob();
+        drawChallenge();
         if (slow_) centred(d, font_, 16, {mid.x, work_.active() ? 146.0f : 24.0f}, col(kAccent), "SLOW MOTION");
     }
     if (!menu_) drawRecording(work_.active() ? 172.0f : 50.0f);
@@ -264,10 +264,10 @@ void App::drawPicker() {
     ImGui::Begin("picker", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
     const float full = ImGui::GetContentRegionAvail().x, cells = full < 800 ? 5.0f : 10.0f, quarter = (full - 8 * (cells - 1)) / cells;
     auto row = [&](int i) { if (i % static_cast<int>(cells)) ImGui::SameLine(0, 8); };
-    if (work_.active()) drawJobPicker(full);
+    if (work_.active()) drawChallengePicker(full);
     else {
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 13});
-        if (choice(("Jobs and challenges      " + std::to_string(career_.stars()) + " stars,  $" + std::to_string(career_.money)).c_str(), true, {full, 0})) openBoard(Board::List);
+        if (choice(("Challenges and awards      " + std::to_string(career_.stars()) + " stars").c_str(), false, {full, 0})) openBoard(Board::List);
         ImGui::PopStyleVar();
         ImGui::Dummy({0, 2});
     }
@@ -377,12 +377,12 @@ void App::drawMenu() {
     const float full = ImGui::GetContentRegionAvail().x - kGutter;
 
     if (work_.active() && page_ != Page::Graphics && page_ != Page::Controls) {
-        title("ON A JOB");
+        title("IN A CHALLENGE");
         ImGui::PushTextWrapPos(full);
-        ImGui::Text("You are working on \"%s\". Tool power, spawning, gravity and travel belong to free play, and come back when the job is over.", work_.job()->name);
+        ImGui::Text("This is \"%s\". Tool power, spawning, gravity and travel belong to free play, and come back when it is over.", work_.challenge()->name);
         ImGui::PopTextWrapPos();
         ImGui::Dummy({0, 6});
-        if (choice("Leave this job", false, {full, 0})) leaveJob();
+        if (choice("Leave this challenge", false, {full, 0})) leaveChallenge();
     } else if (page_ == Page::Tools) {
         title("TOOL IN HAND");
         for (const ToolSet& set : toolSets()) {
@@ -397,12 +397,11 @@ void App::drawMenu() {
         ImGui::TextColored(kQuiet, "%s", info(tool_).about);
         ImGui::PopTextWrapPos();
         title("POWER");
-        slider("Hammer force", &breaker_->hammerForce, 0.25f, 5.0f, "%.2f x", 1.0f);
-        slider("Charge size", &breaker_->chargeSize, 0.5f, 8.0f, "%.1f kg", 2.0f);
+        slider("Hammer force", &breaker_->hammerForce, 0.25f, 5.0f, "%.2f x", Power::hammer);
+        slider("Charge size", &breaker_->chargeSize, 0.5f, 8.0f, "%.1f kg", Power::charge);
         slider("Guns, rockets, bombs, boosters, winches", &arsenal_->power, 0.25f, 5.0f, "%.2f x", 1.0f);
         slider("How easily things break", &destruction_->energyScale, 0.25f, 4.0f, "%.2f x", 1.0f);
-        if (career_.kit().fuse) slider("Wait between charges", &fuseGap_, 0.0f, 1.5f, "%.2f s", 0.09f);
-        else ImGui::TextColored(kQuiet, "A timed fuse can be researched on the job board.");
+        slider("Wait between charges", &breaker_->fuseGap, 0.0f, 1.5f, "%.2f s", 0.09f);
         title("BUILDER");
         for (int i = 0; i < Builder::Count; ++i) {
             if (i) ImGui::SameLine(0, 8);
@@ -551,9 +550,9 @@ void App::drawMenu() {
         title("CONTROLS");
         const std::pair<const char*, const char*> keys[] = {
             {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"V", "Crouch, dive"}, {"Space", "Jump"},
-            {"C", "Camera: eyes, behind, front"}, {"E", "Pick up, drop, press a button, get in and out"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, and the job board"}, {"Scroll", "Next tool of the set, or distance"},
+            {"C", "Camera: eyes, behind, front"}, {"E", "Pick up, drop, press a button, get in and out"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, vehicles, recording, challenges"}, {"Scroll", "Next tool of the set, or distance"},
             {"1 to 6", "A set of tools. Again: the next one"}, {"R", "Set off charges, boosters, winches. Turn a piece"}, {"Hold R + look", "Rotate what you hold"}, {"Z", "Spawn"}, {"X", "Delete an object or a part"},
-            {"While driving", "W A S D, Shift boost, Space brake, R upright"}, {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the job again"}, {"H", "Show or hide FPS"}, {"M", "Map: click a place to go there"}, {"Tab or Esc", "Menu"}};
+            {"While driving", "W A S D, Shift boost, Space brake, R upright"}, {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the challenge again"}, {"H", "Show or hide FPS"}, {"M", "Map: click a place to go there"}, {"Tab or Esc", "Menu"}};
         for (const auto& [k, v] : keys) {
             ImGui::TextColored(kAccent, "%s", k);
             ImGui::SameLine(170);
@@ -573,7 +572,7 @@ void App::drawMenu() {
     if (ImGui::SliderFloat("##volume", &loud, 0, 100, user_.muted ? "off" : "%.0f %%", ImGuiSliderFlags_AlwaysClamp)) { user_.volume = loud / 100; user_.muted = false; }
     ImGui::SameLine(0, 8);
     if (choice(user_.muted ? "Turn on" : "Mute", user_.muted, {88, 0})) user_.muted = !user_.muted;
-    if (choice("Jobs, challenges, research and awards", false, {ImGui::GetContentRegionAvail().x, 0})) openBoard(Board::List);
+    if (choice("Challenges and awards", false, {ImGui::GetContentRegionAvail().x, 0})) openBoard(Board::List);
     const float half = (ImGui::GetContentRegionAvail().x - 8) / 2;
     if (choice("Continue", true, {half, 0})) setMenu(false);
     ImGui::SameLine(0, 8);

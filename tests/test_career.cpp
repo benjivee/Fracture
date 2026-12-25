@@ -8,7 +8,7 @@
 using namespace fr;
 
 namespace {
-// Plays a job the way a player would, without the keyboard: blasts, blows and cuts at chosen spots.
+// Plays a challenge the way a player would, without the keyboard: blasts, blows and cuts at chosen spots.
 struct Site {
     Physics p;
     Destruction d{p};
@@ -23,22 +23,22 @@ struct Site {
     bool held = false;
     Work::Seen seen;
     Site() { k.build(); }
-    const Job& job(const char* id) { return *std::find_if(jobs().begin(), jobs().end(), [&](auto& j) { return std::string(j.id) == id; }); }
-    void begin(const char* id, Kit kit = {}) { w.begin(job(id), kit, d); }
+    const Challenge& find(const char* id) { return *std::find_if(challenges().begin(), challenges().end(), [&](auto& j) { return std::string(j.id) == id; }); }
+    void begin(const char* id) { w.begin(find(id), d); b.hammerForce = Power::hammer; b.chargeSize = Power::charge; b.cutSpeed = Power::cutter; m.speed = Power::mender; g.gunPower = Power::gun; }
     std::vector<int> whole() const {
         std::vector<int> n = d.missing();
         for (size_t i = 0; i < n.size(); ++i) n[i] = d.sites()[i].planned - n[i];
         return n;
     }
     void run(float seconds) {
-        for (int i = 0; i < static_cast<int>(seconds * 60) && (w.active() || !w.job()); ++i) {
+        for (int i = 0; i < static_cast<int>(seconds * 60) && (w.active() || !w.challenge()); ++i) {
             g.step(aim, 0); b.step(tool, aim, held && tool != Tool::Repair); m.step(aim, held && tool == Tool::Repair);
             k.step(); p.step(); d.step(); w.fly(p);
             seen.dt += Physics::kStep;
-            if (i % 20 == 19 && w.job()) { w.step(seen, whole()); seen.dt = 0; }
+            if (i % 20 == 19 && w.challenge()) { w.step(seen, whole()); seen.dt = 0; }
         }
     }
-    void blast(glm::vec3 at, float kg = 2) { ++seen.placed; seen.acted = true; d.explode(at, kg); run(0.1f); }
+    void blast(glm::vec3 at, float kg = Power::charge) { ++seen.placed; seen.acted = true; d.explode(at, kg); run(0.1f); }
     int site(const std::string& name) const { for (size_t i = 0; i < d.sites().size(); ++i) if (d.sites()[i].name == name) return static_cast<int>(i); return -1; }
     // The hardest working parts that can be reached from the ground, well apart: what the scanner shows in red.
     std::vector<glm::vec3> weak(const char* name, size_t n, glm::vec3 away = glm::vec3(0), float apart = 3, float top = 3.2f) const {
@@ -128,7 +128,7 @@ struct Site {
     }
     int finish(const char* what) {
         run(90);
-        std::printf("  %-22s %s  %d%% (or parts), kept %d%%, %d charges, %.0f s, %d stars %s\n", what, w.state() == Work::State::Won ? "won " : "lost", w.done(), w.kept(), w.used(), double(w.time()),
+        std::printf("  %-22s %s  %d parts, metres or %%, %d charges, %.0f s, %d stars %s\n", what, w.state() == Work::State::Won ? "won " : "lost", w.done(), w.used(), double(w.time()),
                     w.state() == Work::State::Won ? w.stars() : 0, w.why().c_str());
         std::fflush(stdout);
         return w.state() == Work::State::Won ? w.stars() : 0;
@@ -136,17 +136,11 @@ struct Site {
 };
 }
 
-// Every job can be done, and the stars can be had, with the tools and the kit of a new player.
+// Every challenge can be done, and the stars can be had.
 // How a building breaks hangs a little on luck, so the robot may try six times with other dice.
-#define JOB(id) TEST_CASE("job " id) { const char* const what = id; const auto play = [&](Site& s, const Job& j, [[maybe_unused]] uint32_t dice)
-#define STARS(n) ; int best = 0; for (uint32_t dice = 7; dice < 13 && best < n; ++dice) { Site s; const Job& j = s.job(what); s.begin(what); s.d.reseed(dice); play(s, j, dice); best = std::max(best, s.finish(j.id)); } CHECK(best >= n); }
+#define CHALLENGE(id) TEST_CASE("challenge " id) { const char* const what = id; const auto play = [&](Site& s, const Challenge& j, [[maybe_unused]] uint32_t dice)
+#define STARS(n) ; int best = 0; for (uint32_t dice = 7; dice < 13 && best < n; ++dice) { Site s; const Challenge& j = s.find(what); s.begin(what); s.d.reseed(dice); play(s, j, dice); best = std::max(best, s.finish(j.id)); } CHECK(best >= n); }
 
-// Charges on the hardest working parts that can be reached from the ground, which the scanner shows in red.
-static void blastWeak(Site& s, const Job& j, size_t n, float apart) {
-    glm::vec3 away(0);
-    if (j.keep) { const glm::vec3 v = s.d.sites()[size_t(s.site(j.site))].centre - s.d.sites()[size_t(s.site(j.keep))].centre; away = glm::normalize(glm::vec3(v.x, 0, v.z)) * 0.1f; }
-    for (glm::vec3 at : s.weak(j.site, n, away, apart)) s.blast(at);
-}
 static void mend(Site& s, std::initializer_list<const char*> names) {
     s.run(1);
     for (const char* n : names) {
@@ -161,91 +155,53 @@ static void mend(Site& s, std::initializer_list<const char*> names) {
         for (int k = 0; k < 300 && s.d.missing(i) && s.w.active(); ++k) s.run(0.25f);
     }
 }
-JOB("first") { s.labour("Old gatehouse", Tool::Hammer, 0.45f, 200); } STARS(3)
-JOB("swing") {
-    const ObjectId button = s.find("Button", {57, 1, 47.4f});
-    REQUIRE(s.k.isCrane(button));
-    s.seen.acted = true;
-    for (int i = 0; i < 8 && s.w.active(); ++i) { s.k.use(button); s.run(8); }
-} STARS(3)
-JOB("warmup") { blastWeak(s, j, 3, 4); } STARS(3)
-JOB("timber") { blastWeak(s, j, 1, 2); } STARS(3)
-JOB("storm") { mend(s, {"House 1", "House 2", "House 3", "House 4"}); } STARS(3)
-JOB("drums") { s.lob("Fuel drum", {45, 1.65f, 16}, s.d.sites()[size_t(s.site("Factory"))].centre + glm::vec3(0, 2, 0), 0, 12); } STARS(3)
-JOB("legs") { s.labour("Water tower", Tool::Cutter, 0.75f, 200); } STARS(3)
-JOB("pumps") { s.blast(s.p.objects()[s.find("Petrol pump", {258, 1, -40})].curr.pos + glm::vec3(0, 0, 0.5f)); } STARS(3)
-JOB("house") { s.labour("House 1", Tool::Hammer, 0.45f, 300); } STARS(3)
-JOB("corner") { blastWeak(s, j, 3, 4); } STARS(3)
-JOB("bridge") { s.labour("Footbridge", Tool::Cutter, 0.75f, 200); } STARS(3)
-JOB("rush") {                                                // three cars each at one wall after the other
-    const auto& q = s.d.sites()[size_t(s.site("Mill flats"))];
-    for (float x : {0.0f, -4.0f, 4.0f}) s.lob("Car body", {q.centre.x + x, 1.65f, q.hi.y + 7}, {q.centre.x + x, 1.2f, q.centre.z}, 0, 3);
-} STARS(3)
-JOB("clock") { blastWeak(s, j, 1, 2); } STARS(3)
-JOB("hall") { blastWeak(s, j, 6, 2); } STARS(3)
-JOB("bank") { blastWeak(s, j, 5, 4); } STARS(3)
-JOB("parking") { blastWeak(s, j, 7, 4); } STARS(3)
-JOB("harbour") { blastWeak(s, j, 6, 4); } STARS(3)
-JOB("skyline") { blastWeak(s, j, 5, 4); } STARS(3)
-JOB("sixty") { for (const char* n : {"Shops", "Bank", "Corner shops"}) for (auto at : s.weak(n, 4, glm::vec3(0), 4)) { s.run(2); if (s.w.active()) s.blast(at); } } STARS(3)
-JOB("single") { s.blast({62.8f, 1.2f, 4.0f}); } STARS(3)
-JOB("arms") { s.labour("House 1", Tool::Hammer, 0.20f + 0.03f * float(dice), 60); } STARS(3)        // how well blind blows do hangs on luck: other rhythms earn 1 to 3 stars
-JOB("throw") { s.lob("Car body", {198, 1.65f, 32}, {170, 1.65f, 32}, 24, 1); CHECK(s.w.thrown() > 10); } STARS(3)
-JOB("rebuild") { mend(s, {"Factory"}); } STARS(3)
+CHALLENGE("sixty") { for (const char* n : {"Shops", "Bank", "Corner shops"}) for (auto at : s.weak(n, 4, glm::vec3(0), 4)) { s.run(2); if (s.w.active()) s.blast(at); } } STARS(3)
+CHALLENGE("single") { s.blast({62.8f, 1.2f, 4.0f}); } STARS(3)
+CHALLENGE("arms") { s.labour("House 1", Tool::Hammer, 0.20f + 0.03f * float(dice), 60); } STARS(3)        // how well blind blows do hangs on luck: other rhythms earn 1 to 3 stars
+CHALLENGE("throw") { s.lob("Car body", {198, 1.65f, 32}, {170, 1.65f, 32}, 24, 1); CHECK(s.w.thrown() > 10); } STARS(3)
+CHALLENGE("rebuild") { mend(s, {"Factory"}); } STARS(3)
 
-TEST_CASE("jobs are lost too, and start in a free spot") {
-    { Site s; s.begin("pumps"); s.blast({250, 1, -20}, 0.1f); CHECK(s.finish("a wasted charge") == 0); CHECK(s.w.why() == "Out of charges"); }
-    { Site s; s.begin("timber"); for (int i = 0; i < 3; ++i) s.blast({1.0f + 2 * float(i), 1, 50}, 4); CHECK(s.finish("the wrong building") == 0); CHECK(s.w.why().starts_with("Too much")); }
-    { Site s; s.begin("storm"); s.seen.acted = true; s.run(100); CHECK(s.finish("no work done") == 0); CHECK(s.w.why() == "Out of time"); }
+TEST_CASE("challenges are lost too, and start in a free spot") {
+    { Site s; s.begin("single"); s.blast({250, 1, -20}, 0.1f); CHECK(s.finish("a wasted charge") == 0); CHECK(s.w.why() == "Not enough came down"); }
+    { Site s; s.begin("rebuild"); s.seen.acted = true; s.run(95); CHECK(s.finish("no work done") == 0); CHECK(s.w.why() == "Out of time"); }
     Site s;
     s.run(1);
-    for (const Job& j : jobs()) {
-        CAPTURE(j.id);
-        if (j.site) CHECK(std::any_of(s.d.sites().begin(), s.d.sites().end(), [&](auto& q) { return q.name.starts_with(j.site) && q.planned; }));
-        if (j.keep) CHECK(s.site(j.keep) >= 0);
-        const auto down = s.p.raycast(j.from + glm::vec3(0, 2.2f, 0), {0, -1, 0}, 4);
+    for (const Challenge& c : challenges()) {
+        CAPTURE(std::string(c.id));
+        if (c.site) CHECK(s.site(c.site) >= 0);
+        const auto down = s.p.raycast(c.from + glm::vec3(0, 2.2f, 0), {0, -1, 0}, 4);
         CHECK(down);
-        if (down) CHECK(std::abs(down->point.y - j.from.y) < 0.35f);         // nothing stands on the spot
-        for (glm::vec3 v : {glm::vec3(1, 0, 0), glm::vec3(-1, 0, 0), glm::vec3(0, 0, 1), glm::vec3(0, 0, -1)}) CHECK(!s.p.raycast(j.from + glm::vec3(0, 1, 0), v, 0.45f));
+        if (down) CHECK(std::abs(down->point.y - c.from.y) < 0.35f);         // nothing stands on the spot
+        for (glm::vec3 v : {glm::vec3(1, 0, 0), glm::vec3(-1, 0, 0), glm::vec3(0, 0, 1), glm::vec3(0, 0, -1)}) CHECK(!s.p.raycast(c.from + glm::vec3(0, 1, 0), v, 0.45f));
     }
 }
 
-TEST_CASE("stars, money, research and saving") {
+TEST_CASE("stars, awards and saving") {
     Career c;
-    const Job &a = jobs()[0], &big = jobs()[17];
-    CHECK(c.open(a));
-    CHECK(!c.open(big));
-    CHECK(c.finish(a, 0).pay == 0);
-    CHECK(c.finish(a, 1).pay == a.pay);
-    CHECK(c.finish(a, 3).pay == a.pay);                                // the two stars that were missing
-    CHECK(c.finish(a, 2).pay == a.pay / 4);
+    const Challenge& a = challenges()[0];
+    CHECK(!c.finish(a, 0).better);
+    CHECK(c.finish(a, 1).better);
+    CHECK(c.finish(a, 3, 510).better);
+    CHECK(!c.finish(a, 2, 300).better);
     CHECK(c.stars() == 3);
     CHECK(c.best(a.id) == 3);
-    c.money = 1200;
-    CHECK(!c.study("hammer2"));                                        // the first one comes first
-    CHECK(c.study("hammer1"));
-    CHECK(!c.study("hammer1"));
-    CHECK(!c.study("hammer2"));
-    CHECK(c.money == 700);
-    CHECK(c.kit().hammer > 1.5f);
+    CHECK(c.score(a.id) == 510);
     CHECK(c.grant("view"));
     CHECK(!c.grant("view"));
+    CHECK(!c.grant("learn"));                                          // went with the research
     c.felled.insert("Old gatehouse");
+    c.found.insert(4);
     Career d;
     d.read(c.write());
     CHECK(d.write() == c.write());
-    d.read("money -5\njob nonsense 3 0\njob first 99 1\nstudy bogus\nxyz\njob\n");      // a damaged save does no harm
-    CHECK(d.money == 0);
-    CHECK(d.stars() == 3);
-    // There is always something open to go on with, even with a single star on everything.
-    int stars = 0;
-    std::vector<const Job*> left;
-    for (const Job& j : jobs()) left.push_back(&j);
-    for (bool any = true; any;) { any = false; for (size_t i = 0; i < left.size(); ++i) if (left[i]->stars <= stars) { ++stars; left.erase(left.begin() + long(i)); any = true; break; } }
-    std::printf("  one star on each opens all but %zu\n", left.size());
-    CHECK(left.size() <= 6);
-    int cost = 0, pay = 0;
-    for (const Study& s : studies()) cost += s.cost;
-    for (const Job& j : jobs()) pay += j.pay * 2;
-    CHECK(pay > cost);
+    d.read("nonsense 3 0\nchallenge first 99 1\nxyz\nchallenge\n");      // a damaged save does no harm
+    CHECK(d.stars() == 0);
+    // What was saved while there were jobs, money and research: the challenges, awards and gears stay.
+    d.read("money 4200\njob first 3 0\njob sixty 2 260\nstudy hammer1\naward view\naward learn\ngear 7\nfelled Shops\n");
+    CHECK(d.stars() == 2);
+    CHECK(d.score("sixty") == 260);
+    CHECK(d.has("view"));
+    CHECK(!d.has("learn"));
+    CHECK(d.found.count(7) == 1);
+    CHECK(d.felled.count("Shops") == 1);
 }

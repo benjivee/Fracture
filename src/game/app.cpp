@@ -42,6 +42,7 @@ App::App() {
     arsenal_ = std::make_unique<Arsenal>(*physics_, *destruction_, *fire_);
     for (size_t i = 0; i < toolSets().size(); ++i) lastOf_[i] = toolSets()[i].tools[0];
     sound_.log = effects_.log = &recorder_.cues;
+    arm();
     reset();
     message_.clear();
     messageTime_ = 0;
@@ -224,7 +225,7 @@ Input App::readInput(float dt) {
     const float before = resetTime_;
     resetTime_ = down_.count("KeyG") && !show_ ? resetTime_ + dt : 0;
     in.reset = before < kResetHold && resetTime_ >= kResetHold;
-    if (resetTime_ > 0 && resetTime_ < kResetHold) say(work_.active() ? "Keep holding G to start the job again" : "Keep holding G to rebuild everything");
+    if (resetTime_ > 0 && resetTime_ < kResetHold) say(work_.active() ? "Keep holding G to start the challenge again" : "Keep holding G to rebuild everything");
     // Arrow keys look around, for playing without a mouse. They speed up while held.
     const glm::vec2 turn(held("ArrowLeft") - held("ArrowRight"), (held("ArrowUp") - held("ArrowDown")) * 0.75f);
     turnTime_ = turn == glm::vec2(0) ? 0 : turnTime_ + dt;
@@ -251,13 +252,13 @@ bool App::takeSet(int set) {
     for (int i = 0; i < n; ++i) if (tools[static_cast<size_t>(i)] == (here ? tool_ : lastOf_[static_cast<size_t>(set)])) at = i + here;
     for (int i = 0; i < n; ++i)
         if (const Tool t = tools[static_cast<size_t>((at + i) % n)]; work_.allows(t)) { take(t); return true; }
-    say(std::string("No tool from ") + toolSets()[static_cast<size_t>(set)].name + " on this job");
+    say(std::string("No tool from ") + toolSets()[static_cast<size_t>(set)].name + " in this challenge");
     return false;
 }
 
 // F or a click, with nothing in the hands.
 void App::useTool(const Grabber::Aim& now) {
-    if (!work_.allows(tool_)) { say("Not on this job. Q shows what you can use"); return; }
+    if (!work_.allows(tool_)) { say("Not in this challenge. Q shows what you can use"); return; }
     acted_ = tool_ != Tool::Hands && tool_ != Tool::Scanner;
     switch (tool_) {
     case Tool::Hands: grabber_->grab(now, player_->yaw()); break;
@@ -296,7 +297,7 @@ void App::frame(float dt, const Input& in) {
     const float live = menu_ ? 0 : dt;                       // the world stands still while anything is open over it
     clock_ += live;
     if (in.stats) user_.showStats = !user_.showStats;
-    if (in.reset) { if (work_.active()) startJob(*work_.job()); else reset(); }
+    if (in.reset) { if (work_.active()) startChallenge(*work_.challenge()); else reset(); }
     if (in.view) player_->nextView();
     if (in.slow) { slow_ = !slow_; say(slow_ ? "Slow motion on" : "Slow motion off"); }
 
@@ -354,7 +355,7 @@ void App::frame(float dt, const Input& in) {
         else grabber_->grab(now, player_->yaw());
     }
     if (riding) {}
-    else if ((in.spawn || in.remove) && work_.active()) say(in.spawn ? "Nothing to spawn on a job" : "Nothing can be deleted on a job");
+    else if ((in.spawn || in.remove) && work_.active()) say(in.spawn ? "Nothing to spawn in a challenge" : "Nothing can be deleted in a challenge");
     else if (in.spawn && spawnAt(*physics_, item_, static_cast<MaterialId>(mat_), scale_, now.eye, now.dir, player_->yaw()) == kNoObject) say("No room for more objects");
     if (riding) {}
     else if (in.remove && !work_.active() && tool_ == Tool::Winch && (!arsenal_->cables().empty() || arsenal_->first())) { arsenal_->dropCables(); say("Cables taken away"); }
@@ -383,11 +384,11 @@ void App::frame(float dt, const Input& in) {
         acted_ |= !menu_ && ((mending && mender_->beam()) || (in.use && tool_ == Tool::Cutter && breaker_->cutting() > 0));
         if (mender_->step(aim(1), mending) == Mender::Result::Done) {
             const auto s = static_cast<size_t>(mender_->site());
-            if (s < lowest_.size()) { if (!destruction_->sites()[s].small && !(work_.job() && work_.job()->goal == Goal::Restore) && lowest_[s] * 10 < destruction_->sites()[s].planned * 6) award("whole"); lowest_[s] = destruction_->sites()[s].planned; }
+            if (s < lowest_.size()) { if (!destruction_->sites()[s].small && !(work_.challenge() && work_.challenge()->goal == Goal::Restore) && lowest_[s] * 10 < destruction_->sites()[s].planned * 6) award("whole"); lowest_[s] = destruction_->sites()[s].planned; }
             say(destruction_->sites()[static_cast<size_t>(mender_->site())].name + " is whole again");
         }
         district_->step();
-        weather_->calm = work_.active();                                  // on a job only the player's own work counts
+        weather_->calm = work_.active();                                  // in a challenge only the player's own work counts
         weather_->step(player_->feet(1));
         disasters_->step();
         player_->wind = disasters_->wind(player_->feet(1) + glm::vec3(0, 1, 0));
@@ -416,7 +417,7 @@ void App::frame(float dt, const Input& in) {
     destruction_->maxDebris = user_.debris;
     for (const Puff& p : destruction_->takePuffs()) effects_.add(p);
     for (const auto& b : destruction_->takeBlasts()) {
-        if (b.fuel && !work_.active()) fire_->heatAround(b.at, 3.2f, 1.6f);        // on a job only the player's own work counts
+        if (b.fuel && !work_.active()) fire_->heatAround(b.at, 3.2f, 1.6f);        // in a challenge only the player's own work counts
         heardBlasts_.push_back(b);
         shake_ = std::min(1.0f, shake_ + 1.6f * std::cbrt(b.kg) / (4 + glm::distance(b.at, player_->eye(1))));
     }
@@ -850,8 +851,8 @@ std::string App::state() const {
       << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
       << ",\"planned\":" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].planned : 0) << ",\"message\":\"" << message_ << "\",\"byGun\":" << (grabber_->held() != kNoObject && grabber_->byGun()) 
       << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"replay\":" << (show_ ? show_->at() : -1.0f) << ",\"replayEnd\":" << (show_ ? show_->end() : 0.0f) << ",\"replayBest\":" << (show_ && showing_ == kBest) << ",\"showing\":" << showing_ << ",\"tapes\":" << recorder_.tapes().size() << ",\"taping\":" << recorder_.taping() << ",\"tapeSeconds\":" << recorder_.tapeSeconds() << ",\"tapeFull\":" << recorder_.tapeFull() << ",\"replayView\":" << static_cast<int>(showView_) << ",\"replaySpeed\":" << showSpeed_ << ",\"paused\":" << paused_ << ",\"replayCam\":[" << showCam_.pos.x << "," << showCam_.pos.y << "," << showCam_.pos.z << "],\"bestLost\":" << (recorder_.best() ? recorder_.best()->lost : 0) << ",\"replayAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : replayAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disasterAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : disasterAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\"" << mapState() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
-      << ",\"job\":\"" << (work_.job() ? work_.job()->id : "") << "\",\"jobState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"jobTime\":" << work_.time()
-      << ",\"money\":" << career_.money << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
+      << ",\"challenge\":\"" << (work_.challenge() ? work_.challenge()->id : "") << "\",\"challengeState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"challengeTime\":" << work_.time()
+      << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
       << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"region\":\"" << region_ << "\",\"swimming\":" << player_->swimming() << ",\"gears\":" << career_.found.size() << ",\"vehicles\":" << garage_->vehicles().size() << "}";
     return o.str();
 }
@@ -872,7 +873,7 @@ void App::scene(const std::string& full) {
     };
     auto stand = [&](glm::vec3 p, float yaw, float pitch) { player_->teleport(p, yaw, pitch); skip(8); };
     player_->setView(Player::View::First);
-    leaveJob();
+    leaveChallenge();
     board_ = Board::None;
     toasts_.clear();
     reset();

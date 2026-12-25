@@ -59,8 +59,7 @@ void App::explore(float dt) {
     const auto& finds = District::finds();
     for (int i = 0; i < static_cast<int>(finds.size()); ++i) {
         if (glm::distance(p + glm::vec3(0, 0.9f, 0), finds[static_cast<size_t>(i)]) > 1.7f || !started_ || !career_.found.insert(i).second) continue;
-        career_.money += 150;
-        toasts_.push_back("Golden gear " + std::to_string(career_.found.size()) + " of " + std::to_string(finds.size()) + "   +$150");
+        toasts_.push_back("Golden gear " + std::to_string(career_.found.size()) + " of " + std::to_string(finds.size()));
         keep();
         if (career_.found.size() == finds.size()) award("gears");
     }

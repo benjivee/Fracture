@@ -1,7 +1,8 @@
-FRACTURE 0.18.0 - Your own recordings
+FRACTURE 0.19.0 - Everything open from the start
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
+The other buttons there: pick a place on the map to start at, the challenges, and full screen.
 Or open the file index.html in Chrome. It is the whole game and also works without internet.
 
 If it runs slowly: Tab, Graphics, Low, and move Sharpness down. Full screen is in the menu.
@@ -13,10 +14,10 @@ THE MAP
 Press M, or Tab, World, "Open the map". It shows the whole world, where you are, and which buildings are damaged (orange) or mostly gone (red).
 Click a dot, a building or any free spot and you are there. Blue dots are indoors: a bank, a hospital, a lift, an office, hotel rooms.
 Scroll or + and - zoom, dragging moves the map. By keyboard: arrows or W A S D choose a place, Enter goes there. M closes it.
-On a job the map only shows the way. Travelling belongs to free play.
+In a challenge the map only shows the way. Travelling belongs to free play.
 
 PAUSE
-The game stands still while the map, the Q screen, the menu (Tab) or the job board is open, and goes on where it was when you close it.
+The game stands still while the map, the Q screen, the menu (Tab) or the challenges are open, and goes on where it was when you close it.
 
 WEATHER
 Clear, cloudy, rain, storm, fog and snow. It changes by itself every two or three minutes.
@@ -24,7 +25,7 @@ Tab, World: pick the weather you want, stop the changes, or make the wind up to 
 - Wind pushes loose things. In a gale (wind 3 x or more in a storm) crates fly and windows break.
 - Rain puts out fires in the open. Under a roof they go on burning. It also makes the roads slippery, and snow even more.
 - Lightning strikes the highest thing around, does some damage and can start a fire. You hear it later when it is far away.
-- On a job the weather is only for show, so it cannot win or lose the job for you.
+- In a challenge the weather is only for show, so it cannot win or lose it for you.
 
 CAMERA
 C goes from your own eyes to behind you, then to the front looking back at you, and round again. It works in vehicles too.
@@ -61,14 +62,14 @@ stairs, rooms with doorways and furniture. Just walk up the steps, no jumping ne
   The green button beside the door goes up one floor, the red one down.
 - Everything inside breaks. Plant charges by the columns (4, then click) and set them off with R.
 - The blue dots on the map (M) are quick ways in: Inside the Bank, Inside the hospital, Tower lift, Tower office, Hotel rooms.
-GOLDEN GEARS: 15 are hidden, five in each new region and five in the city and the district. Each pays $150. Tab, World counts them.
+GOLDEN GEARS: 15 are hidden, five in each new region and five in the city and the district. Tab, World counts them.
 
 CONTROLS (left hand on W A S D, right hand on the trackpad)
 W A S D ............ walk            Shift ... sprint
 Space .............. jump            V ....... crouch
 Trackpad ........... look around. The arrow keys do it too.
 Click or F ......... use the tool in hand, throw what you hold
-J .................. job board (also at the top of Q)
+J .................. challenges and awards (also at the top of Q)
 M .................. map: click a place to go there
 E .................. pick up, drop, press a green button. A two-finger click does the same.
 Q .................. choose a tool, an object, a material or a building piece on one screen
@@ -79,7 +80,7 @@ R .................. set off your charges. Winch: reel in. Booster: light them. 
 Hold R + look ...... rotate what you hold
 Z .................. spawn           X ....... delete an object or part. With the winch or booster: take them all off.
 C .................. camera: through your eyes, from behind, from the front
-T .................. slow motion     Hold G .. rebuild everything, or start the job again
+T .................. slow motion     Hold G .. rebuild everything, or start the challenge again
 Tab or Esc ......... menu            H ....... show FPS
 
 VEHICLES (free play)
@@ -98,18 +99,13 @@ THE TOOLS
 4 Explosives . charges (R), grenades, rocket launcher, timed bomb (runs by itself), nitro can (goes off when hit), air strike
 5 Fire ....... flamethrower (wood burns and the fire spreads), extinguisher (hold)
 6 Build ...... repair gun, scanner, builder
-Everything is open in free play, with no limit on ammunition. Jobs hand out their own tools.
+Everything is open from the start and at full strength, with no limit on ammunition. Tab, Tools has sliders for more or less.
 
-JOBS
-Press Q and then the big button at the top, or press J. Arrow keys choose, Enter starts.
-- 18 jobs and 5 challenges. Each has up to three stars. More stars open more jobs.
-- Each job says which tools and how many charges you get. The clock starts with your first move.
-- Click a charge again to take it back. The building to destroy has a red frame on the map, one to protect a blue frame.
-- Jobs pay money for research. Bigger hammers and charges count in jobs. A better cutter, repair gun and
-  gravity gun and a timed fuse work everywhere.
-- Awards count in free play too.
-- Starting a job rebuilds the city. Q, Leave this job, takes you back to free play with your own settings.
-- Progress is kept in this browser only. Another computer, or clearing the browser data, starts from nothing.
+CHALLENGES
+Five of them, with up to three stars each. Press J, choose one, press Enter.
+- Sixty seconds, Just the one, Strong arms, Car toss, Master builder. Each says which tools you get. The clock starts with your first move.
+- Starting one rebuilds the world. Q, Leave this challenge, takes you back to free play.
+- Awards come by themselves while you play. Stars, awards and golden gears are kept in this browser.
 
 DOWNTOWN
 Walk or drive east along the main street, or press Tab, World and pick a place.
@@ -153,4 +149,4 @@ TRY THIS
 - T for slow motion just before you press R.
 
 NOT IN THIS VERSION: street lights glow but do not light the ground.
-No driving during a job. The buildings outside the walls are scenery.
+No driving during a challenge. The buildings outside the walls are scenery.

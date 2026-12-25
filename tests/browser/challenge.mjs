@@ -1,0 +1,26 @@
+// The challenges with real keys: the board, one started, played, won and saved, one lost, leaving, and old saves.
+import {open,ready} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms)); let bad=0;
+const {b,g}=await open(undefined,1366,768); g.removeAllListeners('console'); await ready(g);
+const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
+const ok=(v,what,more='')=>{console.log(v?'ok  ':'FAIL',what,more); if(!v) bad++;};
+const key=async(k,d=200,w=600)=>{await g.keyboard.press(k,{delay:d}); await wait(w);};
+const until=async(f,ms=60000)=>{const t=Date.now(); let c; do{c=await st(); if(f(c)) return c; await wait(250);}while(Date.now()-t<ms); return c;};
+const click=async(x,y)=>{await g.mouse.move(x,y,{steps:3}); await wait(500); await g.mouse.click(x,y,{delay:250}); await wait(800);};
+const turn=async(yaw,pitch)=>{for(let i=0;i<60;i++){const c=await st(); let dy=Math.atan2(Math.sin(yaw-c.yaw),Math.cos(yaw-c.yaw)),dp=pitch-c.pitch; if(Math.abs(dy)<.02&&Math.abs(dp)<.02) return; await g.evaluate((x,y)=>Module._fr_look(x,y),-dy/.0021,-dp/.0021); await wait(300);}};
+const begin=async save=>{await g.evaluate(s=>{s?localStorage.setItem('fracture-career',s):localStorage.removeItem('fracture-career'); localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n');},save); await g.reload(); await ready(g); await g.click('#go'); await wait(900);};
+let c;
+await begin('money 4200\njob first 3 0\njob throw 2 12\nstudy hammer1\naward view\naward learn\ngear 7\n'); c=await st(); ok(c.stars===2&&c.awards===1&&c.gears===1,'a save from before keeps challenges, awards and gears',[c.stars,c.awards,c.gears]);
+ok(Math.abs(c.hammer-2.5)<.01,'the hammer is at full strength from the start',c.hammer);
+await key('j'); c=await st(); ok(c.board===1,'J opens the board'); await key('ArrowDown'); c=await st(); ok(c.chosen==='single','the down arrow chooses the next one',c.chosen);
+await key('Enter'); c=await until(c=>c.challengeState===1); ok(c.challenge==='single'&&!c.menu&&c.tool===3,'Enter starts it, with a charge in hand, and the clock waits'); await g.screenshot({path:'c1.png'});
+await key('2'); c=await st(); ok(c.tool===3,'the hammer is locked in this one',c.message); await key('z'); c=await st(); ok(c.spawned===0,'nothing can be spawned');
+await turn(c.yaw,-1); await key('f'); c=await st(); ok(c.used===1,'the only charge is on the road'); await turn(c.yaw+1.2,-.05); await g.keyboard.down('w'); await wait(2500); await g.keyboard.up('w');
+await key('r'); c=await until(c=>c.challengeState>=4,90000); ok(c.challengeState===5&&c.board===2,'a wasted charge loses it',`state ${c.challengeState}, ${c.done} parts`); await wait(900); await g.screenshot({path:'c2.png'});
+await key('Escape'); c=await st(); ok(!c.menu&&c.challengeState===0,'Esc goes back to free play'); await key('z'); c=await st(); ok(c.spawned===1,'spawning works again');
+await key('q'); await g.screenshot({path:'c3.png'}); await key('q'); await key('j'); await key('ArrowUp'); await key('ArrowUp'); await key('Enter'); c=await until(c=>c.challengeState===1); ok(c.challenge==='sixty','another one from the board',c.challenge);
+await key('2'); await key('f'); c=await until(c=>c.challengeTime>3,60000); ok(c.challengeState===2&&c.challengeTime>3,'its clock runs after the first swing',c.challengeTime.toFixed(1)+'s');
+await key('q'); await g.screenshot({path:'c4.png'}); await key('q'); await key('Tab'); await click(246,677); c=await st(); ok(c.board===1,'the menu has the board too'); for(let i=0;i<5;i++) await key('ArrowDown',150,350); await key('Enter'); c=await until(c=>c.challenge==='rebuild'&&c.challengeState===1); ok(c.challenge==='rebuild'&&c.tool===5,'Master builder starts with the repair gun',c.tool);
+await turn(Math.atan2(-(57-c.x),-(2-c.z)),.12); await g.keyboard.down('f'); c=await until(c=>c.challengeState>=4,200000); await g.keyboard.up('f'); ok(c.challengeState===4&&c.board===2&&c.stars>2,'and is won by repairing',`${c.done}%, ${c.stars} stars`); await wait(900); await g.screenshot({path:'c5.png'});
+const saved=await g.evaluate(()=>localStorage.getItem('fracture-career')); ok(/challenge rebuild [1-3]/.test(saved)&&!/money|study/.test(saved),'it is saved, without money',saved.replace(/\n/g,', '));
+await g.reload(); await ready(g); const d=await st(); ok(d.stars===c.stars,'and still there after a reload',d.stars);
+console.log(bad,'failed'); await b.close(); process.exit(bad?1:0);

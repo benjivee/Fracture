@@ -26,9 +26,9 @@ public:
     int placed() const { return placed_; }                       // since the last clear()
     int waiting() const { return static_cast<int>(charges_.size() + fuse_.size()); }
     float hammerForce = 1, chargeSize = 2;                       // player settings
-    float cutSpeed = 1, fuseGap = 0.09f;                         // better with research. fuseGap: seconds from one charge to the next
+    float cutSpeed = 1, fuseGap = 0.09f;                         // fuseGap: seconds from one charge to the next
     int limit = kMaxCharges;                                     // charges that may be placed at once
-    int budget = 1 << 30;                                        // and in all, on a job
+    int budget = 1 << 30;                                        // and in all, in a challenge
 
 private:
     Physics& physics_;

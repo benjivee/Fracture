@@ -5,7 +5,7 @@
 
 namespace fr {
 void App::startDisaster(Disasters::Kind k) {
-    if (work_.active()) { say("No disasters on a job"); return; }
+    if (work_.active()) { say("No disasters in a challenge"); return; }
     const Grabber::Aim now = aim(1);
     const glm::vec3 me = player_->feet(1);
     glm::vec3 to = me;

@@ -36,7 +36,7 @@ public:
 
     bool changes = true;                                     // player settings: it turns into something else by itself
     float force = 1;                                         // of the wind
-    bool calm = false;                                       // on a job the weather is only for show
+    bool calm = false;                                       // in a challenge the weather is only for show
 
 private:
     void blow();

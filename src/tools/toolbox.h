@@ -5,7 +5,7 @@
 #include <vector>
 
 namespace fr {
-// The order is fixed: saved games and jobs refer to it. The sets below decide what the player sees.
+// The order is fixed: saved games and challenges refer to it. The sets below decide what the player sees.
 enum class Tool : int {
     Hands, Gravity, Hammer, Charges, Cutter, Repair, Scanner, Build,
     Winch, Booster, Drill, Laser, Scatter, Rifle, Rotary, Cannon, Grenade, Rocket, Bomb, Nitro, Strike, Flame, Extinguisher, Count

@@ -1,13 +1,14 @@
-# Browser build 0.18.0 test report (2026-12-24)
+# Browser build 0.19.0 test report (2026-12-24)
 
 ## Passed
+- Jobs, money and research are gone, and with them the 18 tests that played the jobs. The goals of the challenges went up, because every tool now has its full strength.
 - 2 new simulation tests for recordings: one of 82 seconds, with two buildings blown up and a rebuild in between, matches the world at its start, in the middle and at its end; and the biggest
   collapse is kept from two seconds before the blast until eight seconds after the last thing broke. 70 seconds with one building blown up fill 2% of the room for recordings.
 - `record.mjs`: a recording started and stopped with real clicks, with walking, a meteor and a rebuild in it. Time spent in a menu is not recorded.
 - 3 new simulation tests for travelling: all 48 places on the map can be stood on; a click anywhere in the four regions leads to free ground, and a click on a building to a spot
   beside it that looks at it; a room that has fallen is left out, and the ground beside it taken. The first one found that "Crown building" put the player inside a parked car: moved.
-- `map.mjs`: the map with real clicks and keys: opening from M and from the menu, seven places, a field, a gap between containers, a building, zoom, dragging, keys only, from the driving seat and on a job.
-- `pause.mjs`: with the player in the middle of a jump, the map, the Q screen, the menu and the job board each stop the world and its sounds, and closing them lets the jump end.
+- `map.mjs`: the map with real clicks and keys: opening from M and from the menu, seven places, a field, a gap between containers, a building, zoom, dragging, keys only, from the driving seat and in a challenge.
+- `pause.mjs`: with the player in the middle of a jump, the map, the Q screen, the menu and the challenges each stop the world and its sounds, and closing them lets the jump end.
 - 1 new simulation test for the towers: the green and red buttons of the lifts go one floor at a time through all four towers, and there is furniture on every floor.
   About 3800 pieces of furniture stand still, and no tower carries more than 78% of what it can with its new rooms.
 - The tallest tower tips over sooner than before: 24 seconds after its base is blown out it has fallen, up to 80 m away.
@@ -28,14 +29,14 @@
 - `regions.mjs`: a boat, swimming, diving and a golden gear with real key presses in Chrome.
 - 6 new simulation tests for the weather: every kind arrives and leaves again, the whole city stands through a storm, a light box blows away
   in a storm and a heavy crate only in a gale, which also breaks windows; rain puts out a fire in the open but not under a roof; lightning
-  hits high places and breaks things, but never on a job.
+  hits high places and breaks things, but never in a challenge.
 - `weather.mjs`: the weather buttons, rain that follows the clouds, the sound of rain and thunder, and that the weather is kept after a reload.
 - A picture in rain, storm or fog takes about 4% longer to draw than in clear weather. In a storm the simulation takes a few milliseconds more
   with Chrome slowed down four times, because the wind keeps some loose things moving.
 - `sound.mjs`: silent before Play, then the right sound for footsteps, hammer, gun, charges, falling pieces and engines. The output was recorded:
   the loudest sample while a building is blown up is 0.64 of the limit, so nothing clips. Mute is silent and is remembered.
 - With Chrome slowed down four times, a frame takes as long as before sound was added, also while the tallest tower falls.
-- 106 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
+- 88 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
 - Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
   The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 60 m high and reaches more than 40 m from its foot.
 - `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,
@@ -48,11 +49,11 @@
 - `drive.mjs`: getting in and out, steering, braking, every vehicle from the picker, and rockets, with real key presses in Chrome.
 - Every gun, bomb and power tool is used on a real building and has to do its damage: four grenades
   break 38 of the workshop's 117 parts, four rockets 52, one timed bomb 116. The barn burns down when left alone and loses nothing when the
-  extinguisher comes in time. Brick does not burn. A robot player still wins every job and challenge with three stars, in at most six tries: how things break hangs a little on luck.
+  extinguisher comes in time. Brick does not burn. A robot player still wins every challenge with three stars, in at most six tries: how things break hangs a little on luck.
 - `cover.mjs`: the start screen is gone for good once the game runs, and only comes back if the game stops with an error.
 - `arms.mjs`: the picker and the new tools with real key presses in Chrome: guns, rockets, grenades, fire, winch, booster, air strike and laser.
-- Checks in Chrome with real key presses: opening the board, a job won with the crane, one with four charges, a challenge lost on time,
-  research, leaving a job, saving and loading, and going back to free play. The older checks of the controls, tools, machines and city still pass.
+- `challenge.mjs`: one challenge lost and one won with real key presses, what is locked meanwhile, saving and loading, and a save from before 0.19 that keeps its stars, awards and gears.
+- `home.mjs`: every button of the start screen, with the mouse and from the keyboard.
 
 ## Not tested
 - Real loudspeakers. The deepest part of a blast is below what small laptop speakers can play.
@@ -75,7 +76,7 @@
 - Windows of the tall towers are drawn on their walls. Their rooms are lit evenly, not by lamps that can be hit. There are no stairs in them, only lifts. Farmhouses, houses and sheds have no stairs. The buildings beyond the walls and the crane frame cannot be broken.
 - Fire burns timber only, and big explosions have a hitch: the slowest single step measured was about 60 ms, at the foot of a skyscraper.
 - At most 140 parts burn at the same time.
-- Vehicles cannot be used during jobs, and at most 12 can be brought in at once.
+- Vehicles cannot be used during challenges, and at most 12 can be brought in at once.
 - Rebar does not exist yet.
 - While an earthquake or a tornado brings several buildings down at once, up to 3000 pieces move, and the game runs in slow motion on a slow machine.
 - A replay leaves out soot, cracks and the charges and cables you placed. What is on fire goes black again, but not what an explosion blackened.

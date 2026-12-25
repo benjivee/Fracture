@@ -141,7 +141,7 @@ void App::drawWorldMap() {
         d->AddRectFilled({p.x + 2, p.y + 2}, {q.x + 2, q.y + 2}, IM_COL32(0, 0, 0, 90), 2);
         d->AddRectFilled(p, q, left > 0.985f ? IM_COL32(138, 149, 160, 255) : left > 0.5f ? IM_COL32(240, 165, 60, 255) : IM_COL32(200, 62, 40, 255), 2);
         if (over && !mapKeyed_ && point.x > s.lo.x && point.x < s.hi.x && point.y > s.lo.y && point.y < s.hi.y) under = static_cast<int>(i);
-        if (work_.active() && (work_.target(i) || work_.guarded(i))) d->AddRect({p.x - 4, p.y - 4}, {q.x + 4, q.y + 4}, work_.target(i) ? IM_COL32(255, 80, 50, 255) : IM_COL32(90, 190, 255, 255), 2, 0, 2.4f);
+        if (work_.active() && work_.target(i)) d->AddRect({p.x - 4, p.y - 4}, {q.x + 4, q.y + 4}, IM_COL32(90, 190, 255, 255), 2, 0, 2.4f);
     }
     if (under >= 0) d->AddRect(at(sites[static_cast<size_t>(under)].lo), at(sites[static_cast<size_t>(under)].hi), col(kInk), 2.0f, 0, 2.0f);
 
@@ -220,7 +220,7 @@ void App::drawWorldMap() {
     ImGui::TextUnformatted("MAP");
     ImGui::PopFont();
     ImGui::PushTextWrapPos(w);
-    if (work_.active()) ImGui::TextColored(kAccent, "On a job you get about on foot or by car. Travelling by map belongs to free play.");
+    if (work_.active()) ImGui::TextColored(kAccent, "In a challenge you get about on foot or by car. Travelling by map belongs to free play.");
     else ImGui::TextUnformatted("Click a dot, a building or any spot to go there.");
     if (!narrow) ImGui::Dummy({0, 8});
     const District::Place* chosen = mapPick_ >= 0 ? &places[static_cast<size_t>(mapPick_)] : nullptr;

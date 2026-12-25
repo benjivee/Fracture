@@ -34,7 +34,7 @@ public:
     bool straining() const { return straining_; }
     bool byGun() const { return gun_; }
     float strength = 1.0f;
-    float gunPower = 1.0f;                             // better with research
+    float gunPower = 1.0f;                             // 1: a plain one
 
 private:
     void letGo();

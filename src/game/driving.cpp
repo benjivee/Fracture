@@ -20,7 +20,7 @@ ObjectId App::ownVehicle(const Grabber::Aim& now) const {
 }
 
 bool App::board(ObjectId part) {
-    if (work_.active()) { say("No driving on a job"); return false; }
+    if (work_.active()) { say("No driving in a challenge"); return false; }
     const ObjectId frame = garage_->frameOf(part);
     if (frame == kNoObject || !garage_->enter(frame)) return false;
     onFootView_ = player_->view();
@@ -65,7 +65,7 @@ void App::bring(VehicleKind k) {
 
 // Four to begin with, at the city gate where the game starts.
 void App::parkVehicles() {
-    if (own_) return;                                        // jobs are done on foot
+    if (own_) return;                                        // challenges are done on foot
     garage_->spawn(VehicleKind::Racer, {114.5f, 0.02f, 29.6f}, 0);
     garage_->spawn(VehicleKind::Bulldozer, {107.5f, 0.02f, 35.0f}, 0);
     garage_->spawn(VehicleKind::RamTruck, {107.0f, 0.02f, 29.0f}, 0);

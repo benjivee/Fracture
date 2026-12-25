@@ -67,24 +67,24 @@ private:
     void say(std::string text);
     void load();
     void save() const;
-    // board.cpp: jobs, research and awards
+    // board.cpp: challenges and awards
     enum class Board { None, List, Result };
-    enum class Tab { Jobs, Challenges, Research, Awards };
-    void startJob(const Job& j);
-    void leaveJob();                             // back to free play, with the player's own settings
+    enum class Tab { Challenges, Awards };
+    void startChallenge(const Challenge& j);
+    void leaveChallenge();                             // back to free play, with the player's own settings
     void openBoard(Board b);
     void workOn(float dt);                       // once a frame
-    void closeJob();
+    void closeChallenge();
     void watch();                                // looks for awards, a few times a second
     void award(const char* id);
     void keep();
-    void applyResearch();
-    const Job* nextJob() const;
+    void arm();
+    const Challenge* nextChallenge() const;
     void drawBoard();
     void boardKey(const std::string& code);
     void drawResult();
-    void drawJob();                              // the panel at the top of the screen
-    void drawJobPicker(float full);
+    void drawChallenge();                              // the panel at the top of the screen
+    void drawChallengePicker(float full);
     // driving.cpp
     bool board(ObjectId part);                   // gets into the vehicle this belongs to
     void getOut();
@@ -221,13 +221,12 @@ private:
     int mapPick_ = -1;                                       // the place chosen with the keys, or under the pointer
     std::vector<glm::vec2> mapPins_;                         // where they are drawn, on the screen
     glm::vec4 mapView_{0};                                   // world x and z at the left top, pixels per metre
-    Tab boardTab_ = Tab::Jobs;
-    std::string chosen_ = "first";               // the job shown on the board
+    Tab boardTab_ = Tab::Challenges;
+    std::string chosen_ = "sixty";               // the challenge shown on the board
     struct Own { float hammer, charge, brittle, strength; PhysicsSettings phys; };
-    std::optional<Own> own_;                     // the free play settings, while a job uses its own
+    std::optional<Own> own_;                     // the free play settings, while a challenge uses its own
     bool acted_ = false, kept_ = true, enter_ = false, scrollTo_ = false, sure_ = false;     // enter_: Enter was pressed on the board
     float workTime_ = 0, sinceCrane_ = 1e9f, boardTime_ = 0;
-    float fuseGap_ = 0.09f;
     int built_ = 0, gatehouse_ = -1, cars_ = -1, parkedCars_ = 0;
     std::vector<int> lowest_;                    // per building: the fewest whole parts since the last rebuild
     std::vector<ObjectId> pumps_;

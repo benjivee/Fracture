@@ -14,7 +14,7 @@ There are disasters: a tornado that walks from building to building, an earthqua
 They use the same forces as everything else, so what falls depends on what is hit.
 
 M opens a map of the whole world that shows what stands and what has fallen. Click a place, a building or any free spot on it to go there.
-The game is paused while the map, a menu or the job board is open.
+The game is paused while the map or a menu is open.
 
 Start and stop a recording from the Q screen and watch all of it again, from any side and at any speed. Y plays the last minute, and the biggest collapse is kept from what set it off until the rubble lies still.
 
@@ -27,7 +27,7 @@ Green Valley has a farm, a windmill, a forest, a brook with bridges and a villag
 Most city buildings can be walked through: stairs lead from floor to floor, there are rooms with doorways and furniture, and every floor of the towers has rooms, furniture, light and a lift.
 Plant charges inside, or knock the stairs out from under yourself. All of it breaks like the rest.
 
-A job board adds 18 demolition contracts and 5 challenges with stars, money, research and awards. Free play stays open next to it.
+Every tool is there from the start, at full strength. Five challenges with stars and 17 awards are there for those who want a goal.
 
 ![The tallest tower comes down](docs/pictures/tower-falls.jpg)
 
@@ -63,7 +63,7 @@ A job board adds 18 demolition contracts and 5 challenges with stars, money, res
 
 ![The district](docs/pictures/district.jpg)
 
-![The job board](docs/pictures/board.jpg)
+![The challenges](docs/pictures/board.jpg)
 
 ![A building losing its front columns](docs/pictures/collapse.jpg)
 
@@ -94,7 +94,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/srv.mjs &
     node tests/browser/play.mjs
 
-`drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `career.mjs` plays jobs, `city.mjs` plays through the city, `downtown.mjs` visits the new part of it and brings its tallest tower down, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
+`drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `challenge.mjs` plays the challenges, `home.mjs` presses the buttons of the start screen, `city.mjs` plays through the city, `downtown.mjs` visits the new part of it and brings its tallest tower down, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
 `disasters.mjs` starts every disaster, `replay.mjs` watches one again, `record.mjs` starts, stops and watches a recording, `map.mjs` travels by map, `pause.mjs` checks that menus stop the world, `interiors.mjs` climbs stairs, plants charges inside and rides a lift, `regions.mjs` drives a boat, swims and finds a gear, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
@@ -110,7 +110,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/audio` | The mixer: distance, direction, slow motion, and what is left out when too much happens at once |
 | `src/player` | Walking, jumping, crouching, swimming, the three cameras |
 | `src/tools` | `toolbox` lists the tools and their sets, `arsenal` has guns, rockets, bombs, boosters, winch, laser and flames, `breaker` the hammer, charges and cutter |
-| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of jobs, research and awards, `work` runs a job, `board` shows them. `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
+| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of challenges and awards, `work` runs a challenge, `board` shows them. `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
 | `src/render` | WebGL 2 renderer |
 | `shaders` | Lighting, sky, generated material textures |
 | `tests` | Simulation tests; `tests/browser` plays the page |

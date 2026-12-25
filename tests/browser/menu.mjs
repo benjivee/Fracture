@@ -1,7 +1,7 @@
 import {open,ready} from './lib.mjs'; import fs from 'fs';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 fs.copyFileSync('/home/user/build-web/index.html','/tmp/index.html');
-const {b,g}=await open('file:///tmp/index.html',1366,768); await ready(g); await g.mouse.click(700,300); await wait(800);
+const {b,g}=await open('file:///tmp/index.html',1366,768); await ready(g); await g.click('#go'); await wait(800);
 const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
 await g.keyboard.press('Tab',{delay:200}); await wait(1200);
 const tab=async(x,n)=>{await g.mouse.move(x,95,{steps:3}); await wait(500); await g.mouse.down(); await wait(400); await g.mouse.up(); await wait(900); await g.screenshot({path:n+'.png'}); console.log(n,(await st()).page);};
@@ -11,7 +11,7 @@ let c=await st(); console.log('High pressed: msaa',c.msaa,'scale',c.scale);
 await g.keyboard.press('Tab',{delay:200}); await wait(1500); console.log('stored', (await g.evaluate(()=>localStorage.getItem('fracture-settings'))).replace(/\n/g,', '));
 await g.evaluate(()=>Module.ccall('fr_scene',null,['string'],['steel'])); await wait(4000); await g.screenshot({path:'high.png'});
 await g.reload(); await ready(g); console.log('after reload msaa',(await st()).msaa);
-await g.mouse.click(700,300); await wait(1500); await g.screenshot({path:'full.png'});
+await g.click('#go'); await wait(1500); await g.screenshot({path:'full.png'});
 await g.keyboard.press('q',{delay:200}); await wait(1500); await g.screenshot({path:'picker.png'});
 await g.mouse.move(940,230,{steps:3}); await wait(500); await g.mouse.down(); await wait(400); await g.mouse.up(); await wait(900); c=await st(); console.log('clicked a tool in the picker: tool',c.tool,'picker',c.picker);
 for(let i=0;i<3;i++){ await g.keyboard.press('6',{delay:200}); await wait(500); } await wait(1200); await g.screenshot({path:'builder.png'});

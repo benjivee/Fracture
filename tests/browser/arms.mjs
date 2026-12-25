@@ -2,7 +2,7 @@
 import {open,ready} from './lib.mjs'; const part=process.argv[2];
 const wait=ms=>new Promise(r=>setTimeout(r,ms)); let bad=0;
 const {b,g}=await open(undefined,1366,part=='shots'?768:620); g.removeAllListeners('console'); await ready(g);
-await g.evaluate(()=>{localStorage.clear(); localStorage.setItem('fracture-settings','render_scale '+(innerHeight>700?'0.8':'0.4')+'\nauto_scale 0\n');}); await g.reload(); await ready(g); await g.mouse.click(700,300); await wait(800);
+await g.evaluate(()=>{localStorage.clear(); localStorage.setItem('fracture-settings','render_scale '+(innerHeight>700?'0.8':'0.4')+'\nauto_scale 0\n');}); await g.reload(); await ready(g); await g.click('#go'); await wait(800);
 const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
 const ok=(v,what,more='')=>{console.log(v?'ok  ':'FAIL',what,more); if(!v) bad++;};
 const key=async(k,d=250,w=600)=>{await g.keyboard.press(k,{delay:d}); await wait(w);};

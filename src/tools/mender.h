@@ -12,7 +12,7 @@ public:
     Result step(const Aim& aim, bool held);                  // one fixed physics step
     std::optional<glm::vec3> beam() const { return beam_; }  // where it is working
     int site() const { return site_; }
-    float speed = 1;                                         // better with research
+    float speed = 1;                                         // 1: a plain one
 
 private:
     Physics& physics_;

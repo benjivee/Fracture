@@ -28,7 +28,7 @@ SOFTWARE.
 <head>
 <meta charset="utf-8">
 <title>FRACTURE</title>
-<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Walk a city and an industrial district and bring down glass towers, flats, shops, a city hall, a factory, a chimney and more, blow up cars and petrol pumps, with a sledgehammer, a jackhammer, a laser, guns, a cannon, rockets, grenades, bombs, an air strike, boosters, a winch, a flamethrower, a gravity gun or a wrecking crane: each collapses according to the supports that are left. Drive a ram truck, a bulldozer or a rocket truck through them. Repair them, scan them, or build your own. Pick up, throw and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. A job board has demolition contracts and challenges with stars, money, research and awards. Realistic daylight look, played with a keyboard and trackpad.">
+<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Walk a city and an industrial district and bring down glass towers, flats, shops, a city hall, a factory, a chimney and more, blow up cars and petrol pumps, with a sledgehammer, a jackhammer, a laser, guns, a cannon, rockets, grenades, bombs, an air strike, boosters, a winch, a flamethrower, a gravity gun or a wrecking crane: each collapses according to the supports that are left. Drive a ram truck, a bulldozer or a rocket truck through them. Repair them, scan them, or build your own. Pick up, throw and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Travel by map, start disasters, and record and replay what falls. Challenges with stars and awards. Realistic daylight look, played with a keyboard and trackpad.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -39,17 +39,26 @@ html,body{margin:0;height:100%;background:#15181b;color:#f1f0ec;font:16px/1.5 Ro
 /* Not quite opaque, so that Chrome always mixes the game into the page. Otherwise it may hand the game straight to the screen,
    and each time it switches between the two ways, the last picture of the page, the start screen, can flash up. */
 #canvas{opacity:.999}
-#cover{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,5vw,64px);background:linear-gradient(to top,rgba(12,14,16,.94),rgba(12,14,16,.45) 60%,rgba(12,14,16,.15));cursor:pointer;overflow:auto}
+#cover{position:fixed;inset:0;display:flex;flex-direction:column;padding:clamp(20px,5vw,64px);background:linear-gradient(to top,rgba(12,14,16,.94),rgba(12,14,16,.45) 60%,rgba(12,14,16,.15));cursor:pointer;overflow:auto}
 #cover[hidden]{display:none}
-h1{margin:0;font-size:clamp(44px,9vw,104px);line-height:.95;font-weight:800;letter-spacing:-.02em}
+h1{margin:auto 0 0;font-size:clamp(44px,9vw,104px);line-height:.95;font-weight:800;letter-spacing:-.02em}
 #cover p{margin:10px 0 0;max-width:58ch}
-#go{align-self:flex-start;margin-top:22px;min-height:52px;padding:0 28px;border:0;border-radius:8px;background:#ff7a1a;color:#140b04;font-family:inherit;font-size:18px;font-weight:700;line-height:1;cursor:pointer}
-#go:disabled{background:#3a3f44;color:#c9ccce;cursor:default}
-#go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#start{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+#start button{min-height:56px;padding:0 24px;border:1px solid rgba(255,255,255,.22);border-radius:12px;background:rgba(18,21,24,.72);color:#f1f0ec;font-family:inherit;font-size:17px;font-weight:600;line-height:1;cursor:pointer;transition:background .12s,border-color .12s,transform .12s}
+#start button:hover{background:rgba(52,58,64,.9);border-color:rgba(255,255,255,.5);transform:translateY(-1px)}
+#start button:active{transform:none}
+#start #go{min-width:190px;padding:0 34px;border-color:transparent;background:#ff7a1a;color:#140b04;font-size:21px;font-weight:800}
+#start #go:hover{background:#ff9444}
+#start #go:disabled{background:#3a3f44;color:#c9ccce;cursor:default;transform:none}
+#start button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#start .more[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){#start button{transition:none}}
 #bar{width:min(420px,100%);height:6px;margin-top:16px;border-radius:3px;background:#3a3f44;overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:#ff7a1a}
-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 24px;margin:24px 0 0;max-width:900px;font-size:15px}
-dl div{display:flex;gap:10px}dt{flex:none;width:92px;color:#ffb277;font-weight:600}dd{margin:0}
+#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px 28px;margin:26px 0 0;max-width:1080px;font-size:15px}
+#keys div{display:flex;align-items:center;gap:10px}
+#keys dt{flex:none;display:flex;gap:4px;min-width:118px}#keys dd{margin:0;color:#d5d8da}
+kbd{min-width:26px;padding:2px 7px;border:1px solid rgba(255,255,255,.28);border-bottom-width:2px;border-radius:6px;background:rgba(18,21,24,.8);color:#ffb277;font-family:inherit;font-size:13px;font-weight:600;line-height:1.5;text-align:center;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -58,22 +67,29 @@ dl div{display:flex;gap:10px}dt{flex:none;width:92px;color:#ffb277;font-weight:6
   <h1>FRACTURE</h1>
   <p id="note">Loading the yard</p>
   <div id="bar"><i></i></div>
-  <button id="go" disabled>Loading</button>
-  <dl>
-    <div><dt>W A S D</dt><dd>walk, drive</dd></div>
-    <div><dt>Trackpad</dt><dd>look around</dd></div>
-    <div><dt>Click or F</dt><dd>use the tool, throw</dd></div>
-    <div><dt>E</dt><dd>pick up, get in and out, buttons</dd></div>
-    <div><dt>Q</dt><dd>tools, objects, vehicles, jobs</dd></div>
-    <div><dt>1 to 6, scroll</dt><dd>sets of tools, next tool</dd></div>
-    <div><dt>R</dt><dd>set off, reel in, turn</dd></div>
-    <div><dt>Z</dt><dd>spawn an object</dd></div>
-    <div><dt>Space, Shift</dt><dd>jump, sprint</dd></div>
-    <div><dt>V</dt><dd>first or third person</dd></div>
-    <div><dt>T</dt><dd>slow motion</dd></div>
-    <div><dt>Hold G</dt><dd>rebuild everything</dd></div>
-    <div><dt>Arrow keys</dt><dd>also look around</dd></div>
-    <div><dt>Tab</dt><dd>menu, all settings</dd></div>
+  <div id="start">
+    <button id="go" disabled>Loading</button>
+    <button class="more" data-key="KeyM" hidden>Pick a place on the map</button>
+    <button class="more" data-key="KeyJ" hidden>Challenges</button>
+    <button class="more" id="wide" hidden>Full screen</button>
+  </div>
+  <dl id="keys">
+    <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>walk, drive, swim</dd></div>
+    <div><dt><kbd>Trackpad</kbd></dt><dd>look around, or the arrow keys</dd></div>
+    <div><dt><kbd>Click</kbd><kbd>F</kbd></dt><dd>use the tool, throw</dd></div>
+    <div><dt><kbd>E</kbd></dt><dd>pick up, get in, press buttons</dd></div>
+    <div><dt><kbd>Q</kbd></dt><dd>tools, vehicles, recording</dd></div>
+    <div><dt><kbd>M</kbd></dt><dd>map: click a place to go there</dd></div>
+    <div><dt><kbd>C</kbd></dt><dd>camera: eyes, behind, front</dd></div>
+    <div><dt><kbd>1</kbd>to<kbd>6</kbd></dt><dd>tool sets. Scroll: next tool</dd></div>
+    <div><dt><kbd>R</kbd></dt><dd>set off charges, reel in</dd></div>
+    <div><dt><kbd>Z</kbd></dt><dd>spawn an object</dd></div>
+    <div><dt><kbd>Space</kbd><kbd>Shift</kbd></dt><dd>jump, sprint</dd></div>
+    <div><dt><kbd>V</kbd></dt><dd>crouch, dive</dd></div>
+    <div><dt><kbd>T</kbd></dt><dd>slow motion</dd></div>
+    <div><dt><kbd>Y</kbd></dt><dd>watch the last minute again</dd></div>
+    <div><dt><kbd>Hold G</kbd></dt><dd>rebuild everything</dd></div>
+    <div><dt><kbd>Tab</kbd></dt><dd>menu, all settings</dd></div>
   </dl>
 </div>
 <script>
@@ -90,22 +106,28 @@ var Module = (() => {
     if (!on) { if (document.pointerLockElement) document.exitPointerLock(); return; }
     try { const p = canvas.requestPointerLock({ unadjustedMovement: false }); if (p && p.catch) p.catch(() => {}); } catch (e) {}
   };
-  const start = () => {
+  // `first`: a key to press at once, such as the one that opens the map. That screen needs the pointer free.
+  const start = first => {
     if (!ready || broken || playing) return;
     playing = true;
     cover.remove();                                                  // gone from the page, not only hidden: nothing is left to flash up
     canvas.focus();
     call('fr_start');
-    capture(true);
+    if (first) { key(first, 1); key(first, 0); } else capture(true);
   };
-  cover.addEventListener('click', start);
+  cover.addEventListener('click', e => { if (!e.target.closest('#start')) start(); });
+  go.addEventListener('click', () => start());
+  for (const b of document.querySelectorAll('[data-key]')) b.addEventListener('click', () => start(b.dataset.key));
+  const wide = $('wide');
+  wide.addEventListener('click', () => Module.fullscreen(!document.fullscreenElement));
+  document.addEventListener('fullscreenchange', () => { wide.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; });
 
   // Esc lets go of the pointer before the game sees the key, so that opens the menu.
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && want && playing) { want = false; call('fr_menu', 1); } });
 
   const ours = /^(Tab|Space|Arrow|Bracket|Quote|Slash|Backspace|F3$)/;
   addEventListener('keydown', e => {
-    if (!playing) { if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement !== go) start(); return; }
+    if (!playing) { if ((e.code === 'Enter' || e.code === 'Space') && !document.activeElement?.closest('#start')) start(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;                  // leave browser shortcuts alone
     if (ours.test(e.code)) e.preventDefault();
     if (!e.repeat) key(e.code, 1);
@@ -135,6 +157,7 @@ var Module = (() => {
     broken = true; playing = false;
     document.body.append(cover); cover.querySelector('#bar').hidden = true;
     note.textContent = text; go.textContent = 'Reload'; go.disabled = false;
+    for (const b of document.querySelectorAll('.more')) b.hidden = true;
     go.onclick = () => location.reload();
     capture(false);
   };
@@ -148,8 +171,9 @@ var Module = (() => {
       if (p < 1) return;
       ready = true;
       $('bar').hidden = true;
-      note.textContent = 'A city, an industrial district, a harbour and a green valley, made of parts that hold each other up. Knock them out, blow them up or cut them, then rebuild it. Many have stairs, rooms and lifts: go in and plant charges inside. Tab changes the weather, Q opens the job board.';
+      note.textContent = 'A city, an industrial district, a harbour and a green valley, made of parts that hold each other up. Knock them out, blow them up or cut them, and watch what falls. Then rebuild it all.';
       go.disabled = false; go.textContent = 'Play';
+      for (const b of document.querySelectorAll('.more')) b.hidden = b === wide && !document.fullscreenEnabled;
     },
     print: t => console.log(t), printErr: t => console.warn(t),
     onAbort: () => fail('The game stopped because of an error. Reload to start again.'),

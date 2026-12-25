@@ -2,7 +2,7 @@
 import {open,ready} from './lib.mjs'; const part=process.argv[2]||'1';
 const wait=ms=>new Promise(r=>setTimeout(r,ms)); let bad=0;
 const {b,g}=await open(undefined,1366,part=='shots'?768:620); g.removeAllListeners('console'); await ready(g);
-await g.evaluate(q=>{localStorage.clear(); localStorage.setItem('fracture-settings','render_scale '+q+'\nauto_scale 0\n');},part=='shots'?'0.8':'0.4'); await g.reload(); await ready(g); await g.mouse.click(700,300); await wait(800);
+await g.evaluate(q=>{localStorage.clear(); localStorage.setItem('fracture-settings','render_scale '+q+'\nauto_scale 0\n');},part=='shots'?'0.8':'0.4'); await g.reload(); await ready(g); await g.click('#go'); await wait(800);
 const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
 const ok=(v,what,more='')=>{console.log(v?'ok  ':'FAIL',what,more); if(!v) bad++;};
 const key=async(k,d=250,w=600)=>{await g.keyboard.press(k,{delay:d}); await wait(w);};
@@ -23,7 +23,7 @@ if(part=='1'){
 }
 if(part=='2'){
  await goto('Workshop'); await wait(800); await key('q'); await wait(600); await shot('w0'); c=await st(); ok(c.picker,'the picker is open');
- await g.mouse.move(Number(process.argv[3]||1090),Number(process.argv[4]||300),{steps:3}); await wait(500); await g.mouse.down(); await wait(300); await g.mouse.up(); await wait(1500); c=await st(); ok(c.vehicles==5&&!c.menu,'the picker brings a vehicle',c.message); await shot('w1');
+ await g.mouse.move(Number(process.argv[3]||1090),Number(process.argv[4]||285),{steps:3}); await wait(500); await g.mouse.down(); await wait(300); await g.mouse.up(); await wait(1500); c=await st(); ok(c.vehicles==5&&!c.menu,'the picker brings a vehicle',c.message); await shot('w1');
  c=await until(c=>c.driving!='',5000); ok(c.driving!='','and puts the player in it',c.driving+' yaw '+c.yaw.toFixed(2)); await shot('w2');
  const w=(await st()).whole; await turn((await st()).yaw,-.1); await g.keyboard.down('w'); c=await until(c=>c.near=='Workshop'&&c.whole<c.planned-8,60000); await shot('w3'); ok(c.whole<c.planned-3,'driving into the workshop breaks it',c.whole+'/'+c.planned+' condition '+c.condition.toFixed(2)); await wait(6000); await shot('w4'); await g.keyboard.up('w');
 }
