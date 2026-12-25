@@ -16,7 +16,7 @@ void main() {
     vec2 uv = landUV(root), inside = (root + vec2(520.0, 640.0));
     if (any(lessThan(inside, vec2(1.0))) || any(greaterThan(inside, vec2(1535.0, 1023.0)))) return;
     float grows = texelFetch(fieldTex, ivec2(inside), 0).y;
-    if (grows < 0.25) return;
+    if (grows < 0.25 || dugAt(root) > 0.35) return;
     vec4 land = textureLod(landTex, uv, 0.0);
     float lush = max(land.b, step(0.75, grows)), patchy = patchiness(root), thick = cover(lush, patchy);
     thick *= 1.0 - smoothstep(0.15, 0.5, land.a + 0.35 * (patchy - 0.5));

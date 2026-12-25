@@ -213,6 +213,7 @@ void carSkin(vec3 c, vec3 n, float dist, int livery, inout vec3 col, inout float
     if (cloth > 0.5) { col = well > 0.5 ? vec3(0.012) : vec3(0.030, 0.030, 0.033) * (n.y > 0.5 && c.y < 1.06 ? 0.5 : 1.0); rough = 0.9; metal = 0.0; }
 }
 void main() {
+    if (cutAway(vMisc.w, vWorld.xz)) discard;
     bool glass = Pi.y == 1;
     vec3 N = normalize(vNormal), V = normalize(F.cam.xyz - vWorld);
     if (glass && dot(N, V) < 0.0) N = -N;
@@ -478,6 +479,28 @@ void main() {
         } else if (abs(geoN.y) < 0.3 && (layer == 0.0 || layer == 3.0 || layer == 12.0 || layer == 10.0)) wornWall(vWorld, geoN, dist, vSize.w > 15.0 ? 0.55 : layer == 3.0 ? 0.8 : 1.0, albedo, rough);
     }
 
+    // Craters. The ground around them is scorched and cracked; in them there is earth, darker and full of stones further down, with pieces of the road on the rim.
+    if (vMisc.w < -1.5) {
+        float deep = texture(fieldTex, landUV(vWorld.xz)).x - vWorld.y, n1 = texture(noiseTex, vWorld.xz * 0.23).r, n2 = texture(noiseTex, vWorld.zx * 1.1 + vWorld.y * 0.7).r;
+        vec4 here = texture(landTex, landUV(vWorld.xz));
+        vec3 top = mix(vec3(0.085, 0.060, 0.040), vec3(0.42, 0.30, 0.18), smoothstep(0.2, 0.8, here.r)), clay = mix(vec3(0.150, 0.105, 0.068), vec3(0.36, 0.20, 0.11), smoothstep(0.2, 0.8, here.r)), rock = vec3(0.135, 0.128, 0.120);
+        float layerAt = deep + 0.5 * (n1 - 0.5);
+        albedo = mix(top, clay, smoothstep(0.25, 0.75, layerAt));
+        albedo = mix(albedo, rock, smoothstep(1.6, 2.6, layerAt) * 0.8);
+        albedo *= (0.55 + 0.9 * alb.a) * (0.65 + 0.7 * n2);
+        vec2 g = vWorld.xz * 3.1 + 0.6 * n1, gi = floor(g); vec2 gf = fract(g) - 0.5 - 0.5 * (vec2(hash21(gi + 1.0), hash21(gi + 6.0)) - 0.5);
+        float lump = step(0.62, hash21(gi + 3.0)) * smoothstep(0.26, 0.20, max(abs(gf.x + 0.4 * gf.y), abs(gf.y - 0.3 * gf.x)) + 0.12 * n2);
+        albedo = mix(albedo, mix(mix(vec3(0.050), top * 0.62, smoothstep(0.2, 0.8, here.r)), rock, smoothstep(0.4, 1.4, deep)) * (0.8 + 0.6 * hash21(gi)), lump);
+        albedo *= mix(1.0, 0.42, smoothstep(0.85, 0.55, dugAt(vWorld.xz)) * (0.6 + 0.8 * n1));                // soot on the rim
+        rough = 0.95; metal = 0.0;
+    } else if (vMisc.w < -0.5) {
+        float s = dugAt(vWorld.xz);
+        if (s > 0.02) {
+            albedo *= 1.0 - 0.70 * smoothstep(0.02, 0.5, s + 0.25 * (texture(noiseTex, vWorld.xz * 0.6).r - 0.5) * step(0.05, s));
+            float line = crackLine(vWorld.xz * 0.9);
+            if (geoN.y > 0.9 && !wild) albedo *= 1.0 - 0.8 * smoothstep(0.04 * s + 0.01, 0.0, line) * smoothstep(0.02, 0.2, s);
+        }
+    }
     // Damage shows as cracks that widen and branch.
     if (vMisc.w > 0.02) {
         vec2 q = w.x > 0.5 ? vLocal.zy : w.y > 0.5 ? vLocal.zx : vLocal.xy;

@@ -29,8 +29,8 @@ struct GpuFrame {
     glm::vec4 splits, texel, cam, camFwd, sun, sunColor, screen, opts, sh[9], cloud, air, weather, wind, fall;
 };
 // Every texture keeps its own slot, so passes never have to bind anything twice.
-enum Slot { Shadow, Albedo, Detail, Sky, Depth, Normal, Ao, Hdr, Bloom, Cloud, Noise, Src, Scratch, Land, Field };
-constexpr const char* kSlots[] = {"shadowMap", "albedoTex", "detailTex", "skyTex", "depthTex", "normalTex", "aoTex", "hdrTex", "bloomTex", "cloudTex", "noiseTex", "srcTex", "scratchTex", "landTex", "fieldTex"};
+enum Slot { Shadow, Albedo, Detail, Sky, Depth, Normal, Ao, Hdr, Bloom, Cloud, Noise, Src, Scratch, Land, Field, Dug };
+constexpr const char* kSlots[] = {"shadowMap", "albedoTex", "detailTex", "skyTex", "depthTex", "normalTex", "aoTex", "hdrTex", "bloomTex", "cloudTex", "noiseTex", "srcTex", "scratchTex", "landTex", "fieldTex", "dugTex"};
 void bind(Slot s, GLenum kind, GLuint tex) { glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(s)); glBindTexture(kind, tex); }
 void filter(GLenum kind, GLenum small, GLenum big, GLenum wrap) {
     glTexParameteri(kind, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(small));
@@ -73,7 +73,7 @@ GLuint Renderer::program(const char* vert, const char* frag, const std::string& 
     }
     if (const GLuint b = glGetUniformBlockIndex(p, "Frame"); b != GL_INVALID_INDEX) glUniformBlockBinding(p, b, 0);
     glUseProgram(p);
-    for (int i = 0; i < 15; ++i) if (const GLint l = glGetUniformLocation(p, kSlots[i]); l >= 0) glUniform1i(l, i);
+    for (int i = 0; i < 16; ++i) if (const GLint l = glGetUniformLocation(p, kSlots[i]); l >= 0) glUniform1i(l, i);
     return p;
 }
 
@@ -149,6 +149,10 @@ Renderer::Renderer(const GraphicsSettings& s) : set_(s) {
     const float nothing[2] = {-9, 0};
     bind(Field, GL_TEXTURE_2D, field_);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RG16F, 1, 1, 0, GL_RG, GL_FLOAT, nothing);
+    filter(GL_TEXTURE_2D, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE);
+    glGenTextures(1, &dug_);
+    bind(Dug, GL_TEXTURE_2D, dug_);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_R8, dig::kPicture.x, dig::kPicture.y);     // starts out as zeros
     filter(GL_TEXTURE_2D, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE);
     glGenBuffers(1, &uniforms_);
     glBindBuffer(GL_UNIFORM_BUFFER, uniforms_);
@@ -734,6 +738,25 @@ void Renderer::sheet(const std::vector<Vertex>& points, const std::vector<uint8_
     ix.resize(r.indexCount, first);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indices_);
     glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLintptr>(r.firstIndex) * 4, static_cast<GLsizeiptr>(ix.size() * 4), ix.data());
+}
+
+void Renderer::pit(int slot, const std::vector<Vertex>& points, const std::vector<uint32_t>& corners) {
+    const MeshRange& r = ranges_[static_cast<size_t>(MeshId::Count) + static_cast<size_t>(pitCell(slot))];
+    std::vector<uint32_t> ix(r.indexCount, static_cast<uint32_t>(r.vertexOffset));
+    for (size_t i = 0; i < corners.size() && i < ix.size(); ++i) ix[i] += corners[i];
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, vertices_);
+    glBufferSubData(GL_ARRAY_BUFFER, static_cast<GLintptr>(r.vertexOffset) * static_cast<GLintptr>(sizeof(Vertex)), static_cast<GLsizeiptr>(points.size() * sizeof(Vertex)), points.data());
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indices_);
+    glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLintptr>(r.firstIndex) * 4, static_cast<GLsizeiptr>(ix.size() * 4), ix.data());
+}
+
+void Renderer::dug(glm::ivec2 at, glm::ivec2 size, const std::vector<uint8_t>& shares) {
+    const std::vector<uint8_t> none(shares.empty() ? static_cast<size_t>(size.x * size.y) : 0, 0);
+    bind(Dug, GL_TEXTURE_2D, dug_);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, at.x, at.y, size.x, size.y, GL_RED, GL_UNSIGNED_BYTE, shares.empty() ? none.data() : shares.data());
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 }
 
 void Renderer::page(int width, int height) {

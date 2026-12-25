@@ -227,7 +227,7 @@ void Disasters::fall() {
             // Straight through roofs and floors, a little slower each time.
             ++m.holes;
             const glm::vec3 at = hit->point;
-            destruction_.explode(at, 0.35f * m.size * m.size * m.size * std::min(power, 3.0f));
+            destruction_.explode(at, 0.35f * m.size * m.size * m.size * std::min(power, 3.0f), false, 4);
             m.vel *= 0.90f;
             m.pos = at + glm::normalize(m.vel) * std::min(way, 0.6f);
             ++i;

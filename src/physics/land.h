@@ -18,7 +18,8 @@ struct Grid {
     float height(glm::vec2 p) const;                         // on the triangles
     bool inside(glm::vec2 p) const { return p.x >= lo.x && p.y >= lo.y && p.x <= lo.x + step * static_cast<float>(w - 1) && p.y <= lo.y + step * static_cast<float>(h - 1); }
     // The corners of all triangles, three by three, seen from above in the order the physics wants.
-    std::vector<glm::vec3> triangles() const;
+    std::vector<glm::vec3> triangles() const { return triangles(skip); }
+    std::vector<glm::vec3> triangles(const std::vector<uint8_t>& without) const;       // the same without these squares
 };
 const Grid& grid(int which);
 float height(glm::vec2 p);                                   // 0 outside the hills

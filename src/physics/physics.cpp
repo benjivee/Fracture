@@ -65,6 +65,15 @@ ShapeRefC makeShape(ShapeKind kind, glm::vec3 size) {
     return new BoxShape(toJolt(h));
 }
 
+// The skin of open ground.
+ShapeRefC skinOf(const std::vector<glm::vec3>& t) {
+    TriangleList all;
+    for (size_t i = 0; i + 2 < t.size(); i += 3) all.push_back(Triangle(Float3(t[i].x, t[i].y, t[i].z), Float3(t[i + 1].x, t[i + 1].y, t[i + 1].z), Float3(t[i + 2].x, t[i + 2].y, t[i + 2].z)));
+    MeshShapeSettings s(all);
+    s.mActiveEdgeCosThresholdAngle = 0.90f;                  // things slide over the edges between two triangles without stumbling
+    if (auto r = s.Create(); !r.HasError()) return r.Get();
+    return new BoxShape(Vec3(0.1f, 0.1f, 0.1f));
+}
 // The shape of one object. Every simple shape inside carries the object's number, so a hit can be traced back.
 ShapeRefC shapeOf(const ObjectDesc& d, ObjectId id) {
     const uint64 tag = static_cast<uint64>(id) + 1;
@@ -75,16 +84,8 @@ ShapeRefC shapeOf(const ObjectDesc& d, ObjectId id) {
         if (w->GetType() == EShapeType::Convex) static_cast<ConvexShape*>(w)->SetDensity(density);
         return s;
     };
-    if (d.shape == ShapeKind::Land) {
-        TriangleList all;
-        const auto t = land::grid(d.cell).triangles();
-        for (size_t i = 0; i + 2 < t.size(); i += 3) all.push_back(Triangle(Float3(t[i].x, t[i].y, t[i].z), Float3(t[i + 1].x, t[i + 1].y, t[i + 1].z), Float3(t[i + 2].x, t[i + 2].y, t[i + 2].z)));
-        MeshShapeSettings s(all);
-        s.mActiveEdgeCosThresholdAngle = 0.90f;              // things slide over the edges between two triangles without stumbling
-        auto r = s.Create();
-        if (!r.HasError()) return mark(r.Get());
-        return mark(new BoxShape(Vec3(0.1f, 0.1f, 0.1f)));
-    }
+    if (d.shape == ShapeKind::Land && d.cell >= land::Count) return mark(new BoxShape(Vec3(0.05f, 0.05f, 0.05f)));        // stands for a hole
+    if (d.shape == ShapeKind::Land) return mark(skinOf(land::grid(d.cell).triangles()));
     if (d.shape == ShapeKind::Cell) {
         Array<Vec3> pts;
         glm::vec3 lo(1e9f), hi(-1e9f);
@@ -407,6 +408,48 @@ void Physics::reshape(ObjectId id) {
     else if (get(id)) regroup({{bodyMembers(id), objects_[id].desc.dynamic}});
 }
 
+namespace {
+void markAs(const Shape* s, ObjectId id) { const_cast<Shape*>(s)->SetUserData(static_cast<uint64>(id) + 1); }
+}
+void Physics::punch(ObjectId id, const std::vector<glm::vec4>& left) {
+    const Object* o = get(id);
+    if (!o || o->shared) return;
+    StaticCompoundShapeSettings s;
+    const glm::quat back = glm::inverse(o->curr.rot);
+    for (const glm::vec4& r : left) {
+        const glm::vec3 half((r.z - r.x) * 0.5f, o->desc.size.y * 0.5f, (r.w - r.y) * 0.5f);
+        ShapeRefC box = new BoxShape(toJolt(half), std::min(0.02f, std::min(half.x, half.z) * 0.5f));
+        markAs(box, id);
+        s.AddShape(toJolt(back * (glm::vec3((r.x + r.z) * 0.5f, o->curr.pos.y, (r.y + r.w) * 0.5f) - o->curr.pos)), toJolt(back), box);
+    }
+    if (left.empty()) {                                      // nothing stays: a crumb, far down
+        ShapeRefC box = new BoxShape(Vec3(0.05f, 0.05f, 0.05f));
+        markAs(box, id);
+        s.AddShape(Vec3(0, -15, 0), Quat::sIdentity(), box);
+    }
+    if (auto r = s.Create(); !r.HasError()) bodies().SetShape(o->body, r.Get(), false, EActivation::DontActivate);
+}
+
+void Physics::skin(ObjectId id, const std::vector<glm::vec3>& triangles) {
+    const Object* o = get(id);
+    if (!o || o->shared) return;
+    const ShapeRefC s = skinOf(triangles);
+    markAs(s, id);
+    bodies().SetShape(o->body, s, false, EActivation::DontActivate);
+}
+
+void Physics::patch(int key, const std::vector<glm::vec3>& triangles, ObjectId as) {
+    const ShapeRefC s = skinOf(triangles);
+    markAs(s, as);
+    if (const auto it = patches_.find(key); it != patches_.end()) { bodies().SetShape(it->second, s, false, EActivation::DontActivate); return; }
+    BodyCreationSettings bc(s, RVec3::sZero(), Quat::sIdentity(), EMotionType::Static, layer::Static);
+    bc.mFriction = 0.8f * settings_.frictionScale;
+    bc.mRestitution = 0.02f;
+    if (const BodyID b = bodies().CreateAndAddBody(bc, EActivation::DontActivate); !b.IsInvalid()) patches_[key] = b;
+}
+
+void Physics::wake(glm::vec3 lo, glm::vec3 hi) { bodies().ActivateBodiesInAABox(AABox(toJolt(lo), toJolt(hi)), {}, {}); }
+
 void Physics::remove(ObjectId id) {
     Object* o = get(id);
     if (!o) return;
@@ -435,6 +478,9 @@ void Physics::remove(ObjectId id) {
 
 void Physics::clear() {
     for (ObjectId i = 0; i < objects_.size(); ++i) remove(i);
+    for (auto& [key, b] : patches_) { bodies().RemoveBody(b); bodies().DestroyBody(b); }
+    patches_.clear();
+    dug = nullptr;
     objects_.clear();
     touched_.clear();
     ++era_;
@@ -560,8 +606,9 @@ void Physics::step() {
         }
         o.curr = o.shared ? Transform{t.pos + t.rot * o.local.pos, t.rot * o.local.rot} : t;
         // The hills are thin skins. What has slipped through one comes up again.
-        if (o.curr.pos.x < land::kCanyonHi.x) {
-            const float ground = land::height({o.curr.pos.x, o.curr.pos.z});
+        const std::optional<float> hole = dug ? dug({o.curr.pos.x, o.curr.pos.z}) : std::nullopt;
+        if (o.curr.pos.x < land::kCanyonHi.x || hole) {
+            const float ground = hole ? *hole : land::height({o.curr.pos.x, o.curr.pos.z});
             if (ground != 0 && o.curr.pos.y < ground - 0.25f && !o.shared) {
                 const float up = ground + 0.05f + 0.5f * std::min({o.desc.size.x, o.desc.size.y, o.desc.size.z});
                 bi.SetPosition(o.body, bi.GetPosition(o.body) + Vec3(0, up - o.curr.pos.y, 0), EActivation::Activate);

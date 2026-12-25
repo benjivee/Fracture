@@ -31,6 +31,7 @@ uniform sampler2D cloudTex;
 uniform sampler2D noiseTex;
 uniform sampler2D landTex;       // what lies on the ground everywhere: sand, snow, grass, paths (climate.h)
 uniform sampler2D fieldTex;      // x the height of the ground, or the bottom of the sea; y where grass can grow
+uniform sampler2D dugTex;        // above one half: the ground as it was built is gone, see physics/dig.h
 uniform ivec4 Pi;               // small per-pass numbers
 
 // The air takes its colour from the region.
@@ -39,6 +40,10 @@ float haziness() { return 0.0016 * (1.0 + 1.3 * F.sun.w); }
 // The colour of water that is this thick, 0 to 1. The sea beyond the map uses the same.
 vec3 seaColor(float thick) { return mix(vec3(0.085, 0.150, 0.130), vec3(0.013, 0.052, 0.072), thick * thick); }
 vec2 landUV(vec2 xz) { return (xz + vec2(520.0, 640.0)) / vec2(1536.0, 1024.0); }
+float dugAt(vec2 xz) { return textureLod(dugTex, (xz + vec2(324.0, 500.0)) / vec2(1060.0, 794.0), 0.0).r; }
+// Below zero, the wear of a thing says what it is to the craters: -1 the ground as it was built, -2 the new ground in them. Each is seen only where the other is not.
+// The old ground reaches a little way under the lip of the new, or one could look under it.
+bool cutAway(float wear, vec2 xz) { return wear < -0.5 && (wear > -1.5 ? dugAt(xz) > 0.6 : dugAt(xz) <= 0.5); }
 // How much of the way to something is lost in extra fog, which lies low: the towers stand out of it.
 float fogOver(vec3 ray) {
     float len = length(ray), y0 = F.cam.y * 0.022, y1 = (F.cam.y + ray.y) * 0.022, dy = y1 - y0;

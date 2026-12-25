@@ -690,6 +690,42 @@ void Destruction::letGo(int site) {
     dirty_ = true;
 }
 
+void Destruction::undermine(const std::function<float(glm::vec2)>& deep, const std::function<float(glm::vec2)>& surface, glm::vec2 middle, float reach) {
+    bool any = false;
+    std::vector<ObjectId> tall;                              // the feet of lamps, posts and masts
+    for (Part& k : parts_) {
+        if (!k.anchored || k.object == kNoObject) continue;
+        const Object* o = physics_.get(k.object);
+        if (!o) continue;
+        const glm::vec2 at(o->curr.pos.x, o->curr.pos.z);
+        const glm::vec3 half = extentOf(*o) * 0.5f;
+        if (std::max(half.x, half.z) > 1.4f || std::abs(at.x - middle.x) > reach || std::abs(at.y - middle.y) > reach || o->curr.pos.y - half.y > 0.3f) continue;
+        // It holds on until most of what is in the ground hangs free.
+        const float buried = std::max(0.0f, surface(at) - (o->curr.pos.y - half.y));
+        if (deep(at) > -0.75f * buried - 0.04f) continue;
+        k.anchored = false;
+        touch(static_cast<int>(&k - parts_.data()));
+        tall.push_back(k.object);
+        any = true;
+    }
+    if (!any) return;
+    dirty_ = true;
+    release();
+    splitBodies();
+    // They lean over the hole and fall, where a perfectly straight one would come down on its foot and stay standing for a while.
+    std::set<uint32_t> pushed;
+    for (ObjectId id : tall) {
+        const Object* o = physics_.get(id);
+        if (!o || isStanding(id) || !pushed.insert(o->body.GetIndexAndSequenceNumber()).second) continue;
+        float high = 0;
+        for (ObjectId m : physics_.bodyMembers(id)) if (const Object* t = physics_.get(m)) if (const glm::vec3 e = extentOf(*t); e.y > 4 * std::max(e.x, e.z)) high = std::max(high, t->curr.pos.y + e.y * 0.5f - o->curr.pos.y);
+        if (high < 1.5f) continue;
+        const glm::vec2 to = middle - glm::vec2(o->curr.pos.x, o->curr.pos.z);
+        const glm::vec3 way = glm::length(to) > 0.05f ? glm::normalize(glm::vec3(to.x, 0, to.y)) : glm::vec3(1, 0, 0), turn = 0.5f * glm::cross(glm::vec3(0, 1, 0), way), v = glm::cross(turn, glm::vec3(0, high * 0.5f, 0));
+        physics_.bodies().AddLinearAndAngularVelocity(o->body, {v.x, v.y, v.z}, {turn.x, turn.y, turn.z});
+    }
+}
+
 void Destruction::splitBodies() {
     if (torn_.empty()) return;
     std::vector<Physics::Group> groups;
@@ -1053,7 +1089,7 @@ bool Destruction::hit(ObjectId id, glm::vec3 at, glm::vec3 dir, float energy, fl
     return used > 0;
 }
 
-void Destruction::explode(glm::vec3 at, float kg, bool fuel) {
+void Destruction::explode(glm::vec3 at, float kg, bool fuel, float dig) {
     const float size = std::cbrt(kg), reach = 9.0f * size;
     std::vector<std::pair<float, ObjectId>> near;
     for (ObjectId i = 0; i < physics_.objects().size(); ++i) {
@@ -1090,7 +1126,7 @@ void Destruction::explode(glm::vec3 at, float kg, bool fuel) {
         take(id, energy, nearestOn(*o, at), safeDir(o->curr.pos - at), std::min(14.0f, 13.0f * size / (1 + 0.6f * d * d)));
     }
     puffs_.push_back({at, {0, 1.5f, 0}, 1.6f * size, 40, MaterialId::Concrete, true});
-    if (blastsDone_.size() < 32) blastsDone_.push_back({at, kg, fuel});
+    if (blastsDone_.size() < 32) blastsDone_.push_back({at, kg, fuel, dig});
     release();
     splitBodies();
 }

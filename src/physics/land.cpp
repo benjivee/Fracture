@@ -75,11 +75,11 @@ float Grid::height(glm::vec2 p) const {
     return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
 }
 
-std::vector<glm::vec3> Grid::triangles() const {
+std::vector<glm::vec3> Grid::triangles(const std::vector<uint8_t>& without) const {
     std::vector<glm::vec3> out;
     auto point = [&](int i, int j) { return glm::vec3(lo.x + step * static_cast<float>(i), at(i, j), lo.y + step * static_cast<float>(j)); };
     for (int j = 0; j + 1 < h; ++j) for (int i = 0; i + 1 < w; ++i) {
-        if (!skip.empty() && skip[static_cast<size_t>(j * (w - 1) + i)]) continue;
+        if (!without.empty() && without[static_cast<size_t>(j * (w - 1) + i)]) continue;
         const glm::vec3 a = point(i, j), b = point(i + 1, j), c = point(i, j + 1), d = point(i + 1, j + 1);
         for (glm::vec3 p : {a, c, b, b, c, d}) out.push_back(p);
     }

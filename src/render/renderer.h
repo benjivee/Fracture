@@ -48,6 +48,8 @@ public:
     void load(Picture& into, const uint8_t* colours, int width, int height);
     void drop(Picture& p);
     void sheet(const std::vector<Vertex>& points, const std::vector<uint8_t>& wet);     // the surface of the moving water, as one vertex for each square
+    void pit(int slot, const std::vector<Vertex>& points, const std::vector<uint32_t>& corners);      // the ground of one tile with craters
+    void dug(glm::ivec2 at, glm::ivec2 size, const std::vector<uint8_t>& shares);         // where the ground as it was built is gone: a part of dig::kPicture; no list: nowhere
     void page(int width, int height);                      // only the interface, when it covers the whole world
     const std::string& gpuName() const { return gpu_; }
     int maxMsaa() const { return maxMsaa_; }
@@ -74,7 +76,7 @@ private:
     GLuint meshVao_ = 0, emptyVao_ = 0, vertices_ = 0, indices_ = 0, instances_ = 0, uniforms_ = 0;
     GLuint dustVao_ = 0, dustData_ = 0, pDust_ = 0, pRain_ = 0, pLeaf_ = 0, pLeafDepth_ = 0, pGrass_ = 0;
     std::vector<MeshRange> ranges_;
-    GLuint albedo_ = 0, detail_ = 0, noise_ = 0, land_ = 0, field_ = 0, shadow_ = 0, shadowFbo_[kMaps]{}, materialFbo_ = 0;
+    GLuint albedo_ = 0, detail_ = 0, noise_ = 0, land_ = 0, field_ = 0, dug_ = 0, shadow_ = 0, shadowFbo_[kMaps]{}, materialFbo_ = 0;
     GLuint msFbo_ = 0, msColor_ = 0, msDepth_ = 0, sceneFbo_ = 0, sceneDepth_ = 0, preFbo_ = 0, preDepth_ = 0, normals_ = 0;
     Target sky_, cloud_, hdr_, aoRaw_, ao_;
     std::vector<Target> bloom_;

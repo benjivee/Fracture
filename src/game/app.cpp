@@ -40,6 +40,8 @@ App::App() {
     water_ = std::make_unique<Water>(*physics_, *fire_);
     garage_->water = water_.get();
     slides_ = std::make_unique<Slides>(*physics_, *destruction_);
+    digging_ = std::make_unique<Digging>(*physics_, *destruction_);
+    pits_ = std::make_unique<dig::Pits>(digging_->ground());
     water_->flows = {&slides_->lake};
     weather_ = std::make_unique<Weather>(*physics_, *destruction_, *fire_);
     disasters_ = std::make_unique<Disasters>(*physics_, *destruction_, *fire_);
@@ -144,6 +146,7 @@ void App::reset() {
     water_->clear();
     for (const Water::Pool& w : district_->pools()) water_->add(w);
     slides_->reset(district_->dam());
+    digging_->reset(district_->pools());
     const District::Place& p = district_->places()[0];
     player_->teleport(p.at, p.yaw, 0.04f);
     near_ = -1;
@@ -464,6 +467,9 @@ void App::frame(float dt, const Input& in) {
     for (const auto& b : destruction_->takeBlasts()) {
         if (b.fuel && !work_.active()) fire_->heatAround(b.at, 3.2f, 1.6f);        // in a challenge only the player's own work counts
         heardBlasts_.push_back(b);
+        const bool room = !digging_->full();
+        digging_->blast(b.at, b.kg * b.dig);
+        if (room && digging_->full()) say("The ground is full of craters. Hold G to get new ground");
         shake_ = std::min(1.0f, shake_ + 1.6f * std::cbrt(b.kg) / (4 + glm::distance(b.at, player_->eye(1))));
     }
     shake_ = std::max(0.0f, shake_ - live * 1.8f);
@@ -482,6 +488,7 @@ void App::frame(float dt, const Input& in) {
     if (hour_ >= 24) hour_ -= 24;
 
     layWater();
+    layPits();
     const Canvas page = beginPage(dt);
     if (started_) drawHud(dt);
     drawFlash(disasters_->clouds(), player_->eye(1));
@@ -622,6 +629,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha, const Camera* eye, bo
         d.mesh = meshFor(o.desc.shape);
         if (o.desc.shape == ShapeKind::Cell) d.cell = o.desc.cell;
         d.wear = o.damage > 0 && o.desc.shape != ShapeKind::Cell ? destruction_->wear(o) : 0;
+        if (!pitHoles_.empty() && !o.desc.dynamic && !o.desc.structural && digging_->ground().slab(i)) d.wear = -1;
         d.pos = glm::mix(o.prev.pos, o.curr.pos, alpha);
         d.rot = glm::slerp(o.prev.rot, o.curr.rot, alpha);
         d.size = o.desc.size;
@@ -754,7 +762,8 @@ void App::collect(std::vector<DrawItem>& out, float alpha, const Camera* eye, bo
         out.push_back(c);
     }
     district_->moving(out);
-    for (DrawItem d : district_->paint()) { d.glow *= night * 14; out.push_back(d); }
+    for (DrawItem d : district_->paint()) { d.glow *= night * 14; if (!d.glass) d.wear = -1; out.push_back(d); }
+    drawPits(out);
     if (show_) {
         const Recorder::Tick& t = show_->tick();
         drawVehicles(out, *t.vehicles, objs, cam.pos, alpha);
@@ -868,7 +877,7 @@ std::string App::state() const {
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
       << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
       << ",\"planned\":" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].planned : 0) << ",\"message\":\"" << message_ << "\",\"byGun\":" << (grabber_->held() != kNoObject && grabber_->byGun()) 
-      << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"replay\":" << (show_ ? show_->at() : -1.0f) << ",\"replayEnd\":" << (show_ ? show_->end() : 0.0f) << ",\"replayBest\":" << (show_ && showing_ == kBest) << ",\"showing\":" << showing_ << ",\"tapes\":" << recorder_.tapes().size() << ",\"taping\":" << recorder_.taping() << ",\"tapeSeconds\":" << recorder_.tapeSeconds() << ",\"tapeFull\":" << recorder_.tapeFull() << ",\"replayView\":" << static_cast<int>(showView_) << ",\"replaySpeed\":" << showSpeed_ << ",\"paused\":" << paused_ << ",\"replayCam\":[" << showCam_.pos.x << "," << showCam_.pos.y << "," << showCam_.pos.z << "],\"bestLost\":" << (recorder_.best() ? recorder_.best()->lost : 0) << ",\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\"" << mapState() << ",\"flood\":" << slides_->flooding() << ",\"lakeTop\":" << slides_->lake.top({land::kRiver, -230}) << ",\"wetTown\":" << slides_->lake.depth({-150, 32}) << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
+      << ",\"craters\":" << pitHoles_.size() << ",\"dug\":" << digging_->pits().height({f.x, f.z}) << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"replay\":" << (show_ ? show_->at() : -1.0f) << ",\"replayEnd\":" << (show_ ? show_->end() : 0.0f) << ",\"replayBest\":" << (show_ && showing_ == kBest) << ",\"showing\":" << showing_ << ",\"tapes\":" << recorder_.tapes().size() << ",\"taping\":" << recorder_.taping() << ",\"tapeSeconds\":" << recorder_.tapeSeconds() << ",\"tapeFull\":" << recorder_.tapeFull() << ",\"replayView\":" << static_cast<int>(showView_) << ",\"replaySpeed\":" << showSpeed_ << ",\"paused\":" << paused_ << ",\"replayCam\":[" << showCam_.pos.x << "," << showCam_.pos.y << "," << showCam_.pos.z << "],\"bestLost\":" << (recorder_.best() ? recorder_.best()->lost : 0) << ",\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\"" << mapState() << ",\"flood\":" << slides_->flooding() << ",\"lakeTop\":" << slides_->lake.top({land::kRiver, -230}) << ",\"wetTown\":" << slides_->lake.depth({-150, 32}) << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
       << ",\"challenge\":\"" << (work_.challenge() ? work_.challenge()->id : "") << "\",\"challengeState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"challengeTime\":" << work_.time()
       << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
       << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"height\":" << (garage_->driven() ? garage_->height(*garage_->driven()) : 0.0f) << ",\"flying\":" << (garage_->driven() && garage_->driven()->cruise > 0) << ",\"nukes\":" << disasters_->nukes().size() << ",\"clouds\":" << disasters_->clouds().size() << ",\"cloudAge\":" << (disasters_->clouds().empty() ? 0.0f : disasters_->clouds().back().age) << ",\"armed\":" << disasters_->armed() << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"region\":\"" << region_ << "\",\"swimming\":" << player_->swimming() << ",\"gears\":" << career_.found.size() << ",\"vehicles\":" << garage_->vehicles().size() << ",\"pick\":" << static_cast<int>(pick_) << ",\"saved\":[";
@@ -911,6 +920,15 @@ void App::scene(const std::string& full) {
     for (const auto& p : district_->places()) if (name == p.name || name == std::string("scan ") + p.name) { stand(p.at, p.yaw, p.pitch + 0.04f); if (name != p.name) tool_ = Tool::Scanner; }
     if (name == "bare") { bare_ = !bare_; return; }
     if (float x, y, z, yaw, pitch; std::sscanf(name.c_str(), "spot %f %f %f %f %f", &x, &y, &z, &yaw, &pitch) == 5) stand({x, y, z}, yaw, pitch);
+    // "pit x z kilograms away yaw" is what that much leaves behind there, seen from so far away.
+    if (float x, z, kg, far, yaw; std::sscanf(name.c_str(), "pit %f %f %f %f %f", &x, &z, &kg, &far, &yaw) == 5) {
+        const float y = std::max(digging_->ground().height({x, z}), -5.0f);
+        destruction_->explode({x, y + 0.3f, z}, kg);
+        for (const auto& b : destruction_->takeBlasts()) digging_->blast(b.at, b.kg);
+        const glm::vec2 from = glm::vec2(x, z) + far * glm::vec2(std::sin(yaw), std::cos(yaw));
+        stand({from.x, digging_->pits().height(from) + 0.1f, from.y}, yaw, -std::atan2(1.7f, far));
+        skip(240);
+    }
     // "nuke x z seconds" is what stands over that spot so long after a nuclear bomb went off there, seen from the valley.
     if (float x, z, after; std::sscanf(name.c_str(), "nuke %f %f %f", &x, &z, &after) == 3) {
         stand({100, 0.1f, -214}, std::atan2(100 - x, -214 - z), 0.17f);

@@ -1,0 +1,20 @@
+// Craters with real keys: a charge digs one, it can be walked into, a recording shows it, a rebuild fills it.
+import {open,ready,press as ui} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const {b,g}=await open(undefined,1100,640); let bad=0; g.removeAllListeners('console');
+await ready(g); await g.evaluate(()=>localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n')); await g.reload(); await ready(g); await g.click('#go'); await wait(500);
+const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
+const check=(n,ok,...x)=>{ console.log(ok?'ok  ':'FAIL',n,...x.map(v=>typeof v==='string'?v:JSON.stringify(v))); if(!ok) bad++; };
+const until=async(f,ms=30000)=>{ const t=Date.now(); let s; do { s=await st(); if(f(s)) return s; await wait(150);} while(Date.now()-t<ms); return s; };
+const key=async(k,ms=250)=>{ await g.keyboard.press(k,{delay:ms}); await wait(400); }, shot=n=>g.screenshot({path:n+'.png'});
+const turn=async(yaw,pitch)=>{for(let i=0;i<60;i++){const c=await st(); const dy=Math.atan2(Math.sin(yaw-c.yaw),Math.cos(yaw-c.yaw)),dp=pitch-c.pitch; if(Math.abs(dy)<.02&&Math.abs(dp)<.02) return; await g.evaluate((x,y)=>Module._fr_look(x,y),-dy/.0021,-dp/.0021); await wait(250);}};
+await g.evaluate(()=>{Module.ccall('fr_scene',null,['string'],['spot 230 0.3 -140 0 -0.6']); Module._fr_unfreeze();}); await wait(1000);
+let s=await st(); const flat=s.y, from=[s.x,s.z]; check('the ground is whole at first',s.craters===0,[s.x,s.y,s.z]);
+await key('q'); await ui(g,'Start recording'); s=await until(s=>s.taping===1); check('a recording runs',s.taping===1);
+await key('q'); await ui(g,'Tools'); await ui(g,'Rocket launcher'); await until(s=>!s.menu); await turn(0,-.22); await g.mouse.click(550,320,{delay:300}); s=await until(s=>s.craters>0); check('a rocket digs a crater',s.craters===1,s.message); await wait(1500); await shot('crater-1');
+await turn(0,-.5); await g.keyboard.down('w'); s=await until(s=>s.y<flat-.5,40000); await g.keyboard.up('w'); check('you can walk down into it',s.y<flat-.5&&Math.abs(s.y-s.dug)<.4,[s.y,s.dug]); await shot('crater-2');
+await g.keyboard.down('w'); s=await until(s=>s.y>flat-.25&&s.z<from[1]-4,60000); await g.keyboard.up('w'); check('and out again',s.y>flat-.25,[s.x,s.y,s.z]);
+await key('q'); await ui(g,'Recordings'); await ui(g,'Stop recording'); await g.click('#askno'); await wait(500);
+await ui(g,'Recording 1'); s=await until(s=>s.replay>=0); check('the recording begins with whole ground',s.craters===0,s.craters); s=await until(s=>s.craters===1,60000); check('and shows the crater being made',s.craters===1,s.replay); await shot('crater-3'); await key('q'); await until(s=>s.replay<0);
+s=await until(s=>s.craters===1); check('the crater is still there after watching',s.craters===1);
+await g.keyboard.down('g'); s=await until(s=>s.craters===0); await g.keyboard.up('g'); check('holding G gives new ground',s.craters===0&&s.dug>flat-.3,[s.y,s.dug]);
+console.log(bad?bad+' failed':'all passed'); await b.close(); process.exit(bad?1:0);

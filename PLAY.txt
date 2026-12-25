@@ -1,4 +1,4 @@
-FRACTURE 0.25.0 - More like real life
+FRACTURE 0.28.0 - The ground can be blown up
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -17,6 +17,15 @@ Every place has an icon. Point at one, or at a building, and a picture on the le
 Click an icon, a building or any free spot and you are there. Purple icons are indoors: a bank, a hospital, a lift, an office, hotel rooms.
 Scroll or + and - zoom, dragging moves the map. By keyboard: arrows or W A S D choose a place, Enter goes there. M closes it.
 In a challenge the map only shows the way. Travelling belongs to free play.
+
+CRATERS
+Anything that goes off on or just above the ground digs a hole into it, on roads, grass, sand and hills. It stays until you hold G to rebuild.
+Quickest way: Q, Tools, Rocket launcher, look at the ground in front of you, Click.
+- A bigger blast digs a bigger hole. A rocket makes a small one, an air strike a row of them, a nuclear bomb one 34 m wide and 6 m deep. Hit the same spot again and it gets deeper, down to 6.5 m.
+- Walk and drive into them. Things roll in, and lamps, fences and trees at the edge fall over.
+- They show on the map and in recordings.
+- What cannot be dug: the ground under buildings, in and right beside the water, and the river, lake and dam in Red Canyon.
+- After about 300 craters, or fewer very big ones, the ground is full. The game tells you, and holding G gives you new ground.
 
 PAUSE
 The game stands still while the map, the Q screen, the menu (Tab) or the challenges are open, and goes on where it was when you close it.

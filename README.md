@@ -12,6 +12,8 @@ The military base has a runway, hangars, a control tower and a bomb store. The b
 
 There are 23 tools: from hammer, jackhammer, cutter and laser to guns, rockets, bombs, boosters, a winch and a flamethrower. Timber burns and the fire spreads.
 
+Explosions dig craters into roads, meadows, sand and hills. They stay, can be walked and driven into, and grow with the blast: a rocket leaves a small one, a nuclear bomb one 34 m wide. The ground under buildings and beside water cannot be dug.
+
 There are disasters: a tornado that walks from building to building, an earthquake, a meteor, a meteor shower and a flood.
 They use the same forces as everything else, so what falls depends on what is hit.
 
@@ -39,6 +41,10 @@ Most city buildings can be walked through: stairs lead from floor to floor, ther
 Plant charges inside, or knock the stairs out from under yourself. All of it breaks like the rest.
 
 Every tool is there from the start, at full strength. Five challenges with stars and 17 awards are there for those who want a goal.
+
+![Craters in a street](docs/pictures/crater-street.jpg)
+
+![The hole of a nuclear bomb](docs/pictures/crater-nuclear.jpg)
 
 ![Driving the racer through the city](docs/pictures/driving.jpg)
 

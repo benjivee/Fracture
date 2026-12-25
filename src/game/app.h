@@ -6,6 +6,7 @@
 #include "game/garage.h"
 #include "game/weather.h"
 #include "game/disasters.h"
+#include "game/digging.h"
 #include "audio/sound.h"
 #include "game/effects.h"
 #include "game/recorder.h"
@@ -132,6 +133,8 @@ private:
     void hearDisasters();
     // slides_view.cpp
     void layWater();                             // the surfaces of the flood and the snow, for the graphics chip
+    void layPits();                                          // pits_view.cpp
+    void drawPits(std::vector<DrawItem>& out) const;
     void drawWater(std::vector<DrawItem>& out) const;
     void showSlides(float dt);
     void hearSlides();
@@ -230,6 +233,12 @@ private:
     float away_ = 40, lift_ = 0, showGloom_ = 0;
     std::unique_ptr<Water> water_;
     std::unique_ptr<Slides> slides_;
+    std::unique_ptr<Digging> digging_;
+    std::unique_ptr<dig::Pits> pits_;                        // the craters that are drawn: those of the world, or of a replay
+    std::vector<dig::Hole> pitHoles_;
+    std::vector<glm::ivec2> pitSeen_;
+    std::vector<glm::ivec2> pitTiles_;                       // by the number of their mesh
+    std::vector<float> pitFloors_;                           // how high the middle of each lies
     int laid_ = -1;                                // the version of the water that is on the graphics chip; -2: one from a recording
     const void* laidFrom_ = nullptr;
     std::vector<Water::Splash> splashes_;       // to be heard

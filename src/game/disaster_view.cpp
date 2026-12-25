@@ -113,7 +113,7 @@ void App::drawNuclear(std::vector<DrawItem>& out, std::vector<Dust>& dust, const
         const float grown = x.clouds.empty() ? 1.0f : std::min(1.0f, x.clouds.back().age * 1.5f);
         if (glm::distance(s, eye) < 420) for (int i = 0; i < 3; ++i) {
             const float r = Disasters::kFireball * (0.95f - 0.27f * static_cast<float>(i)) * grown;
-            item(MeshId::Cylinder, s + glm::vec3(0, 0.128f + 0.012f * static_cast<float>(i), 0), {1, 0, 0, 0}, {2 * r, 0.02f, 2 * r}, glm::vec3(0.075f - 0.022f * static_cast<float>(i)));
+            item(MeshId::Cylinder, s + glm::vec3(0, 0.128f + 0.012f * static_cast<float>(i), 0), {1, 0, 0, 0}, {2 * r, 0.02f, 2 * r}, glm::vec3(0.075f - 0.022f * static_cast<float>(i))), out.back().wear = -1;      // not over the crater
         }
     }
     for (const Disasters::Cloud& c : x.clouds) {

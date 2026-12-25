@@ -71,7 +71,7 @@ public:
 
     // Damage. Energies are in joules, `dir` is the direction of the blow.
     bool hit(ObjectId id, glm::vec3 at, glm::vec3 dir, float energy, float push = 0);
-    void explode(glm::vec3 at, float kilograms, bool fuel = false);
+    void explode(glm::vec3 at, float kilograms, bool fuel = false, float dig = 1);      // dig: how much harder than its weight it hits the ground
     // A shock wave reaching many things in the same step: each takes its own energy, or is burnt away on the spot.
     struct Blow { ObjectId id; float energy, push; bool gone; };
     void blow(const std::vector<Blow>& all, glm::vec3 from);
@@ -88,6 +88,8 @@ public:
     void reseed(uint32_t s) { rng_.seed(s); }           // other dice: the same blow breaks things a little differently
     void letGo(int site);                               // cuts it from the ground: whatever still holds together goes down as one
     int siteCount() const { return static_cast<int>(sites_.size()); }
+    // Takes the ground from under small footings, such as those of lamps and trees: `deep` says how far it sank at a place.
+    void undermine(const std::function<float(glm::vec2)>& deep, const std::function<float(glm::vec2)>& surface, glm::vec2 middle, float reach);
     void raze(int site, float share);                   // takes the top off a building and leaves this share of its height
     void erase(ObjectId id);                            // the same, and repairs will not bring it back
 
@@ -99,7 +101,7 @@ public:
 
     std::vector<Puff> takePuffs() { return std::exchange(puffs_, {}); }
     std::vector<Noise> takeNoises() { return std::exchange(noises_, {}); }
-    struct Blast { glm::vec3 at; float kg; bool fuel; };
+    struct Blast { glm::vec3 at; float kg; bool fuel; float dig = 1; };
     std::vector<Blast> takeBlasts() { return std::exchange(blastsDone_, {}); }
     float wear(ObjectId id) const;                      // 0 = new, 1 = about to break
     float wear(const Object& o) const;

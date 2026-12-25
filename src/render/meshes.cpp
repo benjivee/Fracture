@@ -136,7 +136,7 @@ struct Sheets {
 
 MeshData buildMeshes() {
     Builder b;
-    b.out.ranges.resize(static_cast<size_t>(static_cast<int>(MeshId::Count) + sheetCell() + 1));
+    b.out.ranges.resize(static_cast<size_t>(static_cast<int>(MeshId::Count) + pitCell(dig::kTiles)));
     // First of all, because the shader tells the corners of a sheet apart by their number.
     for (auto [id, near, count, half] : {std::tuple{MeshId::Leafy, true, 180, 0.150f}, {MeshId::LeafyFar, true, 54, 0.24f}, {MeshId::Needly, false, 46, 0.20f}, {MeshId::NeedlyFar, false, 18, 0.30f}, {MeshId::Fronds, false, 0, 0.0f}}) {
         std::vector<Vertex> v;
@@ -226,6 +226,11 @@ MeshData buildMeshes() {
             const uint32_t a = static_cast<uint32_t>(j * n.x + i), c = a + static_cast<uint32_t>(n.x);
             if (i + 1 < n.x && j + 1 < n.y) ix.insert(ix.end(), {a, c, a + 1, a + 1, c, c + 1});
         }
+    });
+    // So is the ground in craters, see Renderer::pit()
+    for (int slot = 0; slot < dig::kTiles; ++slot) b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + pitCell(slot)), [](auto& v, auto& ix) {
+        v.resize(static_cast<size_t>(dig::kPoints * dig::kPoints), {glm::vec3(0), {0, 1, 0}});
+        ix.resize(static_cast<size_t>((dig::kPoints - 1) * (dig::kPoints - 1) * 6), 0);
     });
     b.shape(MeshId::FlatBox, [](auto& v, auto& ix) {             // for boxes too far away to see their rounded edges
         for (int axis = 0; axis < 3; ++axis) for (float side : {-0.5f, 0.5f}) {

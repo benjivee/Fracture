@@ -45,7 +45,7 @@ void Disasters::burst(glm::vec3 at) {
     if (at.y < 12 && at.y > -0.5f) scars_.push_back({at.x, 0, at.z});
     if (scars_.size() > 6) scars_.erase(scars_.begin());
     rest_ = 5;
-    destruction_.explode(at + glm::vec3(0, 1, 0), 30, true);
+    destruction_.explode(at + glm::vec3(0, 1, 0), 30, true, 48);
 }
 
 // The front of the wave moves on, and everything it has reached takes what is left of it there.

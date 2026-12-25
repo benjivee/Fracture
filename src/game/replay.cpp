@@ -167,6 +167,7 @@ void App::replay(float dt, const Input& in) {
     ImGui::Render();
     alpha_ = show_->share();
     layWater();
+    layPits();
     items_.clear();
     dust_.clear();
     collect(items_, alpha_);

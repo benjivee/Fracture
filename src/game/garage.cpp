@@ -592,6 +592,14 @@ void Garage::drive(Vehicle& v, bool on) {
         bi.AddForce(o.body, toJolt(normal * s.load), toJolt(hub));
         bi.AddForce(o.body, toJolt(fwd * force.x + side * force.y), toJolt(hit->point + up * lift));
     }
+    // Hung up on the edge of a crater, with wheels in the air: it claws its way out.
+    if (on && physics_.dug && in.gas != 0 && !m.boat && m.fly == VehicleModel::Fly::No && std::abs(fast) < 2.5f && up.y > 0.3f) {
+        const float half = m.wheels.empty() ? 1.0f : std::abs(m.wheels[0].at.x) + 0.6f;
+        const glm::vec3 c = o.curr.pos;
+        bool edge = false;
+        for (float s : {-half, 0.0f, half}) edge |= physics_.dug({c.x + ahead.x * s, c.z + ahead.z * s}).has_value();
+        if (edge) bi.AddForce(o.body, toJolt((ahead * (in.gas > 0 ? 0.75f : -0.75f) + glm::vec3(0, 0.45f, 0)) * mass * g));
+    }
     if (m.tracks) for (int k = 0; k < 2; ++k) v.run[k] += (fast + (k ? 1 : -1) * spin * 0.95f) * dt;
     if (on && !v.grounded && up.y > 0.2f) {                                                // in the air: it keeps its nose from dropping
         const glm::vec3 w = toGlm(bi.GetAngularVelocity(o.body));

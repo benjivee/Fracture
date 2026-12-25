@@ -1,6 +1,10 @@
-# Browser build 0.27.0 test report (2026-12-25)
+# Browser build 0.28.0 test report (2026-12-25)
 
 ## Passed
+- Craters: 5 new simulation tests. They are dug in every region and grow with the blast; people and cars get in and out, things roll in; a street light falls over when its footing is gone;
+  many craters stay cheap and recordings know them; a meteor leaves one. All 114 simulation tests passed.
+- `crater.mjs`, new: a rocket digs one with real key presses, the player walks in and out, a recording begins with whole ground and shows the crater being made, and holding G fills it.
+- Found and mended that way: a street light that sank straight down and stayed upright, fence posts that hung over the edge, a crack beside craters on hills, and walls that were too spiky in deep ones.
 - The airport and the military base have changed places. The tests of both moved with them: the way from the city through the terminal is walked, every plane takes off, flies and lands,
   and `base.mjs` uses the bomber, the tank, the helicopter and the crane with real key presses at the new place. All 109 simulation tests passed.
 - Found by them and mended: the racer's new body did not touch its frame, so it came apart when it drove.

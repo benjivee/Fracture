@@ -12,6 +12,7 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <glm/gtc/quaternion.hpp>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -141,6 +142,13 @@ public:
     void move(ObjectId id, glm::vec3 to);                    // slides a fixed object, such as a door
     void setBelt(ObjectId id, glm::vec3 speed);
     void loosen(ObjectId id);                                // turns a fixed object into a loose one
+    // Holes in the ground, see dig.h. Of a fixed box only these rectangles stay (x and z of two corners, in the world); a hill gets other triangles;
+    // and a patch of new ground, known by a number, that counts as part of `as`.
+    void punch(ObjectId id, const std::vector<glm::vec4>& left);
+    void skin(ObjectId id, const std::vector<glm::vec3>& triangles);
+    void patch(int key, const std::vector<glm::vec3>& triangles, ObjectId as);
+    void wake(glm::vec3 lo, glm::vec3 hi);
+    std::function<std::optional<float>(glm::vec2)> dug;      // how high the ground is now where it was dug up
     void moveAnchor(ObjectId id, glm::vec3 anchor);          // drags the top end of a rope
     void discard(ObjectId id);                               // forget an object whose body is already gone
     void clear();
@@ -198,6 +206,7 @@ private:
     class Listener;
     std::unique_ptr<Listener> listener_;
     std::unordered_map<uint32_t, std::vector<ObjectId>> shared_;   // body number to its members
+    std::unordered_map<int, JPH::BodyID> patches_;
     std::vector<ObjectId> owner_;                            // body index to the first object in it
 };
 
