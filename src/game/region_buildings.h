@@ -14,7 +14,7 @@ void buildPier(Destruction& d, glm::vec3 at, float length, float floor);   // ti
 ObjectId buildWindmill(Destruction& d, glm::vec3 at);         // returns what carries the sails
 void buildSilo(Destruction& d, const char* name, glm::vec3 at);
 void buildGreenhouse(Destruction& d, const char* name, glm::vec3 at);
-void buildChurch(Destruction& d, glm::vec3 at, ObjectId& bell);   // its tower stands at +x, the door faces -z
+void buildChurch(Destruction& d, glm::vec3 at, ObjectId& bell, const char* name = "Village church");   // its tower stands at +x, the door faces -z
 void buildCabin(Destruction& d, glm::vec3 at);                // logs
 void buildTimberBridge(Destruction& d, glm::vec3 at, float span, float floor);   // carries a road that runs along z
 void buildStoneBridge(Destruction& d, glm::vec3 at, float span, float floor);

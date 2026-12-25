@@ -39,7 +39,7 @@ TEST_CASE("both regions stand still, and nothing in them is overloaded") {
         if (q.centre.z <= District::kCityHi.y && q.centre.z >= District::kCityLo.y) continue;
         total += q.planned;
         if (!q.small) std::printf("  %-18s %4d parts, load %.2f\n", q.name.c_str(), q.planned, double(q.worst));
-        if (q.name != "Cars" && q.name != "Boats" && q.name != "Furniture" && q.name != "Army trucks") CHECK_MESSAGE(q.standing == q.planned, q.name);
+        if (q.name != "Cars" && q.name != "Boats" && q.name != "Furniture" && q.name != "Army trucks" && q.name != "Service vehicles") CHECK_MESSAGE(q.standing == q.planned, q.name);
         CHECK_MESSAGE(q.standing == before[i], q.name);
         CHECK_MESSAGE(q.worst < 0.80f, q.name);
         if (q.worst >= 0.8f) for (ObjectId k = 0; k < s.p.objects().size(); ++k) if (s.d.siteOf(k) == static_cast<int>(i) && s.d.load(k) > 0.7f) { const Object& o = s.p.objects()[k]; std::printf("    %s at %.1f %.1f %.1f: %.2f\n", o.desc.name, double(o.curr.pos.x - q.centre.x), double(o.curr.pos.y - q.centre.y), double(o.curr.pos.z - q.centre.z), double(s.d.load(k))); }
@@ -121,7 +121,7 @@ TEST_CASE("the freighter goes down when its hull is holed") {
 
 TEST_CASE("the windmill turns until it falls, and the bell can be rung") {
     Land s;
-    auto turning = [&](std::vector<DrawItem>& v) { v.clear(); s.city.moving(v); std::erase_if(v, [](const DrawItem& d) { return d.pos.x > 560 && d.pos.z > 90; }); };        // without the ski lift
+    auto turning = [&](std::vector<DrawItem>& v) { v.clear(); s.city.moving(v); };
     std::vector<DrawItem> a, b;
     turning(a);
     s.run(1);

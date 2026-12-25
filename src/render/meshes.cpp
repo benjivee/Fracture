@@ -128,7 +128,7 @@ struct Sheets {
 
 MeshData buildMeshes() {
     Builder b;
-    b.out.ranges.resize(static_cast<size_t>(static_cast<int>(MeshId::Count) + sheetCell(2)));
+    b.out.ranges.resize(static_cast<size_t>(static_cast<int>(MeshId::Count) + sheetCell() + 1));
     // First of all, because the shader tells the corners of a sheet apart by their number.
     for (auto [id, near, count, half] : {std::tuple{MeshId::Leafy, true, 120, 0.185f}, {MeshId::LeafyFar, true, 40, 0.30f}, {MeshId::Needly, false, 46, 0.20f}, {MeshId::NeedlyFar, false, 18, 0.30f}, {MeshId::Fronds, false, 0, 0.0f}}) {
         std::vector<Vertex> v;
@@ -208,15 +208,15 @@ MeshData buildMeshes() {
                 }
             }
         });
-    for (int k = 0; k < 2; ++k)                                  // filled in while the game runs, see Renderer::sheet()
-        b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + sheetCell(k)), [k](auto& v, auto& ix) {
-            const glm::ivec2 n = sheetSize(k);
-            for (int j = 0; j < n.y; ++j) for (int i = 0; i < n.x; ++i) {
-                v.push_back({{static_cast<float>(i), 0, static_cast<float>(j)}, {0, 1, 0}});
-                const uint32_t a = static_cast<uint32_t>(j * n.x + i), c = a + static_cast<uint32_t>(n.x);
-                if (i + 1 < n.x && j + 1 < n.y) ix.insert(ix.end(), {a, c, a + 1, a + 1, c, c + 1});
-            }
-        });
+    // The moving water is filled in while the game runs, see Renderer::sheet()
+    b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + sheetCell()), [](auto& v, auto& ix) {
+        const glm::ivec2 n = land::kWater;
+        for (int j = 0; j < n.y; ++j) for (int i = 0; i < n.x; ++i) {
+            v.push_back({{static_cast<float>(i), 0, static_cast<float>(j)}, {0, 1, 0}});
+            const uint32_t a = static_cast<uint32_t>(j * n.x + i), c = a + static_cast<uint32_t>(n.x);
+            if (i + 1 < n.x && j + 1 < n.y) ix.insert(ix.end(), {a, c, a + 1, a + 1, c, c + 1});
+        }
+    });
     b.shape(MeshId::FlatBox, [](auto& v, auto& ix) {             // for boxes too far away to see their rounded edges
         for (int axis = 0; axis < 3; ++axis) for (float side : {-0.5f, 0.5f}) {
             const uint32_t at = static_cast<uint32_t>(v.size());

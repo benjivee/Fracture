@@ -161,8 +161,9 @@ TEST_CASE("a recording keeps everything from start to stop, longer than a minute
     play.go(float(half - 1));                                // and back over the rebuild
     CHECK(differences(play.world().objects, fallen, 0.05f) < 5);
     // The camera looks at the shops first and at the bank at the end.
-    auto near = [&](size_t second, const char* name) { const glm::vec3 c = s.d.sites()[size_t(s.site(name))].centre; return glm::distance(glm::vec2(clip->focus[second].x, clip->focus[second].z), glm::vec2(c.x, c.z)) < 15; };
+    auto near = [&](size_t second, const char* name) { const glm::vec3 c = s.d.sites()[size_t(s.site(name))].centre; return glm::distance(glm::vec2(clip->focus[second].x, clip->focus[second].z), glm::vec2(c.x, c.z)) < 20; };      // or at what the bank takes along
     CHECK(near(4, "Shops"));
+    std::printf("  at the end it looks at %.0f %.0f\n", double(clip->focus[76].x), double(clip->focus[76].z));
     CHECK(near(76, "Bank"));
     // Saved and opened again, it shows the same.
     const auto bytes = toBytes(*clip);

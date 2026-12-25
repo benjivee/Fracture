@@ -29,7 +29,7 @@ struct FrameView {
     float fovY = 1.2f;
     glm::vec3 sunDir{0, 1, 0};
     float time = 0;
-    struct Sky { float cover = 0, dark = 0, fog = 0, rain = 0, snow = 0, wet = 0, white = 0, flash = 0; glm::vec3 wind{0}; float dust = 0, cold = 0; } sky;     // the weather
+    struct Sky { float cover = 0, dark = 0, fog = 0, rain = 0, snow = 0, wet = 0, white = 0, flash = 0; glm::vec3 wind{0}; float dust = 0; } sky;     // the weather
     float over = 0;           // when not 0: from straight above without perspective, this many metres from the middle to the upper edge
 };
 
@@ -47,7 +47,7 @@ public:
     std::vector<uint8_t> read(const Picture& p) const;    // its colours, three bytes each, from the bottom up
     void load(Picture& into, const uint8_t* colours, int width, int height);
     void drop(Picture& p);
-    void sheet(int which, const std::vector<Vertex>& points, const std::vector<uint8_t>& wet);     // the surface of the water (0) or the snow (1), as one vertex for each square
+    void sheet(const std::vector<Vertex>& points, const std::vector<uint8_t>& wet);     // the surface of the moving water, as one vertex for each square
     void page(int width, int height);                      // only the interface, when it covers the whole world
     const std::string& gpuName() const { return gpu_; }
     int maxMsaa() const { return maxMsaa_; }

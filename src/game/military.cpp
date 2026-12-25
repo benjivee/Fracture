@@ -51,8 +51,8 @@ void buildHangar(Destruction& d, const char* name, glm::vec3 at, glm::vec3 paint
 }
 
 // A concrete shaft with a glass room on top.
-void buildControlTower(Destruction& d, glm::vec3 at) {
-    d.site("Control tower", at);
+void buildControlTower(Destruction& d, glm::vec3 at, const char* name) {
+    d.site(name, at);
     Kit k{d, at};
     constexpr float half = 2.6f, t = 0.34f, storey = 3.4f, slab = 0.24f;
     constexpr int storeys = 5;

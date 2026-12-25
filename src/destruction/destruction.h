@@ -169,6 +169,7 @@ private:
     void touch(int part) { sites_[size_t(parts_[size_t(part)].site)].changed = true; }
     bool whole(int plan) const;
     void clearSpace(const ObjectDesc& d);
+    void clearLeftovers(int site);
     void merge(int into, int from);
     void dropPart(int p);
     int newJoint(Joint j);

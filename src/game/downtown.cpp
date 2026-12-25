@@ -1,7 +1,6 @@
 // The high buildings and the public buildings in the east of the city.
+#include "game/blocks.h"
 #include "game/city_buildings.h"
-#include "game/interiors.h"
-#include "game/kit.h"
 #include <algorithm>
 #include <cmath>
 
@@ -11,6 +10,7 @@ using M = MaterialId;
 constexpr float kBase = 0.15f;                               // top of a foundation
 constexpr glm::vec3 kDark(0.05f, 0.055f, 0.06f), kGrey(0.30f, 0.32f, 0.34f), kWhite(0.84f, 0.84f, 0.82f), kRed(0.62f, 0.04f, 0.03f);
 float f(int i) { return static_cast<float>(i); }
+} // namespace
 
 // A lettered board. The letters are drawn on both of its large sides.
 ObjectId sign(Kit& k, Sign word, glm::vec3 at, glm::vec3 size, glm::vec3 paint) {
@@ -21,7 +21,6 @@ ObjectId sign(Kit& k, Sign word, glm::vec3 at, glm::vec3 size, glm::vec3 paint) 
     o.light = 0.25f;
     return k.add(o);
 }
-} // namespace
 
 // Each level is two storeys high, which keeps the number of parts down. The outer walls hide the frame completely.
 using Floors = std::vector<std::vector<Furniture>>;           // the furniture of a tower, a few floors in each list
@@ -108,7 +107,7 @@ float addTower(Destruction& d, const TowerSpec& s, glm::vec3 at, Floors& inside)
             if (i == s.nx / 2 && j == s.nz / 2) { inside.back().push_back({Item::Plant, k.place(mid + glm::vec3(-corner, 0, corner)), true}); continue; }       // the lift is here
             const int v = i * 3 + j * 5 + l * 7;
             constexpr Room offices[] = {Room::Office, Room::Office, Room::Meeting, Room::Office, Room::Lounge, Room::Archive, Room::Office};
-            if (l > 0) furnishBay(inside.back(), k, mid, bay, s.beds ? (v % 6 == 4 ? Room::Lounge : Room::Bedroom) : offices[v % 7], v);
+            if (l > 0) furnishBay(inside.back(), k, mid, bay - 2 * std::max(0.0f, thickness(l, p.i0, p.j0) - 0.75f), s.beds ? (v % 6 == 4 ? Room::Lounge : Room::Bedroom) : offices[v % 7], v);
             else if (i == (p.i0 + p.i1) / 2 && j == 0) inside.back().push_back({Item::Counter, k.place(mid + glm::vec3(-bay * 0.5f + 1.9f, 0, 0.4f)), false});         // beside the way in
             else if ((i + j) % 2 == 0) furnishBay(inside.back(), k, mid, bay, Room::Lobby, 0);
         }
@@ -187,10 +186,8 @@ void buildTwinTowers(Destruction& d, const TowerSpec& s, glm::vec3 at, float apa
     for (const auto& list : inside) furnishTower(d, at, both, list);
 }
 
-namespace {
 // Columns, beams and floors as in the office blocks, but with wide bays and walls that can be brick, plaster or glass.
-struct Block { int nx, nz, storeys; float bay, storey; glm::vec3 wall, frame, pillar; bool brick; int mirrored; };   // from storey `mirrored` on the windows are mirror glass
-float addBlock(Kit& k, const Block& b, int door, std::vector<Furniture>* inside = nullptr, Item main = Item::Desk) {
+float addBlock(Kit& k, const Block& b, int door, std::vector<Furniture>* inside, Item main) {
     constexpr float slab = 0.2f, deep = 0.40f, wide = 0.22f, col = 0.48f, low = 0.95f, thick = 0.16f;
     const float tall = b.storey - slab, room = tall - deep, L = f(b.nx) * b.bay, D = f(b.nz) * b.bay;
     auto X = [&](int i) { return f(i) * b.bay - L * 0.5f; };
@@ -250,7 +247,6 @@ void canopy(Kit& k, glm::vec3 at, float L, float D, float high, glm::vec3 paint)
     for (float z : {-1.0f, 1.0f}) k.bar("Beam", {at.x, kBase + high - 0.17f, at.z + z * (D * 0.5f - 0.3f)}, {L - 0.82f, 0.34f, 0.2f}, kGrey);
     for (float x : {-1.0f, 1.0f}) k.painted("Canopy", {at.x + x * L * 0.25f, kBase + high + 0.12f, at.z}, {L * 0.5f, 0.24f, D}, M::Concrete, paint, 0, 0.5f);
 }
-} // namespace
 
 void buildHospital(Destruction& d, glm::vec3 at, float front) {
     d.site("Hospital", at);

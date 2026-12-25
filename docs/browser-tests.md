@@ -1,6 +1,12 @@
-# Browser build 0.25.0 test report (2026-12-25)
+# Browser build 0.26.0 test report (2026-12-25)
 
 ## Passed
+- 3 new simulation tests for East City: its 38 buildings of 18,213 parts stand still and none is overloaded; the Expanse tower, 198 m high, comes down completely when its foot is blown out;
+  the swimming pool can be swum in and climbed out of. 4 new ones for the airport: it stands still, its places can be walked to, an airliner takes off, flies and lands, and parked airliners stay whole.
+  All 109 simulation tests passed.
+- Found by them and mended: a repaired skyscraper was crushed by a piece of its old self left on one of its floors; parked airliners fell apart as if they were towers that had landed on their feet; furniture that stood in the thick columns of the tallest tower; cars parked half
+  inside the floor of the garage; and a wind that reached fewer loose things the bigger the world became.
+- Browser checks passed: map, home page, menu, play, weather, Red Canyon with its flood, driving, city, interiors, replays, gallery. The tests of Frost Peak went away with it.
 - Pictures of the same places before and after, in sun, evening, night, rain, storm and snow, with Low and High graphics, and the map from above. Found and mended that way: wet grass that shone like asphalt,
   crowns of pines that floated above their trunks, a dark line along the horizon, and joints between the pieces of open ground.
 - 1 new simulation test: grass grows on lawns and meadows, not on roads, fields, floors and under water. All 104 simulation tests passed.

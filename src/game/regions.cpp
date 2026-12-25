@@ -92,9 +92,8 @@ void District::harbour() {
     }
     auto wall = [&](glm::vec3 at, glm::vec3 size) { fixed("Harbour wall", at, size, M::Concrete, -1, glm::vec3(0.85f)); };
     fixed("Quay wall", {kWest + 0.6f, kBed * 0.5f - 0.5f, 141}, {1.2f, -kBed - 1, 46}, M::Concrete, -1, glm::vec3(0.62f));       // above the beach
-    wall({kWest, 0.6f, 151}, {0.4f, 1.2f, 26});              // open where the tracks to the beach and up to the mountain begin
+    wall({kWest, 0.6f, 151}, {0.4f, 1.2f, 26});              // open where the track to the beach begins
     wall({kEast, 0.6f, 137}, {0.4f, 1.2f, 54});
-    fixed("Ground", {344, -0.5f, 124}, {4, 1, 60}, M::Stone, kWild, glm::vec3(0));
     // Along the beach the bay goes on. Boats get there through a gap in the breakwater.
     pools_.push_back({{land::kCoastLo.x, 154}, {kWest, 292}, kSea});
     fixed("Breakwater", {6, -3.6f, 291}, {180, 10.8f, 3}, M::Stone, -1, glm::vec3(0.9f));
@@ -179,10 +178,10 @@ void District::valley() {
     const Soil grass{0, kWild, kGrass}, track{0, kDirt, kTrack}, soil{0, kDirt, kSoil}, bed{kBrookBed, kDirt, {0.60f, 0.55f, 0.42f}};
     pave({kWest, 162, 170, 206, 270, 274, 282, kEast}, {kNorth, -236, -230, kBrook0, kBrook1, -154, -148, -142, -92, -80}, [&](float x, float z) {
         if (z > kBrook0 && z < kBrook1) return bed;
-        if (std::abs(x - 166) < 4 || std::abs(x - 278) < 4 || std::abs(z + 151) < 3 || (std::abs(z + 233) < 3 && x > 162)) return z < -282 ? grass : track;
+        if (std::abs(x - 166) < 4 || std::abs(x - 278) < 4 || std::abs(z + 151) < 3 || (std::abs(z + 233) < 3 && x > 162)) return track;
         return x > 206 && x < 270 && z > -142 && z < -92 ? soil : grass;
     });
-    for (float a : kAvenue) roads_.push_back({{a - 4, -282}, {a + 4, -80}});
+    for (float a : kAvenue) roads_.push_back({{a - 4, kNorth}, {a + 4, -80}});
     roads_.push_back({{kWest, -154}, {kEast, -148}});
     roads_.push_back({{162, -236}, {kEast, -230}});
     for (float z : {kBrook0, kBrook1}) fixed("Bank", {(kWest + kEast) * 0.5f, kBrookBed * 0.5f - 0.25f, z + (z == kBrook0 ? -0.5f : 0.5f)}, {kEast - kWest, -kBrookBed - 0.5f, 1}, M::Stone, kDirt, kSoil);
@@ -192,10 +191,11 @@ void District::valley() {
     pools_.push_back({{kWest, kBrook0}, {kEast, kBrook1}, kBrook});
     // Hedges around the valley and hills behind them.
     auto hedge = [&](glm::vec3 at, glm::vec3 size) { fixed("Hedge", at, size, M::Stone, static_cast<int>(Surface::Leaves), {0.09f, 0.17f, 0.05f}); };
-    hedge({(kWest + kEast) * 0.5f, 1.4f, kNorth}, {kEast - kWest + 2, 2.8f, 1.6f});
+    for (auto [a, b] : {std::pair{kWest - 1, 161.0f}, {171.0f, 273.0f}, {283.0f, kEast}}) hedge({(a + b) * 0.5f, 1.4f, kNorth}, {b - a, 2.8f, 1.6f});      // the avenues go on to the airport
     hedge({kEast, 0, -185}, {1.6f, 5.6f, 210});
     for (auto [a, b] : {std::pair{-286.0f, -262.0f}, {-240.0f, -224.0f}, {-190.0f, -172.0f}, {-138.0f, -118.0f}}) hedge({kWest, 0, (a + b) * 0.5f}, {1.4f, 2.6f, b - a});      // gaps lead into the dry hills
-    const struct { float x, z, wide, tall; } hills[] = {{90, -360, 170, 60}, {200, -380, 210, 84}, {310, -365, 190, 66}, {430, -362, 170, 58}, {-10, -372, 200, 62}};
+    const struct { float x, z, wide, tall; } hills[] = {{100, -572, 170, 60}, {200, -590, 210, 84}, {310, -575, 190, 66}, {430, -572, 170, 58}, {-10, -372, 200, 62}, {0, -470, 170, 70}, {560, -470, 200, 74},
+                                                                  {738, -190, 150, 52}, {842, -96, 200, 78}, {850, 30, 210, 64}, {836, 128, 180, 46}};      // the last four: east of the city
     for (const auto& h : hills) {
         DrawItem o;
         o.mesh = MeshId::Sphere;
@@ -281,24 +281,23 @@ const std::vector<glm::vec3>& District::finds() {
         {338.5f, 0.9f, 250}, {126, 1.6f, 151.6f}, {207, kSea + 4.1f, 172.6f}, {150, -8.4f, 200}, {198, 0.6f, 121.5f},        // Harbor Bay
         {128, 0.8f, -262}, {116, 0.8f, -121}, {166, -2.0f, -203}, {316.8f, 0.8f, -251}, {186, 0.7f, -116},                   // Green Valley
         {178, 5.6f, 32}, {57, 0.8f, 4}, {418, 0.6f, -52}, {195.5f, 0.8f, 66.5f}, {8, 0.6f, 60},                              // city and district
-        hill(752, 36), hill(648, -10), hill(662, 113), {566, 0.9f, 59}, {497, 0.9f, -62},                                    // Frost Peak
+        {474, 0.9f, -62}, {530, 0.7f, 14.5f}, {642, -1.0f, -52}, {698, 0.9f, 58}, {552, 0.8f, 134},                          // East City
         {-228, 20.6f, land::kDam}, {land::kRiver + 3.5f, -1.7f, 32}, {-187, 0.9f, -157}, {-298, 0.9f, 10}, hill(-204, -240)};       // Red Canyon
     return list;
 }
 
 const char* District::regionAt(glm::vec3 p) {
+    if (p.z < kNorth && p.x > 96 && p.x < 452) return "Airport";
     if (p.x < -84) return "Red Canyon";
     if (p.x < 96 && p.z < kDistrictLo.y) return "Dust Hills";
     if (p.x < 96 && p.z > kDistrictHi.y) return "Sunset Beach";
-    if ((p.x > 342 && p.x < 484 && p.z > kCityHi.y) || (p.x > kCityHi.x && p.x < 484 && p.z > -79)) return "Snowline";
-    if (p.x > 470 && p.z > -79) return "Frost Peak";
+    if (p.z > kCityLo.y && (p.x > kCityHi.x || (p.x > kEast && p.z > kCityHi.y))) return "East City";
     if (p.x < kDistrictHi.x) return "Industrial District";
     return p.z > kCityHi.y ? "Harbor Bay" : p.z < kCityLo.y ? (p.x > 342 ? "Military Base" : "Green Valley") : "Metro City";
 }
 
 void District::stepRegions() {
     constexpr float dt = Physics::kStep;
-    stepLift();
     if (mill_.axle != kNoObject) {
         if (destruction_.isStanding(mill_.axle)) mill_.turn = std::fmod(mill_.turn + mill_.speed * dt, 6.2831853f);
         else {                                               // the sails fall with it
@@ -342,7 +341,6 @@ void District::stepRegions() {
 
 void District::moving(std::vector<DrawItem>& out) const {
     drawRadar(out);
-    drawLift(out);
     if (mill_.axle == kNoObject || !physics_.get(mill_.axle)) return;
     const glm::vec3 hub = physics_.objects()[mill_.axle].curr.pos - glm::vec3(0, 0, 0.55f);
     for (int i = 0; i < 4; ++i) {

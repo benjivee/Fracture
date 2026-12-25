@@ -332,6 +332,18 @@ void Destruction::clearSpace(const ObjectDesc& d) {
     for (ObjectId id : gone) remove(id);
 }
 
+// Heavy pieces of a fallen building can end up on the floors of the new one, which would break under them once the props are gone.
+void Destruction::clearLeftovers(int s) {
+    const Site& site = sites_[size_t(s)];
+    std::vector<ObjectId> gone;
+    for (ObjectId i = 0; i < physics_.objects().size(); ++i) {
+        const Object& o = physics_.objects()[i];
+        if (!o.alive || !o.desc.dynamic || o.mass < 800 || o.curr.pos.y < 3 || !(o.debris || (o.desc.structural && (partOf(i) < 0 || siteOf(i) == s)))) continue;
+        if (o.curr.pos.x > site.lo.x && o.curr.pos.x < site.hi.x && o.curr.pos.z > site.lo.y && o.curr.pos.z < site.hi.y) gone.push_back(i);
+    }
+    for (ObjectId id : gone) remove(id);
+}
+
 bool Destruction::repair(int s, glm::vec3 at, float reach) {
     if (s < 0) return false;
     sites_[size_t(s)].hold = 45;
@@ -354,7 +366,7 @@ bool Destruction::repair(int s, glm::vec3 at, float reach) {
             }
             if (!ok && held) pick = static_cast<int>(i);
         }
-    if (pick < 0) return false;
+    if (pick < 0) { clearLeftovers(s); return false; }
     bool renew = !whole(pick);
     if (!renew) {
         physics_.get(plans_[size_t(pick)].live)->damage = 0;
@@ -1365,6 +1377,7 @@ void Destruction::topple() {
         const Object& o = *physics_.get(id);
         const std::vector<ObjectId> all = physics_.bodyMembers(id);
         if (all.size() < 25 || bi.GetLinearVelocity(o.body).Length() > (all.size() > 250 ? 1.5f : 0.5f) || bi.GetAngularVelocity(o.body).Length() > 0.15f) continue;
+        if (std::any_of(all.begin(), all.end(), [&](ObjectId m) { return physics_.objects()[m].desc.armour > 0; })) continue;     // a plane stands on its wheels
         float lo = 1e9f, hi = -1e9f;
         glm::vec2 a(1e9f), b(-1e9f);
         ObjectId top = id;

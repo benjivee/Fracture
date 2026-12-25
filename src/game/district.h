@@ -1,7 +1,8 @@
 #pragma once
 // The world: the Industrial District with its streets, buildings, machines you can use and loose goods, and the city
-// that joins it in the east (city.cpp). Harbor Bay and Green Valley lie south and north of the city (regions.cpp), the Military Base in the north east (military.cpp),
-// Frost Peak and Red Canyon at the two ends of the main street (wilds.cpp). The Stage 1 and 2 test yard is one of the blocks of the district.
+// that joins it in the east (city.cpp). Harbor Bay and Green Valley lie south and north of the city (regions.cpp), the Military Base in the north east (military.cpp), the airport north of the valley (airport.cpp),
+// Red Canyon at the west end of the main street (wilds.cpp), and the new half of the city at its east end (east_city.cpp). The Stage 1 and 2
+// test yard is one of the blocks of the district.
 #include "game/building.h"
 #include "game/region_buildings.h"
 #include "game/water.h"
@@ -28,7 +29,6 @@ public:
     const std::vector<Road>& roads() const { return roads_; }
     Building office;
     int dam() const { return dam_; }                         // which building it is
-    bool takeGun() { return std::exchange(fired_, false); }  // the snow gun was fired
     const std::vector<Water::Pool>& pools() const { return pools_; }
     void moving(std::vector<DrawItem>& out) const;           // things that turn, for drawing
     void wind(float speed) { mill_.speed = 0.25f + 0.09f * speed; }
@@ -42,8 +42,9 @@ public:
     // beside it when it has fallen or is blocked.
     std::optional<Place> landing(glm::vec2 to, float yaw = 0) const;
     std::optional<Place> arrive(const Place& p) const;
-    static constexpr glm::vec2 kLo{-324, -290}, kHi{844, 292};               // the whole map
-    static constexpr glm::vec2 kCityLo{96, -80}, kCityHi{452, 94};
+    static constexpr glm::vec2 kLo{-324, -500}, kHi{736, 292};               // the whole map
+    static constexpr glm::vec2 kCityLo{96, -80}, kCityHi{452, 94}, kEastLo{342, -80}, kEastHi{736, 154};      // the new half starts south of the old one
+   
     static constexpr glm::vec2 kDistrictLo{-44, -36}, kDistrictHi{96, 78};
 
 private:
@@ -52,22 +53,21 @@ private:
     void cityGround();
     void cityStreets();
     void downtown();
+    void eastCity();                                         // east_city.cpp
+    void eastGround();
+    void eastStreets();
     struct Soil { float top; int surface; glm::vec3 tint; bool operator==(const Soil&) const = default; };
     void pave(std::vector<float> xs, std::vector<float> zs, const std::function<Soil(float, float)>& use);   // regions.cpp, like the rest here
     void sea(glm::vec2 lo, glm::vec2 hi, float level);
     void harbour();
     void valley();
+    void airport();                                          // airport.cpp
     void base();                                             // military.cpp
     void drawRadar(std::vector<DrawItem>& out) const;
-    void hills(int which, int surface, int rock, glm::vec3 tint);        // wilds.cpp, like the six below
+    void hills(int which, int surface, int rock, glm::vec3 tint);        // wilds.cpp, like the three below
     void street(glm::vec2 lo, glm::vec2 hi, glm::vec3 tint);
-    void frost();
     void desert();
     void country();                                          // what lies between the regions
-    bool liftRuns() const;
-    glm::vec3 cabin(float t) const;
-    void stepLift();
-    void drawLift(std::vector<DrawItem>& out) const;
     void stepRegions();
     void ground();
     void streets();
@@ -95,9 +95,6 @@ private:
     std::vector<ObjectId> stops(ObjectId id) const;
     int nextStop(ObjectId id, const std::vector<ObjectId>& s) const;
     std::optional<glm::vec3> ride_, rang_;
-    struct Lift { std::vector<ObjectId> arms; std::vector<glm::vec3> at; ObjectId button = kNoObject, back = kNoObject; glm::vec3 up{0}, down{0}; float turn = 0; bool whole = true; } lift_;
-    ObjectId gun_ = kNoObject;
-    bool fired_ = false;
     int dam_ = -1;
     std::string news_;
     int tick_ = 0;

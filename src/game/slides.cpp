@@ -7,14 +7,12 @@ namespace {
 constexpr float dt = Physics::kStep;
 constexpr int kDamRow = static_cast<int>((land::kDam - land::kCanyonLo.y) / land::kSquare);        // the row of squares it stands in
 constexpr int kPlenty = 2200;                                // with so much falling already, no more is torn down
-const glm::vec2 kSnowFrom(660, 746);                         // x: where the loose snow lies
 }
 
 Slides::Slides(Physics& p, Destruction& d)
-    : lake(land::kCanyonLo, land::kSquare, land::kWater.x, land::kWater.y, {}),
-      snow(land::kPeakLo, land::kSquare, land::kSnow.x, land::kSnow.y, {.grip = 0.32f, .drag = 0.0012f, .pull = 0.78f, .dense = 380, .fast = 40}), physics_(p), destruction_(d) {
+    : lake(land::kCanyonLo, land::kSquare, land::kWater.x, land::kWater.y, {}), physics_(p), destruction_(d) {
     lake.openEnd = true;
-    for (Flow* f : {&lake, &snow}) for (int j = 0; j < f->h; ++j) for (int i = 0; i < f->w; ++i) f->bed[f->cell(i, j)] = land::height(f->middle(i, j));
+    for (int j = 0; j < lake.h; ++j) for (int i = 0; i < lake.w; ++i) lake.bed[lake.cell(i, j)] = land::height(lake.middle(i, j));
     for (float& b : lake.bed) b = std::max(b, -1.2f);        // the river is always there: see District::desert()
 }
 
@@ -22,64 +20,13 @@ void Slides::reset(int dam) {
     dam_ = dam;
     tick_ = still_ = blow_ = 0;
     broken_ = false;
-    drift_ = kNoObject;
     nearLake_.clear();
-    nearSnow_.clear();
     std::fill(lake.deep.begin(), lake.deep.end(), 0.0f);
     lake.still();
     for (int j = 0; j < kDamRow; ++j) for (int i = 0; i < lake.w; ++i) { const size_t c = lake.cell(i, j); lake.deep[c] = std::max(0.0f, land::kLake - lake.bed[c]); }
     rock_.clear();
     lookAtDam();
-    ++version[0];
-    load();
-}
-
-// Fresh snow on the upper half of the mountain, ready to go.
-void Slides::load() {
-    if (drift_ != kNoObject && physics_.get(drift_)) physics_.remove(drift_);
-    drift_ = kNoObject;
-    snow.still();
-    for (int j = 0; j < snow.h; ++j) for (int i = 0; i < snow.w; ++i) {
-        const glm::vec2 p = snow.middle(i, j);
-        const float edge = std::clamp(std::min(p.x - kSnowFrom.x, kSnowFrom.y - p.x) / 9, 0.0f, 1.0f) * std::clamp((56 - std::abs(p.y - land::kGully)) / 13, 0.0f, 1.0f);
-        const size_t c = snow.cell(i, j);
-        snow.deep[c] = 3.4f * edge;
-        snow.held[c] = 1;
-    }
-    state = Snow::Waiting;
-    settle();
-}
-
-// Snow that lies still can be walked on.
-void Slides::settle() {
-    if (drift_ != kNoObject && physics_.get(drift_)) physics_.remove(drift_);
-    drift_ = kNoObject;
-    land::Grid& g = land::drift();
-    g.lo = snow.lo + 0.5f * snow.step;
-    g.step = snow.step;
-    g.w = snow.w;
-    g.h = snow.h;
-    g.y.resize(snow.deep.size());
-    for (size_t c = 0; c < snow.deep.size(); ++c) g.y[c] = snow.deep[c] > 0.12f ? snow.bed[c] + snow.deep[c] : snow.bed[c] - 0.4f;
-    g.skip.assign(static_cast<size_t>((g.w - 1) * (g.h - 1)), 0);
-    bool any = false;
-    for (int j = 0; j + 1 < g.h; ++j) for (int i = 0; i + 1 < g.w; ++i) {
-        const size_t c = snow.cell(i, j), w = static_cast<size_t>(g.w);
-        const bool snowy = std::max({snow.deep[c], snow.deep[c + 1], snow.deep[c + w], snow.deep[c + w + 1]}) > 0.12f;
-        g.skip[static_cast<size_t>(j * (g.w - 1) + i)] = !snowy;
-        any |= snowy;
-    }
-    if (any) {
-        ObjectDesc o;
-        o.name = "Snow";
-        o.shape = ShapeKind::Land;
-        o.cell = land::Drift;
-        o.mat = MaterialId::Stone;
-        o.surface = static_cast<int>(Surface::Snow);
-        o.dynamic = false;
-        drift_ = physics_.add(o);
-    }
-    ++version[1];
+    ++version;
 }
 
 // How high the water can rise in front of each column of the dam before it runs over or through it.
@@ -127,7 +74,7 @@ std::string Slides::flood() {
         for (size_t c = lake.cell(0, kDamRow); c < lake.deep.size(); ++c) lake.deep[c] = 0;
         lake.still();
         broken_ = false;
-        ++version[0];
+        ++version;
         blow_ = 45;
         return "The dam is mended, the lake is full, and here it goes again";
     }
@@ -135,28 +82,9 @@ std::string Slides::flood() {
     return "The dam of Red Canyon is breaking!";
 }
 
-std::string Slides::avalanche() {
-    const bool again = state != Snow::Waiting;
-    if (state == Snow::Moving) return "The snow is coming down already";
-    if (again) load();
-    start_ = {715, land::kGully};
-    state = Snow::Moving;
-    crack_ = 4;
-    still_ = 0;
-    return "Avalanche on Frost Peak!";
-}
-
-void Slides::bang(glm::vec3 at, float kilograms) {
-    if (state != Snow::Waiting) return;
-    const glm::vec2 p(at.x, at.z), near(std::clamp(at.x, kSnowFrom.x, kSnowFrom.y), std::clamp(at.z, land::kGully - 50, land::kGully + 50));
-    if (glm::distance(p, near) > 8 + 22 * std::cbrt(kilograms) || std::abs(at.y - land::height(near)) > 30 + 20 * std::cbrt(kilograms)) return;
-    news_ = avalanche();
-    start_ = near;
-}
-
 float Slides::shaking(glm::vec3 at) const {
     float s = 0;
-    for (const Flow* f : {&lake, &snow}) if (f->awake && f->speed > 4) if (const auto m = loudest(*f)) s = std::max(s, std::clamp(1.1f - glm::distance(at, *m) / 130, 0.0f, 1.0f) * std::min(0.45f, f->speed * 0.02f));
+    if (const Flow* f = &lake; f->awake && f->speed > 4) if (const auto m = loudest(*f)) s = std::max(s, std::clamp(1.1f - glm::distance(at, *m) / 130, 0.0f, 1.0f) * std::min(0.45f, f->speed * 0.02f));
     return s;
 }
 
@@ -200,8 +128,7 @@ void Slides::press(Flow& f, std::vector<ObjectId>& near) {
         if (o && o->desc.dynamic && !bi.IsActive(o->body) && Water::carries(f, *o, glm::length(f.velocity(glm::vec2(o->curr.pos.x, o->curr.pos.z))))) bi.ActivateBody(o->body);
     }
     if (physics_.movingCount() > kPlenty) return;
-    const bool snowy = &f == &snow;
-    for (int n = 0; n < (snowy ? 16 : 9); ++n) {
+    for (int n = 0; n < 9; ++n) {
         const ObjectId i = near[rng_() % near.size()];
         const Object* o = physics_.get(i);
         if (!o || !destruction_.isStanding(i)) continue;
@@ -218,7 +145,7 @@ void Slides::press(Flow& f, std::vector<ObjectId>& near) {
         const float face = std::max(s.x, s.z) * std::min(s.y, 3.0f), thrust = (0.5f * speed * speed + 4.9f * std::min(f.deep[*c], 6.0f)) * f.style.dense * 1.5f;     // pascals
         if (o->desc.mat == MaterialId::Glass) destruction_.hit(i, at, dir, 60 * speed, 4);
         else if (dam) { if (speed > 3 && random() < 0.35f) destruction_.hit(i, at + glm::vec3(0, 0, -2), glm::vec3(0, 0, 1), 9.0e5f, 3); }          // the hole widens
-        else if (!destruction_.pull(i, dir, thrust * face) && o->desc.mat != MaterialId::Steel && random() < 0.3f) destruction_.hit(i, at, dir, (snowy ? 26.0f : 38.0f) * speed * speed * std::min(4.0f, face), 3);
+        else if (!destruction_.pull(i, dir, thrust * face) && o->desc.mat != MaterialId::Steel && random() < 0.3f) destruction_.hit(i, at, dir, 38.0f * speed * speed * std::min(4.0f, face), 3);
     }
 }
 
@@ -235,7 +162,7 @@ void Slides::step() {
         double wet = 0;
         const float sinks = (broken_ ? 0.006f : 0.05f) * 2 * dt;                               // the ground takes some of it
         for (size_t c = lake.cell(0, kDamRow + 1); c < lake.deep.size(); ++c) if (lake.deep[c] > 0) { lake.deep[c] = std::max(0.0f, lake.deep[c] - sinks); wet += lake.deep[c]; }
-        ++version[0];
+        ++version;
         still_ = lake.speed < 0.25f && wet < 60 ? still_ + 1 : 0;
         if (still_ > 60) { still_ = 0; if (!broken_) lake.still(); else if (lake.speed < 0.05f) lake.awake = false; }
     }
@@ -245,29 +172,8 @@ void Slides::step() {
         if (level < land::kLake - 0.05f) {
             const float to = std::min(land::kLake, level + 0.09f);
             for (int j = 0; j < kDamRow; ++j) for (int i = 0; i < lake.w; ++i) { const size_t c = lake.cell(i, j); if (lake.bed[c] < to) lake.deep[c] = std::max(lake.deep[c], to - lake.bed[c]); }
-            ++version[0];
+            ++version;
         }
-    }
-    // The snow. A crack runs through it, and what is loose goes.
-    if (state != Snow::Moving) return;
-    if (drift_ != kNoObject) { physics_.remove(drift_); drift_ = kNoObject; }
-    snow.awake = true;
-    if (crack_ < 200) {
-        crack_ += 42 * dt;
-        for (int j = 0; j < snow.h; ++j) for (int i = 0; i < snow.w; ++i) if (glm::distance(snow.middle(i, j), start_) < crack_) snow.held[snow.cell(i, j)] = 0;
-    }
-    if (tick_ % 2 == 0) { snow.run(2 * dt, 9.81f); ++version[1]; }
-    press(snow, nearSnow_);
-    // What barely creeps any more is at rest.
-    const std::optional<glm::vec3> loud = tick_ % 20 == 0 ? loudest(snow) : glm::vec3(0);
-    if (crack_ > 120 && tick_ % 20 == 0) still_ = !loud || snow.speed < 1.0f ? still_ + 1 : 0;
-    if (crack_ > 120 && still_ > 5) {
-        snow.still();
-        state = Snow::Lying;
-        still_ = 0;
-        nearSnow_.clear();
-        settle();
-        news_ = "The snow has come to rest";
     }
 }
 } // namespace fr

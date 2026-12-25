@@ -15,9 +15,9 @@ struct Kind { const char* name; const char* icon; ImVec4 tone; };
 constexpr Kind kKinds[] = {{"City", icon::kBuilding2, {1.00f, 0.55f, 0.16f, 1}},        {"Public buildings", icon::kLandmark, {0.36f, 0.62f, 1.00f, 1}},
                            {"Industry", icon::kFactory, {0.98f, 0.78f, 0.22f, 1}}, {"Countryside", icon::kTrees, {0.42f, 0.80f, 0.36f, 1}},
                            {"Water", icon::kAnchor, {0.20f, 0.80f, 0.86f, 1}},           {"Military", icon::kShield, {0.95f, 0.36f, 0.32f, 1}},
-                           {"Mountain", icon::kSnowflake, {0.78f, 0.90f, 1.00f, 1}},      {"Desert", icon::kSun, {1.00f, 0.66f, 0.40f, 1}},
+                           {"Desert", icon::kSun, {1.00f, 0.66f, 0.40f, 1}},
                            {"Inside a building", icon::kDoorOpen, {0.80f, 0.60f, 1.00f, 1}}};
-enum : int { City, Public, Work_, Country, Water_, Army, Snow, Desert, Indoors };
+enum : int { City, Public, Work_, Country, Water_, Army, Desert, Indoors };
 struct Mark { const char* place; int kind; const char* icon; bool main; };                 // main: named even when all of the world is in view
 constexpr Mark kMarks[] = {
     {"City gate", City, icon::kFlag, false},          {"Downtown", City, icon::kBuilding2, false},     {"Meridian tower", City, icon::kBuilding, true},  {"Twin towers", City, icon::kBuilding2, false},
@@ -33,10 +33,13 @@ constexpr Mark kMarks[] = {
     {"Greenhouses", Country, icon::kGrape, false},    {"Village", Country, icon::kChurch, true},       {"Forest cabin", Country, icon::kTreePine, true}, {"Military base", Army, icon::kShield, false},
     {"Runway", Army, icon::kPlane, true},             {"Hangar 1", Army, icon::kWarehouse, false},     {"Control tower", Army, icon::kTowerControl, false}, {"Bomb store", Army, icon::kRadiation, true},
     {"Helicopters", Army, icon::kHelicopter, false},  {"Tanks", Army, icon::kTarget, false},           {"Headquarters", Army, icon::kStar, false},
-    {"Snow village", Snow, icon::kHouse, true},       {"Ski hotel", Snow, icon::kHotel, false},       {"Ski lift", Snow, icon::kCable, true},           {"Top of Frost Peak", Snow, icon::kMountain, true},
     {"Canyon town", Desert, icon::kHouse, true},      {"Canyon dam", Desert, icon::kDam, true},       {"On the dam", Desert, icon::kDam, false},        {"Canyon hotel", Desert, icon::kHotel, false},
     {"Rock arch", Desert, icon::kMountain, true},     {"Solar field", Desert, icon::kSun, false},
-    {"Dust Hills", Desert, icon::kFootprints, true},   {"Sunset Beach", Water_, icon::kSun, true},      {"Snowline", Snow, icon::kTrees, true}};
+    {"Airport", Work_, icon::kPlaneTakeoff, true},     {"Passenger planes", Work_, icon::kPlane, false}, {"Airport runway", Work_, icon::kPlane, false}, {"Airport tower", Work_, icon::kTowerControl, false},
+    {"East City", City, icon::kFlag, false},          {"Expanse tower", City, icon::kBuilding, true},   {"Museum", Public, icon::kLandmark, true},        {"Theater", Public, icon::kStar, false},
+    {"Casino", City, icon::kCrown, true},             {"Swimming pool", Public, icon::kDroplets, true}, {"Central gardens", City, icon::kTrees, false},   {"Food hall", City, icon::kShoppingCart, false},
+    {"City church", Public, icon::kChurch, false},    {"Seaside park", City, icon::kTrees, true},
+    {"Dust Hills", Desert, icon::kFootprints, true},   {"Sunset Beach", Water_, icon::kSun, true}};
 Mark markOf(const District::Place& p) {
     if (p.indoors) return {p.name, Indoors, std::string_view(p.name) == "Tower lift" ? icon::kArrowUpDown : std::string_view(p.name) == "Hotel rooms" ? icon::kBed : icon::kDoorOpen, false};
     for (const Mark& m : kMarks) if (std::string_view(m.place) == p.name) return m;

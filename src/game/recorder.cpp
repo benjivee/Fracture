@@ -67,7 +67,7 @@ void Recorder::step(const Physics& p, const Destruction& d, const Fire& f, const
             for (size_t i = 0; i < start_.objects.size(); ++i) if (start_.objects[i].alive) t->made.push_back({static_cast<ObjectId>(i), start_.objects[i]});
             t->walker = w;
             t->vehicles = cars_ = std::make_shared<const std::vector<Garage::Vehicle>>(g.vehicles());
-            for (int k = 0; k < 2; ++k) t->sheets[k] = sheets_[k];
+            t->sheets[0] = sheet_;
             t->lost = lost_;
             tape(t);
         }
@@ -107,14 +107,14 @@ void Recorder::step(const Physics& p, const Destruction& d, const Fire& f, const
         for (const auto& v : *cars_) t->own += sizeof(v) + 16 + v.wheels.size() * sizeof(v.wheels[0]);
     }
     t->vehicles = cars_;
-    // The water and the snow ten times a second. The replay fills in what lies between.
-    if (sl) for (int k = 0; k < 2; ++k) {
-        if (sheetVersion_[k] != sl->version[k] && (!sheets_[k] || number_ % 3 == 0)) {
-            sheetVersion_[k] = sl->version[k];
-            sheets_[k] = std::make_shared<const std::vector<uint8_t>>((k ? sl->snow : sl->lake).pack());
-            t->own += sheets_[k]->size();
+    // The moving water ten times a second. The replay fills in what lies between.
+    if (sl) {
+        if (sheetVersion_ != sl->version && (!sheet_ || number_ % 3 == 0)) {
+            sheetVersion_ = sl->version;
+            sheet_ = std::make_shared<const std::vector<uint8_t>>(sl->lake.pack());
+            t->own += sheet_->size();
         }
-        t->sheets[k] = sheets_[k];
+        t->sheets[0] = sheet_;
     }
     t->ropes = p.ropes();
     t->tornado = x.tornado();

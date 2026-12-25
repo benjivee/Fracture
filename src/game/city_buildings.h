@@ -21,7 +21,7 @@ void buildPetrolStation(Destruction& d, glm::vec3 at, float front = 1);      // 
 void buildFootbridge(Destruction& d, glm::vec3 at);          // crosses a road that runs along x
 
 // The high buildings and public buildings of downtown (downtown.cpp).
-enum class Sign { None, Hospital, School, Police, Fire, Station, Mall, Cinema, Hotel, Stadium };   // words the shader can write
+enum class Sign { None, Hospital, School, Police, Fire, Station, Mall, Cinema, Hotel, Stadium, Airport, Departures, Museum, Theater, Casino, Pool, Food };   // words the shader can write
 enum class Tower { Glass, Stone, Bare };
 struct TowerSpec {
     const char* name;

@@ -72,6 +72,7 @@ void App::parkVehicles() {
     garage_->spawn(VehicleKind::RamTruck, {107.0f, 0.02f, 29.0f}, 0);
     garage_->spawn(VehicleKind::RocketTruck, {114.8f, 0.02f, 35.0f}, 0);
     parkMilitary(*garage_);
+    parkPlanes(*garage_);
     whole_.resize(destruction_->sites().size());             // each one is a small site of its own
     recount_ = 0;
 }

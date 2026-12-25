@@ -5,16 +5,15 @@
 namespace fr {
 const std::array<District::Area, 10>& District::areas() {
     static const std::array<Area, 10> all{{{"Industrial District", kDistrictLo, kDistrictHi, {0.21f, 0.18f, 0.15f}}, {"Metro City", kCityLo, kCityHi, {0.17f, 0.19f, 0.22f}},
-                                          {"Harbor Bay", {96, 94}, {342, kHi.y}, {0.20f, 0.20f, 0.19f}}, {"Green Valley", {96, kLo.y}, {342, -80}, {0.13f, 0.21f, 0.11f}},
-                                          {"Military Base", {342, kLo.y}, {640, -80}, {0.17f, 0.19f, 0.13f}},
-                                          {"Frost Peak", land::kPeakLo, land::kPeakHi, {0.25f, 0.27f, 0.30f}}, {"Red Canyon", land::kCanyonLo, land::kCanyonHi, {0.26f, 0.16f, 0.10f}},
-                                          {"Dust Hills", {land::kSteppeLo.x, land::kSteppeLo.y}, {land::kSteppeHi.x, kDistrictLo.y}, {0.24f, 0.19f, 0.11f}}, {"Sunset Beach", {land::kCoastLo.x, kDistrictHi.y}, {96, 168}, {0.28f, 0.23f, 0.15f}},
-                                          {"Snowline", {342, 94}, {484, land::kFootHi.y}, {0.20f, 0.23f, 0.21f}}}};
+                                          {"Harbor Bay", {96, 94}, {342, kHi.y}, {0.20f, 0.20f, 0.19f}}, {"Green Valley", {96, -290}, {342, -80}, {0.13f, 0.21f, 0.11f}},
+                                          {"Military Base", {342, -290}, {640, -80}, {0.17f, 0.19f, 0.13f}}, {"Airport", {96, kLo.y}, {452, -290}, {0.17f, 0.20f, 0.20f}},
+                                          {"East City", kEastLo, kEastHi, {0.18f, 0.18f, 0.23f}}, {"Red Canyon", land::kCanyonLo, land::kCanyonHi, {0.26f, 0.16f, 0.10f}},
+                                          {"Dust Hills", {land::kSteppeLo.x, land::kSteppeLo.y}, {land::kSteppeHi.x, kDistrictLo.y}, {0.24f, 0.19f, 0.11f}}, {"Sunset Beach", {land::kCoastLo.x, kDistrictHi.y}, {96, 168}, {0.28f, 0.23f, 0.15f}}}};
     return all;
 }
 
 std::optional<glm::vec3> District::groundAt(glm::vec2 p) const {
-    constexpr float kSky = 220;
+    constexpr float kSky = 260;
     if (std::none_of(areas().begin(), areas().end(), [&](const Area& a) { return p.x > a.lo.x + 2 && p.x < a.hi.x - 2 && p.y > a.lo.y + 2 && p.y < a.hi.y - 2; })) return std::nullopt;
     float lo = 1e9f, hi = -1e9f;
     for (glm::vec2 o : {glm::vec2(0), {0.5f, 0}, {-0.5f, 0}, {0, 0.5f}, {0, -0.5f}}) {

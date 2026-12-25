@@ -77,7 +77,7 @@ template <class S> void f(S& s, Cue& c) { f(s, c.kind); f(s, c.what); f(s, c.cou
 template <class S> void f(S& s, Garage::Vehicle& v) {
     const char* name = v.model ? v.model->name : "";
     s.word(name);
-    if constexpr (S::reading) for (int k = 0; k <= static_cast<int>(VehicleKind::Jet); ++k) if (!std::strcmp(vehicleModel(static_cast<VehicleKind>(k)).name, name)) v.model = &vehicleModel(static_cast<VehicleKind>(k));
+    if constexpr (S::reading) for (int k = 0; k <= static_cast<int>(VehicleKind::Airliner); ++k) if (!std::strcmp(vehicleModel(static_cast<VehicleKind>(k)).name, name)) v.model = &vehicleModel(static_cast<VehicleKind>(k));
     f(s, v.frame); f(s, v.turn);
     list(s, v.wheels, [&](auto& w) { f(s, w.drop); f(s, w.before); f(s, w.spin); f(s, w.load); });
     f(s, v.steer); f(s, v.run[0]); f(s, v.run[1]); f(s, v.boosting); f(s, v.grounded); f(s, v.aim); f(s, v.rise); f(s, v.rotor); f(s, v.power); f(s, v.bank); f(s, v.ball); f(s, v.cable); f(s, v.away);

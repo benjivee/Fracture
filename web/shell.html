@@ -28,7 +28,7 @@ SOFTWARE.
 <head>
 <meta charset="utf-8">
 <title>FRACTURE</title>
-<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Walk a city, an industrial district, a military base, a ski village and a desert town and bring down glass towers, flats, shops, a city hall, a factory, a chimney and more, blow up cars and petrol pumps, with a sledgehammer, a jackhammer, a laser, guns, a cannon, rockets, grenades, bombs, an air strike, boosters, a winch, a flamethrower, a gravity gun or a wrecking crane: each collapses according to the supports that are left. Drive a ram truck, a bulldozer or a tank through them, fly a helicopter or a jet, or drop a nuclear bomb from a bomber. Break a dam and flood a town, or bury a village under an avalanche. Repair them, scan them, or build your own. Pick up, throw and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Travel by map, start disasters, and record and replay what falls. Challenges with stars and awards. Realistic daylight look, played with a keyboard and trackpad.">
+<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Walk a city, an industrial district, an airport, a military base and a desert town and bring down glass towers, flats, shops, a city hall, a factory, a chimney and more, blow up cars and petrol pumps, with a sledgehammer, a jackhammer, a laser, guns, a cannon, rockets, grenades, bombs, an air strike, boosters, a winch, a flamethrower, a gravity gun or a wrecking crane: each collapses according to the supports that are left. Drive a ram truck, a bulldozer or a tank through them, fly a helicopter or a jet, or drop a nuclear bomb from a bomber. Break a dam and flood a town, or bury an airport. Repair them, scan them, or build your own. Pick up, throw and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Travel by map, start disasters, and record and replay what falls. Challenges with stars and awards. Realistic daylight look, played with a keyboard and trackpad.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -264,7 +264,7 @@ var Module = (() => {
       ready = true;
       films.begin();
       $('bar').hidden = true;
-      note.textContent = 'A whole city, a harbour, a valley, a military base, a snowy mountain and a red canyon. Every building stands because its parts hold it up. Take some away and see what falls.';
+      note.textContent = 'A big city, a harbour, an airport, a valley, a military base and a red canyon. Every building stands because its parts hold it up. Take some away and see what falls.';
       go.disabled = false; go.lastElementChild.textContent = 'Play';
       for (const b of document.querySelectorAll('.more')) b.hidden = b === wide && !document.fullscreenEnabled;
     },

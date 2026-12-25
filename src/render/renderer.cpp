@@ -384,7 +384,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     g.cloud = clouds_;
     g.air = {0.045f * std::pow(sky.fog, 1.6f), sky.wet, sky.white, sky.cover};
     g.weather = {sky.flash * 1.6f / exposure, sky.rain, sky.snow, sky.dark};
-    g.wind = {drop, sky.cold};
+    g.wind = {drop, 0};
     g.fall = {fall_, std::min(1.0f, glm::length(glm::vec2(sky.wind.x, sky.wind.z)) * 0.06f)};
 
     // Three shadow maps: sharp near the camera, coarser further away. The far ones are redrawn less often.
@@ -440,8 +440,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     g.texel.w = cascadeTexel_[kWide];
     g.splits.w = v.over > 0 ? 1e6f : 270.0f;
     // Where the sky can be seen from, for rain and snow: a map from straight above, a few times a second.
-    bool weathered = sky.wet + sky.white + sky.rain + sky.snow > 0;
-    for (glm::vec2 o : {glm::vec2(0), {60, 0}, {-60, 0}, {0, 60}, {0, -60}}) weathered |= climate::at(glm::vec2(v.camPos.x, v.camPos.z) + o).snow > 0.01f;
+    const bool weathered = sky.wet + sky.white + sky.rain + sky.snow > 0;
     fresh[kRain] = weathered && (frame_ % 16 == 3 || !rained_);
     rained_ = weathered;
     if (fresh[kRain]) {
@@ -718,13 +717,13 @@ void Renderer::drop(Picture& p) {
     p = {};
 }
 
-void Renderer::sheet(int which, const std::vector<Vertex>& points, const std::vector<uint8_t>& wet) {
-    const MeshRange& r = ranges_[static_cast<size_t>(MeshId::Count) + static_cast<size_t>(sheetCell(which))];
+void Renderer::sheet(const std::vector<Vertex>& points, const std::vector<uint8_t>& wet) {
+    const MeshRange& r = ranges_[static_cast<size_t>(MeshId::Count) + static_cast<size_t>(sheetCell())];
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, vertices_);
     glBufferSubData(GL_ARRAY_BUFFER, static_cast<GLintptr>(r.vertexOffset) * static_cast<GLintptr>(sizeof(Vertex)), static_cast<GLsizeiptr>(points.size() * sizeof(Vertex)), points.data());
     // Only the squares with something in them are drawn. The rest of the list stays empty triangles.
-    const glm::ivec2 n = sheetSize(which);
+    const glm::ivec2 n = land::kWater;
     std::vector<uint32_t> ix;
     ix.reserve(r.indexCount);
     const uint32_t first = static_cast<uint32_t>(r.vertexOffset);

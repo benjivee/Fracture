@@ -230,8 +230,8 @@ private:
     float away_ = 40, lift_ = 0, showGloom_ = 0;
     std::unique_ptr<Water> water_;
     std::unique_ptr<Slides> slides_;
-    int laid_[2] = {-1, -1};                     // the version of each surface that is on the graphics chip; -2: one from a recording
-    const void* laidFrom_[2] = {};
+    int laid_ = -1;                                // the version of the water that is on the graphics chip; -2: one from a recording
+    const void* laidFrom_ = nullptr;
     std::vector<Water::Splash> splashes_;       // to be heard
     float stroke_ = 0;
     const char* region_ = "";                    // where the player is, and how long ago that changed

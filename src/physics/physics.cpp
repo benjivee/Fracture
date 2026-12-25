@@ -560,7 +560,7 @@ void Physics::step() {
         }
         o.curr = o.shared ? Transform{t.pos + t.rot * o.local.pos, t.rot * o.local.rot} : t;
         // The hills are thin skins. What has slipped through one comes up again.
-        if (o.curr.pos.x > land::kFoot || o.curr.pos.x < land::kCanyonHi.x) {
+        if (o.curr.pos.x < land::kCanyonHi.x) {
             const float ground = land::height({o.curr.pos.x, o.curr.pos.z});
             if (ground != 0 && o.curr.pos.y < ground - 0.25f && !o.shared) {
                 const float up = ground + 0.05f + 0.5f * std::min({o.desc.size.x, o.desc.size.y, o.desc.size.z});

@@ -231,8 +231,8 @@ void buildGreenhouse(Destruction& d, const char* name, glm::vec3 at) {
     }
 }
 
-void buildChurch(Destruction& d, glm::vec3 at, ObjectId& bell) {
-    d.site("Village church", at);
+void buildChurch(Destruction& d, glm::vec3 at, ObjectId& bell, const char* name) {
+    d.site(name, at);
     Kit k{d, at};
     constexpr float L = 12, D = 7.2f, t = 0.36f, h = 1.1f, w = 1.5f;
     constexpr int rows = 4, n = 8;

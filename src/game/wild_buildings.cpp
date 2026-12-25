@@ -113,72 +113,6 @@ void buildAdobe(Destruction& d, const char* name, glm::vec3 at, int wide, int de
     for (int j = 0; j < deep; ++j) for (float x : {-1.0f, 1.0f}) mud("Parapet", {x * (L - 0.3f) * 0.5f, y + 0.25f, mid(j, deep) * (D - 0.6f) / f(deep)}, {0.3f, 0.5f, (D - 0.6f) / f(deep)});
 }
 
-void buildChalet(Destruction& d, const char* name, glm::vec3 at, float front, glm::vec3 paint, int bays, int storeys) {
-    d.site(name, at);
-    Kit k{d, at, front};
-    constexpr float bay = 2.6f, t = 0.24f, H = 2.7f;
-    const float L = bay * f(bays), D = 7.2f, W = D - 2 * t;
-    k.ground({L + 0.8f, 0.8f, D + 0.8f});
-    const glm::vec3 dark(0.42f, 0.28f, 0.19f), snow(0.80f, 0.84f, 0.90f);
-    auto log = [&](const char* n, glm::vec3 p, glm::vec3 s, glm::vec3 c) { ObjectDesc o = Kit::desc(n, k.place(p), s, M::Wood); o.tint = c; return k.add(o); };
-    float y = kBase;
-    for (int s = 0; s < storeys; ++s) {
-        const M m = s ? M::Wood : M::Stone;
-        const float th = s ? t : 0.36f;
-        auto wall = [&](glm::vec3 p, glm::vec3 z) { if (m == M::Wood) log("Log wall", p, z, paint); else k.part("Stone wall", p, z, m); };
-        for (int i = 0; i < bays; ++i) for (float z : {-1.0f, 1.0f}) {
-            const float x = mid(i, bays) * bay, zz = z * (D - th) * 0.5f;
-            const bool door = z < 0 && !s && i == bays / 2;
-            for (float e : {-1.0f, 1.0f}) wall({x + e * (bay * 0.5f - 0.35f), y + 1.05f, zz}, {0.7f, 2.1f, th});
-            wall({x, y + 2.1f + 0.3f, zz}, {bay, 0.6f, th});
-            if (door) continue;
-            wall({x, y + 0.4f, zz}, {bay - 1.4f, 0.8f, th});
-            k.part("Window", {x, y + 0.8f + 0.65f, zz}, {bay - 1.4f, 1.3f, 0.03f}, M::Glass);
-        }
-        const float room = (D - 2 * th) / 3;
-        for (int j = 0; j < 3; ++j) for (float x : {-1.0f, 1.0f}) wall({x * (L - th) * 0.5f, y + H * 0.5f, mid(j, 3) * room}, {th, H, room});
-        y += H;
-        for (int i = 0; i <= bays * 2; ++i) log("Floor beam", {(f(i) - f(bays)) * (L - 0.22f) / f(bays * 2), y + 0.12f, 0}, {0.18f, 0.24f, D}, dark);
-        for (int i = 0; i < bays; ++i) for (int j = 0; j < 3; ++j) log("Floor boards", {mid(i, bays) * bay, y + 0.24f + 0.04f, mid(j, 3) * D / 3}, {bay, 0.08f, D / 3}, {0.95f, 0.85f, 0.7f});
-        y += 0.32f;
-        // A balcony above the door.
-        if (!s && storeys > 1) {
-            for (float x : {-bay * 0.75f, bay * 0.75f}) log("Balcony beam", {x, y - 0.20f, -D * 0.5f - 0.5f}, {0.16f, 0.24f, 1.0f}, dark);
-            log("Balcony", {0, y - 0.04f, -D * 0.5f - 0.5f}, {bay * 1.7f, 0.08f, 1.0f}, dark);
-            log("Balcony rail", {0, y + 0.45f, -D * 0.5f - 0.94f}, {bay * 1.7f, 0.9f, 0.08f}, paint * 1.2f);
-        }
-    }
-    // The roof: walls that narrow in steps carry beams, and the boards on them make a steep slope with snow on it.
-    constexpr int steps = 4;
-    const float rise = 0.85f;
-    std::vector<ObjectId> purlins[steps][2];
-    for (int s = 0; s < steps; ++s) {
-        const float half = D * 0.5f * (1 - f(s) / steps), yy = y + rise * f(s);
-        for (float x : {-1.0f, 1.0f}) log("Gable", {x * (L - t) * 0.5f, yy + rise * 0.5f, 0}, {t, rise, 2 * half - D / steps * 0.9f}, paint);
-        if (bays > 3) log("Truss", {0, yy + rise * 0.5f, 0}, {t, rise, 2 * half - D / steps * 0.9f}, dark);
-        for (float z : {-1.0f, 1.0f}) {
-            for (int i = 0; i < (bays > 3 ? 2 : 1); ++i) {
-                const float n = bays > 3 ? 2.0f : 1.0f;
-                const float zz = z * (half - D / steps * 0.45f + 0.09f);
-                purlins[s][z > 0].push_back(log("Purlin", {(f(i) - (n - 1) * 0.5f) * L / n, yy + rise - 0.13f, zz}, {L / n + (n > 1 ? 0.45f : 0.9f), 0.26f, 0.18f}, dark));
-            }
-        }
-    }
-    const float slope = std::atan2(rise, D / 2 / steps), run = std::hypot(rise, D / 2 / steps);
-    for (int s = 0; s < steps; ++s) for (float z : {-1.0f, 1.0f}) for (int i = 0; i < bays; ++i) {
-        const float half = D * 0.5f * (1 - (f(s) + 0.5f) / steps);
-        ObjectDesc o = Kit::desc("Roof", k.place({mid(i, bays) * (L + 1.0f) / f(bays), y + rise * (f(s) + 0.5f) + 0.36f, z * (half + 0.10f)}), {(L + 1.0f) / f(bays), 0.10f, run}, M::Wood);
-        o.at.rot = glm::angleAxis(z * front * slope, glm::vec3(1, 0, 0));
-        o.surface = static_cast<int>(Surface::Fabric);
-        o.tint = snow;
-        o.fill = 0.8f;
-        const ObjectId id = d.part(o);                       // it lies askew, so it has to be told what holds it
-        for (ObjectId p : purlins[s][z > 0]) d.join(p, id, grip::Nailed, 0.62f);
-    }
-    const float up = rise * steps + 1.3f;
-    k.painted("Chimney", {L * 0.25f, y + up * 0.5f, D * 0.10f}, {0.7f, up, 0.7f}, M::Brick, {0.45f, 0.20f, 0.13f}, 0, 0.25f);
-}
-
 void buildRoadBridge(Destruction& d, const char* name, glm::vec3 at, float span, float floor) {
     d.site(name, at);
     Kit k{d, at};
@@ -187,22 +121,6 @@ void buildRoadBridge(Destruction& d, const char* name, glm::vec3 at, float span,
     for (int i = 0; i <= n; ++i) k.add(Kit::desc("Bridge pier", at + glm::vec3((f(i) - n * 0.5f) * bay, (floor - 1.5f) * 0.5f, 0), {1.2f, -0.5f - floor + 1.0f, 8.4f}, M::Concrete), true);
     for (int i = 0; i < n; ++i) for (int q = 0; q < 4; ++q) k.part("Bridge deck", {mid(i, n) * bay, -0.25f, (f(q) - 1.5f) * 2.1f}, {bay, 0.5f, 2.1f}, M::Concrete);
     for (float z : {-1.0f, 1.0f}) for (int i = 0; i < n * 2; ++i) k.painted("Railing", {mid(i, n * 2) * bay * 0.5f, 0.5f, z * 4.05f}, {bay * 0.5f - 0.06f, 1.0f, 0.10f}, M::Steel, {0.55f, 0.16f, 0.06f}, 0, 0.25f);
-}
-
-ObjectId buildLiftMast(Destruction& d, glm::vec3 at, float tall) {
-    Kit k{d, at};
-    const glm::vec3 paint(0.10f, 0.24f, 0.40f);
-    k.add(Kit::desc("Foundation", at + glm::vec3(0, -0.6f, 0), {2.2f, 2.4f, 2.2f}, M::Concrete), true);
-    const int n = 3;
-    for (int i = 0; i < n; ++i) {
-        ObjectDesc o = Kit::desc("Lift mast", at + glm::vec3(0, 0.6f + (f(i) + 0.5f) * tall / n, 0), {0.7f - 0.08f * f(i), tall / n, 0.7f - 0.08f * f(i)}, M::Steel);
-        o.shape = ShapeKind::Cylinder;
-        o.fill = 0.2f;
-        o.surface = kPaint;
-        o.tint = paint;
-        k.add(o);
-    }
-    return k.painted("Lift arm", {0, 0.6f + tall + 0.15f, 0}, {0.5f, 0.3f, 5.2f}, M::Steel, paint, 0, 0.15f);
 }
 
 void buildRockArch(Destruction& d, glm::vec3 at) {
@@ -300,25 +218,5 @@ void addSolarPanel(Destruction& d, glm::vec3 at) {
     o.at.rot = glm::angleAxis(0.42f, glm::vec3(1, 0, 0));
     const ObjectId id = d.part(o);
     d.join(post, id, grip::Nailed, 0.5f);
-}
-
-void addSnowman(Destruction& d, glm::vec3 at) {
-    Kit k{d, at};
-    const float size[] = {1.1f, 0.8f, 0.55f};
-    float y = 0.0f;
-    ObjectId below = k.footing({0, 0, 0}, {0.9f, 0.4f, 0.9f}, 0.02f);
-    for (float s : size) {
-        ObjectDesc o = Kit::desc("Snowman", at + glm::vec3(0, y + s * 0.46f, 0), glm::vec3(s), M::Plastic);
-        o.shape = ShapeKind::Sphere;
-        o.surface = static_cast<int>(Surface::Fabric);
-        o.tint = {0.84f, 0.88f, 0.94f};
-        o.fill = 0.3f;
-        const ObjectId id = k.add(o);
-        d.join(below, id, grip::Bolted, 0.3f);
-        below = id;
-        y += s * 0.84f;
-    }
-    const ObjectId hat = k.painted("Hat", {0, y + 0.17f, 0}, {0.34f, 0.30f, 0.34f}, M::Wood, {0.03f, 0.03f, 0.04f});
-    d.join(below, hat, grip::Nailed, 0.4f);
 }
 } // namespace fr

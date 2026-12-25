@@ -250,6 +250,33 @@ std::vector<VehicleModel> makeModels() {
         v.mouth = {0.5f, 0.75f, 0};
         m.push_back(v);
     }
+    {
+        // Round, white, and with a row of windows on both sides.
+        std::vector<VehicleModel::Piece> p{
+            {"Airliner", {0, 3.0f, 0}, {13.0f, 2.9f, 2.9f}, M::Steel, kPaint, 0.016f, true, 0, true},
+            {"Airliner front", {7.9f, 3.0f, 0}, {2.8f, 2.7f, 2.7f}, M::Steel, kPaint, 0.016f, false, 0, true},
+            {"Airliner nose", {9.95f, 2.88f, 0}, {1.3f, 1.9f, 1.9f}, M::Steel, kPaint, 0.02f, false, 0, true},
+            {"Cockpit", {9.75f, 4.04f, 0}, {0.9f, 0.42f, 1.5f}, M::Glass, kGlass, 0.06f},
+            {"Airliner tail", {-8.0f, 3.15f, 0}, {3.0f, 2.5f, 2.5f}, M::Steel, kPaint, 0.016f, false, 0, true},
+            {"Airliner tail", {-10.7f, 3.40f, 0}, {2.4f, 1.6f, 1.6f}, M::Steel, kPaint, 0.018f, false, 0, true},
+            {"Tail fin", {-10.8f, 6.0f, 0}, {2.6f, 3.6f, 0.20f}, M::Steel, {0.05f, 0.20f, 0.46f}, 0.05f},
+            {"Tail wing", {-10.8f, 3.6f, 2.35f}, {1.7f, 0.16f, 3.1f}, M::Steel, kPaint, 0.06f},
+            {"Tail wing", {-10.8f, 3.6f, -2.35f}, {1.7f, 0.16f, 3.1f}, M::Steel, kPaint, 0.06f}};
+        for (float side : {-1.0f, 1.0f}) {
+            for (int i = 0; i < 9; ++i) p.push_back({"Cabin window", {-5.6f + 1.4f * static_cast<float>(i), 3.24f, side * 1.47f}, {0.60f, 0.42f, 0.04f}, M::Glass, kGlass, 0.5f});
+            p.push_back({"Blue stripe", {0, 2.72f, side * 1.465f}, {12.9f, 0.16f, 0.03f}, M::Plastic, {0.05f, 0.20f, 0.46f}, 0.5f});
+            p.push_back({"Cabin door", {7.9f, 3.05f, side * 1.375f}, {0.85f, 1.15f, 0.05f}, M::Steel, {0.62f, 0.66f, 0.70f}, 0.2f});
+        }
+        wings(p, 2.6f, 2.35f, 1.45f, {{4.0f, 0.40f, 4.0f}, {2.9f, 0.30f, 4.0f}, {1.9f, 0.20f, 3.6f}}, 0.035f);
+        for (float side : {-1.0f, 1.0f}) p.push_back({"Jet engine", {1.6f, 1.48f, side * 4.3f}, {2.9f, 1.34f, 1.34f}, M::Steel, kBare, 0.03f, false, 0, true});
+        std::vector<VehicleModel::Wheel> w{{{7.6f, 0.45f, -0.3f}, 0.45f, 0.24f, true}, {{7.6f, 0.45f, 0.3f}, 0.45f, 0.24f, true}};
+        for (float x : {-0.6f, -1.9f}) for (float z : {-2.3f, 2.3f}) w.push_back({{x, 0.52f, z}, 0.52f, 0.36f, false});
+        VehicleModel v{"Airliner", "A passenger plane, white and gentle", p, w, {0.84f, 0.85f, 0.87f}, 60, 9, 1.2f, 3.5e6f, 140, {10.6f, 3.0f, 0}, {1.4f, 1.4f}, {9.3f, 3.9f, 0}, 32.0f, 10.0f};
+        v.fly = Fly::Wings;
+        v.lift = 26;
+        v.turn = 0.50f;
+        m.push_back(v);
+    }
     (void)pale;
     return m;
 }
@@ -304,10 +331,18 @@ void addCar(Destruction& d, glm::vec3 at, bool alongX, glm::vec3 paint, VehicleK
 bool Garage::spawn(VehicleKind kind, glm::vec3 at, float yaw, bool parked) {
     const VehicleModel& m = vehicleModel(kind);
     const glm::quat q = yawed(yaw);
+    auto free = [&](glm::vec3 lo, glm::vec3 hi) {
+        for (const auto& [id, spot] : physics_.inside(at + q * ((lo + hi) * 0.5f), (hi - lo) * 0.5f, q, kNoObject))
+            if (const Object& o = physics_.objects()[id]; !o.desc.dynamic || o.mass > 60) return false;   // it can stand on crumbs, not on much else
+        return true;
+    };
     glm::vec3 lo(1e9f), hi(-1e9f);
-    for (const Piece& p : m.pieces) { lo = glm::min(lo, p.at - p.size * 0.5f); hi = glm::max(hi, p.at + p.size * 0.5f); }
-    for (const auto& [id, spot] : physics_.inside(at + q * ((lo + hi) * 0.5f), (hi - lo) * 0.5f, q, kNoObject))
-        if (const Object& o = physics_.objects()[id]; !o.desc.dynamic || o.mass > 60) return false;   // it can stand on crumbs, not on much else
+    for (const Piece& p : m.pieces) {
+        lo = glm::min(lo, p.at - p.size * 0.5f);
+        hi = glm::max(hi, p.at + p.size * 0.5f);
+        if (m.fly == VehicleModel::Fly::Wings && !free(p.at - p.size * 0.5f, p.at + p.size * 0.5f)) return false;      // there may be steps under a wing
+    }
+    if (m.fly != VehicleModel::Fly::Wings && !free(lo, hi)) return false;
     int old = -1, many = 0;
     for (int i = static_cast<int>(vehicles_.size()) - 1; i >= 0; --i) if (!vehicles_[static_cast<size_t>(i)].parked) { ++many; if (i != driving_) old = i; }
     if (!parked && many >= kMaxSpawned && old >= 0) {                                      // the oldest empty one makes room

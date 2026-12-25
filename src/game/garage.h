@@ -27,7 +27,7 @@ struct VehicleModel {
     glm::vec3 mouth{0};                                      // where what it fires comes out, or the pivot of what turns on top of it
     bool armed() const { return rockets || cannon || nukes; }
 };
-enum class VehicleKind { Racer, Car, RamTruck, Bulldozer, RocketTruck, Crane, Tank, Helicopter, Count, PoliceCar = Count, Ambulance, FireTruck, Bus, Boat, Bomber, Jet };   // up to Count they are on the Q screen, the others stand in the city
+enum class VehicleKind { Racer, Car, RamTruck, Bulldozer, RocketTruck, Crane, Tank, Helicopter, Count, PoliceCar = Count, Ambulance, FireTruck, Bus, Boat, Bomber, Jet, Airliner };   // up to Count they are on the Q screen, the others stand in the city
 const VehicleModel& vehicleModel(VehicleKind k);
 
 struct DriveInput {
@@ -75,7 +75,7 @@ public:
     float height(const Vehicle& v) const;                    // of an aircraft above what is below it, up to 300 m
     glm::vec3 velocity(const Vehicle& v) const;
     void lift(const Vehicle& v, float height);               // sets it on top of what has buried it
-    static constexpr glm::vec2 kSkyLo{-440, -430}, kSkyHi{960, 430};                       // planes turn back here
+    static constexpr glm::vec2 kSkyLo{-440, -640}, kSkyHi{960, 430};                       // planes turn back here
     static constexpr float kCeiling = 230;
     DriveInput input;
     const Water* water = nullptr;                            // engines stop in deep water, and boats need it

@@ -29,8 +29,8 @@ float crackLine(vec2 p) {
 }
 // Signs: 5 x 5 letters (ACDEFHILMNOPRSTU), and words made of them, six letters to a number.
 const int kLetters[17] = int[17](0, 18415150, 31491134, 16303663, 32554047, 1096767, 18415153, 14815374, 32539681, 18405233, 18667121, 15255086, 1097263, 18136623, 16267326, 4329631, 15255089);
-const int kWords[20] = int[20](0, 0, 511064422, 257, 280336462, 0, 136552812, 0, 144613, 0, 376931822, 10, 270377, 0, 43133154, 0, 8535398, 0, 544310766, 9);
-const int kLength[10] = int[10](0, 8, 6, 6, 4, 7, 4, 6, 5, 7);
+const int kWords[34] = int[34](0, 0, 511064422, 257, 280336462, 0, 136552812, 0, 144613, 0, 376931822, 10, 270377, 0, 43133154, 0, 8535398, 0, 544310766, 9, 448148705, 15, 516993155, 463280, 318913033, 0, 149983439, 13, 379828258, 0, 273772, 0, 109925, 0);
+const int kLength[17] = int[17](0, 8, 6, 6, 4, 7, 4, 6, 5, 7, 7, 10, 6, 7, 6, 4, 4);
 float lettering(vec2 q, vec2 size, int word) {
     float n = float(kLength[word]), unit = min(size.x / (n * 6.0 + 1.0), size.y / 7.0);
     vec2 p = q / unit + vec2(n * 6.0 - 1.0, 5.0) * 0.5;
@@ -159,7 +159,7 @@ void main() {
         float side = alongX ? vLocalN.z : -vLocalN.x;
         if (abs(side) < 0.7) lamp = vec3(0.0);
         else if (vSize.w > 17.5) {
-            float ink = lettering(vec2(q.x * sign(side), q.y), size, clamp(int(vMisc.x + 0.5), 0, 9));
+            float ink = lettering(vec2(q.x * sign(side), q.y), size, clamp(int(vMisc.x + 0.5), 0, 16));
             albedo = lamp = mix(vTint.rgb, vec3(0.88, 0.87, 0.82), ink);
             rough = 0.45;
         } else {

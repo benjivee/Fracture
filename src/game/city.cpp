@@ -1,5 +1,5 @@
-// The city east of the Industrial District: eighteen blocks of 44 m between seven avenues and three streets.
-// The western nine are the old town, the eastern nine are downtown.
+// The old half of the city, east of the Industrial District: eighteen blocks of 44 m between seven avenues and three streets.
+// The western nine are the old town, the eastern nine are downtown. The new half is in east_city.cpp.
 #include "game/city_buildings.h"
 #include "game/garage.h"
 #include "game/district.h"
@@ -49,13 +49,10 @@ void District::cityGround() {
     }
     for (float a : kAvenues) roads_.push_back({{a - kRoad, kCityLo.y}, {a + kRoad, kCityHi.y}});
     for (float s : kStreets) roads_.push_back({{s == 32 ? kWest : kAvenues[0], s - kRoad}, {kCityHi.x, s + kRoad}});
-    fixed("Ground", {468, -0.5f, 7}, {32, 1, 174}, M::Stone, kWild, glm::vec3(0));          // on to the mountain
     // What is left of the old city wall. Between its pieces the city runs out into the country.
     auto wall = [&](glm::vec3 at, glm::vec3 size) { fixed("City wall", at, size, M::Concrete, -1, glm::vec3(0.85f)); };
     for (auto [a, b, z] : {std::tuple{118.0f, 136.0f, kCityLo.y}, {186.0f, 208.0f, kCityLo.y}, {246.0f, 262.0f, kCityLo.y}, {300.0f, 340.0f, kCityLo.y}, {112.0f, 128.0f, kCityHi.y}, {196.0f, 212.0f, kCityHi.y}, {302.0f, 316.0f, kCityHi.y}})
         wall({(a + b) * 0.5f, z > 0 ? 0.5f : 0.7f, z}, {b - a, z > 0 ? 1.0f : 1.4f, 0.4f});
-    wall({kCityHi.x, 0.7f, -56}, {0.4f, 1.4f, 24});
-    wall({kCityHi.x, 0.7f, 66}, {0.4f, 1.4f, 18});
     wall({kWest, 0.7f, -62}, {0.4f, 1.4f, 20});
 }
 
@@ -63,7 +60,7 @@ void District::cityStreets() {
     auto clear = [](const auto& lines, float v) { return nearest(lines, v) > 9; };
     for (float a : kAvenues) for (float z = kCityLo.y + 3; z < kCityHi.y; z += 7) if (clear(kStreets, z)) line({a, 0.012f, z}, {0.14f, 0.03f, 2.8f});
     for (float s : kStreets) for (float x = s == 32 ? 99.0f : 119.0f; x < kCityHi.x; x += 7) if (clear(kAvenues, x)) line({x, 0.012f, s}, {2.8f, 0.03f, 0.14f});
-    for (float a : kAvenues) for (int i = 0; i < 7 && a < kCityHi.x - 10; ++i) {                // crossings on the main street
+    for (float a : kAvenues) for (int i = 0; i < 7; ++i) {                // crossings on the main street
         const float t = -3.0f + static_cast<float>(i);
         for (float e : {-1.0f, 1.0f}) {
             line({a + e * 6.4f, 0.012f, 32 + t}, {2.4f, 0.03f, 0.5f});
@@ -73,7 +70,7 @@ void District::cityStreets() {
     // Lights and trees. Each stretch of road is a small site, so that damage to one does not make the rest be worked out again.
     for (float a : kAvenues) for (float r : kRows) {
         destruction_.site("Street", {a, 0, r}, true);
-        for (float o : {-14.0f, 10.0f}) { addStreetLight(destruction_, {a - 5, 0, r + o}, {1, 0, 0}); if (a < kCityHi.x - 10) addStreetLight(destruction_, {a + 5, 0, r + o + 10}, {-1, 0, 0}); }
+        for (float o : {-14.0f, 10.0f}) { addStreetLight(destruction_, {a - 5, 0, r + o}, {1, 0, 0}); addStreetLight(destruction_, {a + 5, 0, r + o + 10}, {-1, 0, 0}); }
     }
     for (float s : kStreets) for (float c : kColumns) {
         destruction_.site("Street", {c, 0, s}, true);
@@ -87,13 +84,13 @@ void District::cityStreets() {
     const glm::vec3 paints[] = {{0.50f, 0.03f, 0.03f}, {0.04f, 0.12f, 0.32f}, {0.72f, 0.72f, 0.70f}, {0.06f, 0.07f, 0.08f}, {0.75f, 0.45f, 0.04f}, {0.16f, 0.30f, 0.20f}, {0.36f, 0.38f, 0.40f}};
     destruction_.site("Cars", {194, 0, 32}, true);
     int n = 0;
-    auto car = [&](float x, float z, bool alongX) { addCar(destruction_, {x, 0.002f, z}, alongX, paints[(n * 5 + n / 7) % 7]); ++n; };
+    auto car = [&](float x, float z, bool alongX, float floor = 0) { addCar(destruction_, {x, floor + 0.002f, z}, alongX, paints[(n * 5 + n / 7) % 7]); ++n; };
     for (float x : {122.0f, 128.0f, 146.0f, 206.0f, 240.0f, 262.0f}) car(x, 29.1f, true);             // parked along the main street
     for (float x : {134.0f, 152.0f, 204.0f, 210.0f, 246.0f}) car(x, 34.9f, true);
     for (float z : {-14.0f, 0.0f, 14.0f, 52.0f, 70.0f}) car(163.1f, z, false);
     for (float z : {-60.0f, -44.0f, 6.0f, 50.0f}) car(224.9f, z, false);
     for (float x : {181.0f, 201.0f}) car(x, -26.9f, true);
-    for (float x : {238.0f, 243.0f, 248.0f, 253.0f}) car(x, -2.0f, false);                            // in the garage
+    for (float x : {236.0f, 241.0f, 246.0f, 251.0f}) car(x, -2.0f, false, 0.15f);                          // in the garage
     for (float x : {296.0f, 318.0f, 352.0f, 374.0f, 402.0f, 430.0f}) car(x, 29.1f, true);             // downtown
     for (float x : {326.0f, 346.0f, 378.0f, 408.0f}) car(x, 34.9f, true);
     for (float z : {-6.0f, 12.0f, 56.0f, 74.0f}) car(337.0f, z, false);

@@ -5,10 +5,11 @@
 namespace fr {
 class Garage;
 void buildHangar(Destruction& d, const char* name, glm::vec3 at, glm::vec3 paint, float front = 1);
-void buildControlTower(Destruction& d, glm::vec3 at);
+void buildControlTower(Destruction& d, glm::vec3 at, const char* name = "Control tower");
 void buildBunker(Destruction& d, const char* name, glm::vec3 at, float front = 1);
 void buildGuardTower(Destruction& d, const char* name, glm::vec3 at);
 ObjectId buildRadar(Destruction& d, glm::vec3 at);           // returns what carries the dish
 void addNuke(Physics& p, glm::vec3 at);                      // a nuclear bomb lying on the floor. A hard knock sets it off
+void parkPlanes(Garage& g);                                  // at the airport
 void parkMilitary(Garage& g);                                // tanks, helicopters, planes and the crane
 } // namespace fr

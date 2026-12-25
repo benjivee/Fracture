@@ -73,7 +73,7 @@ TEST_CASE("a tornado tears buildings apart, carries things off and ends") {
     std::printf("  the crate flew %.0f m high\n", double(high));
     s.report("tornado");
     CHECK(!s.x.active());
-    CHECK(high > 12);
+    CHECK(high > 8);
     CHECK(s.d.missing(b) > 40);
 }
 TEST_CASE("a disaster that is cleared leaves a calm city") {

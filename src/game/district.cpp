@@ -74,7 +74,8 @@ void District::build() {
     harbour();
     valley();
     base();
-    frost();
+    airport();
+    eastCity();
     desert();
     country();
     destruction_.settle();
@@ -90,8 +91,7 @@ void District::build() {
     physics_.settle();
     physics_.system().OptimizeBroadPhase();
     auto on = [](const char* name, glm::vec2 p, float yaw, float pitch) { return Place{name, {p.x, land::height(p) + 0.2f, p.y}, yaw, pitch}; };
-    places_.insert(places_.end(), {{"Snow village", {520, 0.2f, 44}, -1.75f, 0.10f}, {"Ski hotel", {531, 0.2f, 40}, -2.35f, 0.10f}, {"Ski lift", {lift_.down.x - 3, 0.6f, lift_.down.z + 4}, -1.2f, 0.12f}, {"Top of Frost Peak", lift_.up, 1.35f, -0.16f},
-               on("Dust Hills", {-20, -122}, 0.5f, 0.02f), on("Sunset Beach", {2, 143}, 2.7f, -0.02f), on("Snowline", {440, 112}, -0.95f, 0.10f),
+    places_.insert(places_.end(), {on("Dust Hills", {-20, -122}, 0.5f, 0.02f), on("Sunset Beach", {2, 143}, 2.7f, -0.02f),
                {"Canyon town", {-150, 0.2f, 24}, 0.85f, 0.04f}, {"Canyon dam", {-189, 0.2f, -116}, 0.25f, 0.14f}, {"On the dam", {land::kRiver + 3, 19.7f, land::kDam}, 3.14f, -0.10f}, {"Canyon hotel", {-150, 0.2f, 40}, 2.2f, 0.05f}, {"Rock arch", {-246, 0.2f, 40}, 1.3f, 0.10f}, {"Solar field", {-228, 0.2f, -2}, 0.95f, 0.02f}});
     places_.insert(places_.end(), {{"Harbor Bay", {166, 0.2f, 97}, 3.05f, 0.06f}, {"Container yard", {180, 0.2f, 108}, -2.3f, 0.10f}, {"Freighter", {199, 0.2f, 162.5f}, -2.25f, 0.14f}, {"Fishing pier", {150, 0.2f, 160}, 3.14f, -0.05f}, {"Lighthouse", {337, 0.6f, 236}, 3.14f, 0.25f}, {"Fuel depot", {298, 0.2f, 134}, -2.2f, 0.06f},
                {"Green Valley", {166, 0.2f, -84}, 0.15f, 0.04f}, {"Farm", {129, 0.2f, -90}, 0.35f, 0.06f}, {"Windmill", {158, 0.2f, -116}, 0.55f, 0.25f}, {"Greenhouses", {176, 0.2f, -92}, -0.75f, 0.02f}, {"Village", {278, 0.2f, -226}, -0.75f, 0.12f}, {"Forest cabin", {128, 0.2f, -250}, 0, 0.02f},
@@ -381,8 +381,6 @@ const char* District::hint(ObjectId id) const {
     if (id == door_.panel || id == door_.button) return physics_.objects()[door_.panel].desc.dynamic ? nullptr : door_.want ? "E  close the door" : "E  open the door";
     if (id == crane_.button) return "E  run the crane";
     if (id == ring_) return destruction_.isStanding(bell_) ? "E  ring the church bell" : nullptr;
-    if (id == lift_.button || id == lift_.back) return !liftRuns() ? "The lift is broken" : id == lift_.back ? "E  take the lift down to the village" : "E  take the lift up the mountain";
-    if (id == gun_) return "E  shoot at the snow on the mountain";
     if (id == belt_.button) return belt_.on ? "E  stop the belt" : "E  start the belt";
     return nullptr;
 }
@@ -397,12 +395,6 @@ std::string District::use(ObjectId id) {
     }
     if (id == door_.panel || id == door_.button) { door_.want = !door_.want; return door_.want ? "Door opening" : "Door closing"; }
     if (id == crane_.button) { crane_.right = !crane_.right; return "Crane moving. Stand clear of the ball"; }
-    if (id == lift_.button || id == lift_.back) {
-        if (!liftRuns()) return "The lift is broken";
-        ride_ = id == lift_.back ? lift_.down : lift_.up;
-        return id == lift_.back ? "Back in the village" : "The top of Frost Peak";
-    }
-    if (id == gun_) { fired_ = true; return "Fire!"; }
     if (id == ring_) { rang_ = physics_.objects()[bell_].curr.pos; return "The bell rings"; }
     belt_.on = !belt_.on;
     for (ObjectId b : belt_.belts) physics_.setBelt(b, {0, 0, belt_.on ? -1.4f : 0.0f});

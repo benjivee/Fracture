@@ -6,12 +6,11 @@
 #include <vector>
 
 namespace fr::climate {
-struct Place { float sand = 0, snow = 0, grass = 0, path = 0; };     // each 0 to 1. They lie on top of each other in this order: grass, path, sand, snow
+struct Place { float sand = 0, grass = 0, path = 0; };     // each 0 to 1. They lie on top of each other in this order: grass, path, sand
 Place at(glm::vec2 p);
 float dust(glm::vec3 at);                                    // how much desert there is in the air
-float cold(glm::vec3 at);                                    // how much of what falls is snow
 
-// The same as a picture for the graphics chip, four bytes a point, from the north-west corner.
+// The same as a picture for the graphics chip, four bytes a point, from the north-west corner: sand, snow (none at present), grass, path.
 constexpr glm::vec2 kLo{-520, -640}, kSize{1536, 1024};
 constexpr glm::ivec2 kPoints{512, 341};
 std::vector<uint8_t> picture();

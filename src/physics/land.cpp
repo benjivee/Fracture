@@ -14,18 +14,6 @@ float noise(float x, float z) {
     return glm::mix(glm::mix(hash(i, j), hash(i + 1, j), u), glm::mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
 }
 
-float peak(float x, float z) {
-    // Two rows of lower tops beside the main one, cut off towards the edges of the region.
-    const float sides = smooth(kPeakLo.y, kPeakLo.y + 58, z) * smooth(kPeakHi.y, kPeakHi.y - 58, z);
-    const float up = std::pow(std::clamp((x - kFoot) / (kRidge - kFoot), 0.0f, 1.0f), 1.18f), down = smooth(kPeakHi.x - 2, kRidge, x);
-    const float off = std::abs(z - kGully) / 46;
-    float h = 104 * std::min(up, x > kRidge ? down : 1.0f) * (0.25f + 0.75f * sides) * sides;
-    h += 15 * std::min(1.0f, up * 3) * std::min(1.0f, off * off) * sides * down;              // the hollow
-    h += (noise(x * 0.045f, z * 0.045f) - 0.5f) * 16 * up * sides * down * std::min(1.0f, 0.25f + off);
-    h += (noise(x * 0.16f + 9, z * 0.16f) - 0.5f) * 4 * up * sides * down * std::min(1.0f, 0.2f + off);
-    return x < kFoot + 1 ? 0 : std::max(0.0f, h);
-}
-
 float canyon(float x, float z) {
     // How wide the bottom is: the lake, the narrows with the dam, and the plain with the town.
     float half = z < kDam ? glm::mix(24.0f, 58.0f, smooth(kDam - 8, kDam - 40, z)) : glm::mix(24.0f, 34.0f, smooth(kDam + 12, kMouth - 20, z));
@@ -64,12 +52,6 @@ float coast(float x, float z) {
     const float shore = -9.0f * smooth(140, 250, z) - 1.2f * smooth(142, 158, z);
     const float head = 13 * smooth(-58, -82, x) * smooth(146, 168, z) * (0.6f + 0.8f * noise(x * 0.11f, z * 0.11f));       // rocks in the west
     return std::max(-9.0f, shore + dune + head);
-}
-
-// Rough meadows that climb towards the mountain, and a rocky edge above the sea.
-float foot(float x, float z) {
-    const float wide = smooth(kFootLo.x, kFootLo.x + 26, x) * smooth(kFootHi.x, kFootHi.x - 26, x);
-    return (7.5f * noise(x * 0.035f, z * 0.05f + 2) * smooth(94, 118, z) + 6 * smooth(130, 152, z) * noise(x * 0.12f, 4)) * wide;
 }
 
 Grid make(glm::vec2 lo, glm::vec2 hi, float (*f)(float, float)) {
@@ -113,10 +95,9 @@ std::vector<glm::vec3> Grid::triangles() const {
     return out;
 }
 
-Grid& drift() { static Grid g; return g; }
 const Grid& grid(int which) {
-    static const Grid all[] = {make(kPeakLo, kPeakHi, peak), make(kCanyonLo, kCanyonHi, canyon), {}, make(kSteppeLo, kSteppeHi, steppe), make(kCoastLo, kCoastHi, coast), make(kFootLo, kFootHi, foot)};
-    return which == Drift ? drift() : all[which];
+    static const Grid all[] = {make(kCanyonLo, kCanyonHi, canyon), make(kSteppeLo, kSteppeHi, steppe), make(kCoastLo, kCoastHi, coast)};
+    return all[which];
 }
 float height(glm::vec2 p) {
     for (int k : kHills) if (grid(k).inside(p)) return grid(k).height(p);
@@ -138,7 +119,7 @@ const std::vector<Piece>& pieces() {
             std::vector<Piece> grid2(static_cast<size_t>(nx * nz * 2));
             for (size_t i = 0; i < t.size(); i += 3) {
                 const glm::vec3 m = (t[i] + t[i + 1] + t[i + 2]) / 3.0f, n = glm::normalize(glm::cross(t[i + 1] - t[i], t[i + 2] - t[i]));
-                const bool rock = k == Peak ? n.y < 0.66f : k != Canyon ? false : m.y > 0.6f || (m.y < -0.2f && n.y < 0.97f);
+                const bool rock = k == Canyon && (m.y > 0.6f || (m.y < -0.2f && n.y < 0.97f));
                 const int x = static_cast<int>((m.x - g.lo.x) / kWide), z = static_cast<int>((m.z - g.lo.y) / kWide);
                 Piece& p = grid2[static_cast<size_t>((z * nx + x) * 2 + rock)];
                 p.which = k;

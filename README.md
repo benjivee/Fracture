@@ -1,7 +1,7 @@
 # FRACTURE
 
 A destruction and physics sandbox that runs in the browser, written in C++ without a game engine and compiled to WebAssembly.
-This version has seven regions: an industrial district, a city, Harbor Bay, Green Valley, a military base, Frost Peak and Red Canyon. Hills, a beach and meadows between them let one change into the next. Over 105 buildings, up to 144 m tall, stand because their parts hold each other up,
+This version has seven regions: an industrial district, a city, Harbor Bay, Green Valley, an airport, a military base and Red Canyon. The city has forty blocks now. Hills, a beach and meadows between them let one change into the next. Over 130 buildings, up to 198 m tall, stand because their parts hold each other up,
 with cars, trees and street lights between them.
 Downtown has skyscrapers, a hospital, a school, police and fire stations, a mall, a cinema, a train station, a hotel and a stadium.
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
@@ -12,7 +12,7 @@ The military base has a runway, hangars, a control tower and a bomb store. The b
 
 There are 23 tools: from hammer, jackhammer, cutter and laser to guns, rockets, bombs, boosters, a winch and a flamethrower. Timber burns and the fire spreads.
 
-There are disasters: a tornado that walks from building to building, an earthquake, a meteor, a meteor shower, an avalanche and a flood.
+There are disasters: a tornado that walks from building to building, an earthquake, a meteor, a meteor shower and a flood.
 They use the same forces as everything else, so what falls depends on what is hit.
 
 M opens a map of the whole world: pictures of it from above, taken at that moment, with an icon for every place and a view of what is there. Click a place, a building or any free spot on it to go there.
@@ -26,12 +26,12 @@ Everything can be heard: walls, glass, steel, blasts, engines, fire and the city
 Harbor Bay has water that things float or sink in, boats to drive, cranes, containers and a freighter that goes down when its hull is holed.
 Green Valley has a farm, a windmill, a forest, a brook with bridges and a village. 25 golden gears are hidden in the regions.
 
-Frost Peak is a mountain with a ski village below it. A bang near the loose snow sets off an avalanche that snaps trees, tears houses open and buries the street. What comes to rest can be walked on.
+The airport has a terminal to walk through, a tower, hangars and airliners that can be flown.
 Red Canyon has a dam with a lake behind it and a clay town below it. The water is computed: it runs through whatever hole is made in the dam, down the canyon and between the houses, and pushes on everything in its way.
 
 Trees carry thousands of leaves that let the sun through and sway in the wind, meadows are covered with blades of grass, sand lies in ripples, water gets clear and foams at the shore, and mountains stand on the horizon. All of it is computed: there are no picture files in the game.
 
-The regions flow into each other: sand, grass and snow thin out over a hundred metres and more, on the ground, the roads and the roofs, and the haze and the weather change with them. Dirt tracks lead from one to the next.
+The regions flow into each other: sand and grass thin out over a hundred metres and more, on the ground, the roads and the roofs, and the haze and the weather change with them. Dirt tracks lead from one to the next.
 
 Most city buildings can be walked through: stairs lead from floor to floor, there are rooms with doorways and furniture, and every floor of the towers has rooms, furniture, light and a lift.
 Plant charges inside, or knock the stairs out from under yourself. All of it breaks like the rest.
@@ -42,9 +42,9 @@ Every tool is there from the start, at full strength. Five challenges with stars
 
 ![The dam of Red Canyon breaks](docs/pictures/flood.jpg)
 
-![An avalanche on Frost Peak](docs/pictures/avalanche.jpg)
+![East City](docs/pictures/east-city.jpg)
 
-![The ski lift](docs/pictures/ski-lift.jpg)
+![The airport](docs/pictures/airport.jpg)
 
 ![From the desert into the green hills](docs/pictures/dust-hills.jpg)
 
@@ -124,7 +124,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/play.mjs
 
 `drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `challenge.mjs` plays the challenges, `base.mjs bomber`, `tank`, `heli` and `crane` use the machines of the military base, `home.mjs` presses the buttons of the start screen and leaves free play again, `city.mjs` plays through the city, `downtown.mjs` visits the new part of it and brings its tallest tower down, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
-`disasters.mjs` starts every disaster, `replay.mjs` watches one again, `record.mjs` starts, stops and watches a recording, `gallery.mjs` saves, names, renames, watches and deletes them, `map.mjs` travels by map, `menu.mjs` goes through every menu, `look.mjs` and `body.mjs` take pictures of the screens and the character, `pause.mjs` checks that menus stop the world, `interiors.mjs` climbs stairs, plants charges inside and rides a lift, `regions.mjs` drives a boat, swims and finds a gear, `wilds.mjs` breaks the dam and sets off the avalanche, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
+`disasters.mjs` starts every disaster, `replay.mjs` watches one again, `record.mjs` starts, stops and watches a recording, `gallery.mjs` saves, names, renames, watches and deletes them, `map.mjs` travels by map, `menu.mjs` goes through every menu, `look.mjs` and `body.mjs` take pictures of the screens and the character, `pause.mjs` checks that menus stop the world, `interiors.mjs` climbs stairs, plants charges inside and rides a lift, `regions.mjs` drives a boat, swims and finds a gear, `wilds.mjs` breaks the dam, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
 
@@ -139,7 +139,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/audio` | The mixer: distance, direction, slow motion, and what is left out when too much happens at once |
 | `src/player` | Walking, jumping, crouching, swimming, the three cameras |
 | `src/tools` | `toolbox` lists the tools and their sets, `arsenal` has guns, rockets, bombs, boosters, winch, laser and flames, `breaker` the hammer, charges and cutter |
-| `src/game` | Main loop, `look` for the style of every screen, `map`, `avatar` for how the character moves, `film` for recordings as bytes and `gallery` for the saved ones, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of challenges and awards, `work` runs a challenge, `board` shows them. `military` builds the base, `wilds` and `wild_buildings` build Frost Peak and Red Canyon, `flow` computes water and snow that run downhill, `slides` has the dam, the flood and the avalanche, and `slides_view` how they look and sound, `nuke` has the nuclear bombs, `garage` and `driving` everything that drives and flies, `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
+| `src/game` | Main loop, `look` for the style of every screen, `map`, `avatar` for how the character moves, `film` for recordings as bytes and `gallery` for the saved ones, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of challenges and awards, `work` runs a challenge, `board` shows them. `military` builds the base, `wilds` and `wild_buildings` build Red Canyon, `flow` computes water that runs downhill, `slides` has the dam and the flood, and `slides_view` how they look and sound, `nuke` has the nuclear bombs, `garage` and `driving` everything that drives and flies, `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
 | `src/render` | WebGL 2 renderer. `body` has the shapes of the player's character |
 | `assets` | The icons, packed into a font by `tools/make_icons.py`: [Lucide](https://lucide.dev), ISC licence, see `assets/icons-LICENSE.txt` |
 | `shaders` | Lighting, sky, generated material textures |

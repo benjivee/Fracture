@@ -15,7 +15,7 @@ layout(std140) uniform Frame {
     vec4 cloud;         // rgb light of a closed cloud layer, w how closed it is
     vec4 air;           // x fog, extra haze per metre; y how wet, z how white the ground is; w clouds, 0 to 1
     vec4 weather;       // x light of lightning, y rain, z snow, w how heavy the clouds are
-    vec4 wind;          // xyz velocity of the rain, w how cold the air is here
+    vec4 wind;          // xyz velocity of the rain
     vec4 fall;          // xyz how far the rain has come, w how hard the wind blows
 } F;
 uniform sampler2DArrayShadow shadowMap;  // three for the sun, and one seen from straight above for the rain
@@ -34,8 +34,8 @@ uniform sampler2D fieldTex;      // x the height of the ground, or the bottom of
 uniform ivec4 Pi;               // small per-pass numbers
 
 // The air takes its colour from the region.
-vec3 airTint() { return mix(mix(vec3(1.0), vec3(1.26, 1.00, 0.72), 0.75 * F.sun.w), vec3(1.0, 1.04, 1.08), F.wind.w); }
-float haziness() { return 0.0016 * (1.0 + 1.3 * F.sun.w + 0.9 * F.wind.w); }
+vec3 airTint() { return mix(vec3(1.0), vec3(1.26, 1.00, 0.72), 0.75 * F.sun.w); }
+float haziness() { return 0.0016 * (1.0 + 1.3 * F.sun.w); }
 // The colour of water that is this thick, 0 to 1. The sea beyond the map uses the same.
 vec3 seaColor(float thick) { return mix(vec3(0.085, 0.150, 0.130), vec3(0.013, 0.052, 0.072), thick * thick); }
 vec2 landUV(vec2 xz) { return (xz + vec2(520.0, 640.0)) / vec2(1536.0, 1024.0); }

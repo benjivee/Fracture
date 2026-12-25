@@ -28,14 +28,10 @@ void Weather::set(WeatherKind k, bool atOnce) {
 
 Weather::State Weather::here(glm::vec3 at) const {
     State s = now_;
-    const float cold = climate::cold(at), dust = climate::dust(at), falls = std::max(s.rain, s.snow);
-    // The mountain makes its own snow, a few flakes even on a clear day.
-    s.snow = glm::mix(s.snow, std::max(falls, 0.10f), cold);
-    s.rain *= 1 - glm::smoothstep(0.35f, 0.65f, cold);
+    const float dust = climate::dust(at);
     if (s.rain > 0.02f && s.snow <= s.rain) s.snow = std::min(s.snow, s.rain * 0.5f);
     s.rain *= 1 - 0.8f * dust;
     s.snow *= 1 - 0.8f * dust;
-    s.fog += 0.10f * cold * s.cover;
     return s;
 }
 
@@ -66,8 +62,8 @@ glm::vec3 Weather::strike(glm::vec3 around, float reach) {
     ObjectId hit = kNoObject;
     for (int i = 0; i < 9; ++i) {                            // of a few spots it takes the highest
         const float a = random() * 6.2831853f, r = reach * std::sqrt(random());
-        const glm::vec3 from(around.x + std::cos(a) * r, 190, around.z + std::sin(a) * r);
-        if (const auto h = physics_.raycast(from, {0, -1, 0}, 200); h && (hit == kNoObject || h->point.y > best.y)) { best = h->point; hit = h->object; }
+        const glm::vec3 from(around.x + std::cos(a) * r, 250, around.z + std::sin(a) * r);
+        if (const auto h = physics_.raycast(from, {0, -1, 0}, 260); h && (hit == kNoObject || h->point.y > best.y)) { best = h->point; hit = h->object; }
     }
     bolts_.push_back({best});
     fresh_.push_back({best});
@@ -95,14 +91,14 @@ void Weather::blow() {
         bi.AddForce(o.body, toJolt(glm::length(f) > 4 * weight ? f * (4 * weight / glm::length(f)) : f), toJolt(o.curr.pos));
     };
     for (ObjectId i : physics_.movers()) if (const Object* o = physics_.get(i); o && o->desc.dynamic && bi.IsActive(o->body)) push(*o, false);
-    for (int n = 0; n < 200 && !all.empty(); ++n) {
+    for (size_t n = 0; n < all.size() / 170; ++n) {
         look_ = (look_ + 1) % static_cast<ObjectId>(all.size());
         const Object& o = all[look_];
         if (o.alive && o.desc.dynamic && !o.shared && !bi.IsActive(o.body)) push(o, true);
     }
     // A real gale pushes windows in: only a pane that the wind can reach.
     if (tick_ % 6 || all.empty()) return;
-    for (int n = 0; n < 40; ++n) {
+    for (size_t n = 0; n < all.size() / 850; ++n) {
         const ObjectId id = rng_() % static_cast<uint32_t>(all.size());
         const Object& o = all[id];
         if (!o.alive || o.desc.mat != MaterialId::Glass || !destruction_.isStanding(id)) continue;
