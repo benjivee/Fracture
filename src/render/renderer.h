@@ -43,6 +43,9 @@ public:
     void apply(const GraphicsSettings& s) { set_ = s; }
     void draw(const FrameView& view, const std::vector<DrawItem>& items, const std::vector<Dust>& dust, int width, int height);  // after ImGui::Render()
     void picture(Picture& into, const FrameView& view, const std::vector<DrawItem>& items, int width, int height);
+    std::vector<uint8_t> read(const Picture& p) const;    // its colours, three bytes each, from the bottom up
+    void load(Picture& into, const uint8_t* colours, int width, int height);
+    void drop(Picture& p);
     void page(int width, int height);                      // only the interface, when it covers the whole world
     const std::string& gpuName() const { return gpu_; }
     int maxMsaa() const { return maxMsaa_; }

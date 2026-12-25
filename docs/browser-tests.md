@@ -1,6 +1,10 @@
-# Browser build 0.21.0 test report (2026-12-25)
+# Browser build 0.22.0 test report (2026-12-25)
 
 ## Passed
+- `gallery.mjs`: a recording saved with a typed name, while no key reached the game; renamed; still there after a reload; watched from the home page without starting the game; deleted after a question.
+  With the disk full, or in a browser that keeps nothing, the game says so and goes on.
+- The simulation test of 82 seconds now also saves the recording and opens it again: every part is where it was, to a centimetre. It takes 12 MB, 2.6 MB compressed. Cut off or damaged files do not crash the game.
+- `bigfilm.mjs`: that recording and one of 220 MB saved and opened in Chrome.
 - `menu.mjs`: every page of the new menu and of the Q screen opened with real clicks, settings that are still there after a reload, and a tool taken from each.
 - `map.mjs` with the new map: the same travelling as before, now on pictures of the world itself. Every screen was looked at in a window of 1366 by 768 and of 1366 by 620.
 - The new character was looked at from behind and from the front, standing, walking, running, crouching and with a tool in hand.

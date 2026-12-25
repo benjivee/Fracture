@@ -18,7 +18,7 @@ They use the same forces as everything else, so what falls depends on what is hi
 M opens a map of the whole world: pictures of it from above, taken at that moment, with an icon for every place and a view of what is there. Click a place, a building or any free spot on it to go there.
 The game is paused while the map or a menu is open.
 
-Start and stop a recording from the Q screen and watch all of it again, from any side and at any speed. Y plays the last minute, and the biggest collapse is kept from what set it off until the rubble lies still.
+Start and stop a recording from the Q screen and watch all of it again, from any side and at any speed. Save it under a name and it stays in your gallery, with a picture, after the page is closed. Y plays the last minute, and the biggest collapse is kept from what set it off until the rubble lies still.
 
 There is weather: rain, storms with lightning, fog and snow. Wind pushes loose things, rain puts out fires, and wet roads are slippery.
 Everything can be heard: walls, glass, steel, blasts, engines, fire and the city. Every sound is computed when the page loads, there are no recordings.
@@ -44,6 +44,8 @@ Every tool is there from the start, at full strength. Five challenges with stars
 ![A tornado](docs/pictures/tornado.jpg)
 
 ![A replay](docs/pictures/replay.jpg)
+
+![The gallery](docs/pictures/gallery.jpg)
 
 ![A meteor](docs/pictures/meteor.jpg)
 
@@ -103,7 +105,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/play.mjs
 
 `drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `challenge.mjs` plays the challenges, `base.mjs bomber`, `tank`, `heli` and `crane` use the machines of the military base, `home.mjs` presses the buttons of the start screen and leaves free play again, `city.mjs` plays through the city, `downtown.mjs` visits the new part of it and brings its tallest tower down, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
-`disasters.mjs` starts every disaster, `replay.mjs` watches one again, `record.mjs` starts, stops and watches a recording, `map.mjs` travels by map, `menu.mjs` goes through every menu, `look.mjs` and `body.mjs` take pictures of the screens and the character, `pause.mjs` checks that menus stop the world, `interiors.mjs` climbs stairs, plants charges inside and rides a lift, `regions.mjs` drives a boat, swims and finds a gear, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
+`disasters.mjs` starts every disaster, `replay.mjs` watches one again, `record.mjs` starts, stops and watches a recording, `gallery.mjs` saves, names, renames, watches and deletes them, `map.mjs` travels by map, `menu.mjs` goes through every menu, `look.mjs` and `body.mjs` take pictures of the screens and the character, `pause.mjs` checks that menus stop the world, `interiors.mjs` climbs stairs, plants charges inside and rides a lift, `regions.mjs` drives a boat, swims and finds a gear, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
 
@@ -118,7 +120,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/audio` | The mixer: distance, direction, slow motion, and what is left out when too much happens at once |
 | `src/player` | Walking, jumping, crouching, swimming, the three cameras |
 | `src/tools` | `toolbox` lists the tools and their sets, `arsenal` has guns, rockets, bombs, boosters, winch, laser and flames, `breaker` the hammer, charges and cutter |
-| `src/game` | Main loop, `look` for the style of every screen, `map`, `avatar` for how the character moves, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of challenges and awards, `work` runs a challenge, `board` shows them. `military` builds the base, `nuke` has the nuclear bombs, `garage` and `driving` everything that drives and flies, `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
+| `src/game` | Main loop, `look` for the style of every screen, `map`, `avatar` for how the character moves, `film` for recordings as bytes and `gallery` for the saved ones, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of challenges and awards, `work` runs a challenge, `board` shows them. `military` builds the base, `nuke` has the nuclear bombs, `garage` and `driving` everything that drives and flies, `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
 | `src/render` | WebGL 2 renderer. `body` has the shapes of the player's character |
 | `assets` | The icons, packed into a font by `tools/make_icons.py`: [Lucide](https://lucide.dev), ISC licence, see `assets/icons-LICENSE.txt` |
 | `shaders` | Lighting, sky, generated material textures |

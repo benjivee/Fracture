@@ -1,4 +1,4 @@
-FRACTURE 0.21.0 - A real map, new menus, and somebody to play
+FRACTURE 0.22.0 - A gallery for your recordings
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -58,7 +58,10 @@ Green Valley, north of the city: a farm with silos, barns and greenhouses, a win
 bridges, a forest with a cabin, and a village with a church. Its bell has a green button.
 RECORDING AND REPLAYS
 Press Q and click Start recording. Everything from then on is kept: walking, driving, every collapse, also when you rebuild in between.
-Press Q and click Stop recording. It appears on the page Recordings: click it to watch, or press Y later. The last three recordings are kept until you close the page.
+Press Q and click Stop recording. The game asks whether to save it, and for a name. Type one and press Enter.
+Saved recordings are in YOUR GALLERY: Q, Recordings, or Recordings in the menu or on the home page. Click a picture to watch it. The pencil changes the name, the bin deletes it after asking.
+The disk beside "Last minute" and "Biggest collapse" saves those too. A recording you do not save is there until you close the page, the last three of them.
+The gallery is kept by your browser, on this computer: it is still there tomorrow, but not on another computer, and it goes when you clear the browser's data for this page. A minute takes 1 to 5 MB.
 There is room for about an hour of quiet play, or several minutes of the biggest collapses. A red light at the top shows how long it runs, and how full it is once it is half full.
 Also kept without asking: the last minute (Y), and the biggest collapse, from what set it off until the rubble lies still. Both are on Q.
 While watching: F pauses. Z and X go back and forward. T changes the speed. R plays it again. B shows the next clip. Q leaves.

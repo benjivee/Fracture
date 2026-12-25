@@ -1,0 +1,8 @@
+// How long recordings fare: a real one of 82 seconds from the simulation test (FILM_OUT), and 220 MB of bytes that are no recording.
+import {open,ready,press as ui} from './lib.mjs'; import fs from 'fs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const {b,g}=await open(undefined,1366,768); await ready(g); await g.click('#go');
+const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
+const load=async(name,b64)=>g.evaluate(async(name,b64)=>{ const by=b64?Uint8Array.from(atob(b64),c=>c.charCodeAt(0)):Uint8Array.from({length:220e6},(_,i)=>(i*2654435761>>>13)&31); const t=performance.now(); await Module.films.save(name,82,by,new Uint8Array(400*225*3).fill(90)); return [by.length,Math.round(performance.now()-t)+' ms']; },name,b64);
+console.log(await load('Real',fs.readFileSync('/tmp/film.bin').toString('base64'))); console.log(await load('Huge')); await wait(1000);
+await g.keyboard.press('q',{delay:200}); await wait(500); await ui(g,'Recordings'); console.log((await st()).saved); let t=Date.now(); await ui(g,'Watch Real'); let s; while((s=await st()).replay<0&&Date.now()-t<40000) await wait(200); console.log('real plays',s.replay,s.replayEnd,Date.now()-t); for(let i=0;i<20;i++){ await g.keyboard.press('x',{delay:90}); await wait(150);} await g.keyboard.press('c',{delay:200}); await wait(1200); await g.screenshot({path:'g-long.png'});
+await g.keyboard.press('q',{delay:200}); await wait(900); await ui(g,'Watch Huge'); t=Date.now(); while(!/cannot be opened/.test((s=await st()).message)&&Date.now()-t<60000) await wait(200); console.log('huge:',s.message,Date.now()-t,'heap',await g.evaluate(()=>Module.HEAPU8.length/1e6)); await b.close();

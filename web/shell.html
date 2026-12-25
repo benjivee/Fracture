@@ -65,6 +65,19 @@ h1::after{content:"";display:block;width:56px;height:5px;margin-top:16px;border-
 #keys div{display:flex;align-items:center;gap:14px;padding:5px 0}
 #keys dt{flex:none;display:flex;gap:4px;align-items:center;min-width:140px}#keys dd{margin:0;color:#c3c9ce}
 kbd{min-width:26px;padding:2px 7px;border:1px solid rgba(255,255,255,.16);border-bottom-width:2px;border-radius:6px;background:rgba(255,255,255,.08);color:#eef0f2;font-family:inherit;font-size:13px;font-weight:600;line-height:1.5;text-align:center;white-space:nowrap}
+#ask{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:rgba(4,6,9,.6)}
+#ask[hidden]{display:none}
+#ask>div{width:min(420px,100%);padding:24px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:#0d1014;box-shadow:0 18px 60px rgba(0,0,0,.5)}
+#ask h2{margin:0 0 16px;font-size:22px;font-weight:700}
+#ask label{display:block;margin-bottom:6px;color:#99a6b2;font-size:14px}
+#ask input{width:100%;height:46px;padding:0 14px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(255,255,255,.06);color:#eef0f2;font:inherit}
+#ask input:focus{outline:2px solid #ff7a1a;outline-offset:0;border-color:transparent}
+#ask p{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 0}
+#ask button{height:44px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(255,255,255,.07);color:#eef0f2;font:inherit;font-weight:600;cursor:pointer}
+#ask button:hover{background:rgba(255,255,255,.14)}
+#ask #askyes{border-color:transparent;background:#ff7a1a;color:#140b04;font-weight:800}
+#ask #askyes:hover{background:#ff9444}
+#ask button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media(max-width:860px){#cover{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;align-content:center;background:rgba(9,11,14,.84)}#keys{justify-self:stretch;width:100%}}
 </style>
 </head>
@@ -78,6 +91,7 @@ kbd{min-width:26px;padding:2px 7px;border:1px solid rgba(255,255,255,.16);border
     <div id="start">
       <button id="go" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg><span>Loading</span></button>
       <button class="more" data-open="map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span>Pick a place on the map</span></button>
+      <button class="more" data-open="recordings" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg><span>Recordings</span></button>
       <button class="more" data-open="challenges" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/></svg><span>Challenges</span></button>
       <button class="more" id="help" aria-expanded="false" aria-controls="keys" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg><span>Controls</span></button>
       <button class="more" id="wide" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>Full screen</span></button>
@@ -102,6 +116,14 @@ kbd{min-width:26px;padding:2px 7px;border:1px solid rgba(255,255,255,.16);border
     <div><dt><kbd>Tab</kbd></dt><dd>menu, all settings</dd></div>
   </dl>
 </div>
+<form id="ask" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="asktitle">
+    <h2 id="asktitle"></h2>
+    <label for="askword">Name</label>
+    <input id="askword" maxlength="40" autocomplete="off" spellcheck="false">
+    <p><button type="button" id="askno">Cancel</button><button id="askyes"></button></p>
+  </div>
+</form>
 <script>
 var Module = (() => {
   const $ = id => document.getElementById(id), canvas = $('canvas'), cover = $('cover'), go = $('go'), note = $('note');
@@ -122,7 +144,7 @@ var Module = (() => {
     playing = true;
     cover.remove();                                                  // gone from the page, not only hidden: nothing is left to flash up
     canvas.focus();
-    if (screen) call('fr_open', screen === 'map' ? 1 : 0); else { call('fr_start'); if (!want) capture(true); }
+    if (screen) call('fr_open', ['challenges', 'map', 'recordings'].indexOf(screen)); else { call('fr_start'); if (!want) capture(true); }
   };
   go.addEventListener('click', () => start());
   for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => start(b.dataset.open));
@@ -139,18 +161,69 @@ var Module = (() => {
   // Esc lets go of the pointer before the game sees the key, so that opens the menu.
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && want && playing) { want = false; call('fr_menu', 1); } });
 
+  // A question with one line to fill in, on the page itself.
+  const ask = $('ask'), word = $('askword');
+  const answer = text => { ask.hidden = true; canvas.focus(); if (ready) Module.ccall('fr_named', null, ['string'], [text]); };
+  ask.addEventListener('submit', e => { e.preventDefault(); if (word.value.trim()) answer(word.value.trim()); else word.focus(); });
+  $('askno').addEventListener('click', () => answer(null));
+  const askName = (title, value, yes) => { $('asktitle').textContent = title; $('askyes').textContent = yes; word.value = value; ask.hidden = false; word.focus(); word.select(); };
+
+  // Saved recordings, in the browser's own database: "cards" has what the gallery shows, "data" the recordings themselves, both compressed.
+  const films = (() => {
+    let db = null;
+    const squeeze = async (bytes, way) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(way)).arrayBuffer());
+    const pack = b => squeeze(b, new CompressionStream('gzip')), unpack = b => squeeze(b, new DecompressionStream('gzip'));
+    const run = (mode, work) => new Promise((yes, no) => {
+      const t = db.transaction(['cards', 'data'], mode), r = work(t.objectStore('cards'), t.objectStore('data'));
+      t.oncomplete = () => yes(r && r.result); t.onerror = t.onabort = () => no(t.error);
+    });
+    const hand = (bytes, use) => { const p = Module._malloc(bytes.length || 1); if (!p) throw new Error('no memory left'); Module.HEAPU8.set(bytes, p); try { use(p); } finally { Module._free(p); } };
+    const show = async c => { const picture = await unpack(c.picture); hand(picture, p => Module.ccall('fr_film', null, ['number', 'string', 'number', 'number', 'number'], [c.id, c.name, c.seconds, c.bytes, p])); };
+    const all = {
+      ok: false,
+      begin: async () => {
+        try {
+          db = await new Promise((yes, no) => {
+            const q = indexedDB.open('fracture-recordings', 1);
+            q.onupgradeneeded = () => { q.result.createObjectStore('cards', { keyPath: 'id' }); q.result.createObjectStore('data'); };
+            q.onsuccess = () => yes(q.result); q.onerror = q.onblocked = () => no(q.error);
+          });
+          all.ok = typeof CompressionStream === 'function';
+          for (const c of await run('readonly', cards => cards.getAll())) await show(c).catch(e => console.warn('one recording could not be shown', e));
+        } catch (e) { console.warn('recordings cannot be kept here:', e && e.message); }
+      },
+      save: async (name, seconds, bytes, picture) => {
+        try {
+          navigator.storage?.persist?.().catch(() => {});            // asks the browser not to clear them when the disk gets full
+          const [data, small] = await Promise.all([pack(bytes), pack(picture)]), c = { id: Date.now(), name, seconds, bytes: data.length + small.length, picture: small };
+          await run('readwrite', (cards, all) => { all.put(data, c.id); return cards.put(c); });
+          await show(c);
+          call('fr_film_done', 1);
+        } catch (e) { console.warn('not saved:', e && e.message); call('fr_film_done', 0); }
+      },
+      open: async id => {
+        try { const b = await unpack(await run('readonly', (cards, data) => data.get(id))); hand(b, p => call('fr_film_read', p, b.length)); }
+        catch (e) { console.warn('not opened:', e && e.message); call('fr_film_read', 0, 0); }
+      },
+      rename: (id, name) => run('readwrite', cards => { const q = cards.get(id); q.onsuccess = () => { if (q.result) cards.put({ ...q.result, name }); }; }).catch(e => console.warn('not renamed:', e && e.message)),
+      remove: id => run('readwrite', (cards, data) => { data.delete(id); cards.delete(id); }).catch(e => console.warn('not deleted:', e && e.message)),
+    };
+    return all;
+  })();
+
   const crouched = /^(Control|Key[WASD]$|Space$|Shift)/;
   // No page can stop Ctrl+W from closing its tab, but it can have the browser ask first.
   addEventListener('beforeunload', e => { if (playing && want) { e.preventDefault(); e.returnValue = ''; } });
   const ours = /^(Tab|Space|Arrow|Bracket|Quote|Slash|Backspace|F3$)/;
   addEventListener('keydown', e => {
+    if (!ask.hidden) { if (e.code === 'Escape') { e.preventDefault(); answer(null); } return; }     // typing a name: the game hears nothing
     if (!playing) { if ((e.code === 'Enter' || e.code === 'Space') && !document.activeElement?.closest('#start')) start(); return; }
     // Ctrl crouches, so walking and jumping go on while it is down. Every other browser shortcut is left alone.
     if (e.metaKey || e.altKey || (e.ctrlKey && !crouched.test(e.code))) return;
     if (e.ctrlKey || ours.test(e.code)) e.preventDefault();
     if (!e.repeat) key(e.code, 1);
   });
-  addEventListener('keyup', e => key(e.code, 0));
+  addEventListener('keyup', e => { if (ask.hidden) key(e.code, 0); });
   addEventListener('blur', () => call('fr_blur'));
   let lx = null, ly = null;
   const place = e => call('fr_point', e.clientX, e.clientY);
@@ -182,13 +255,14 @@ var Module = (() => {
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics chip stopped responding. Reload to continue. If it happens again, stay on Low graphics.'); });
 
   return {
-    canvas, captureMouse: capture, fail,
+    canvas, captureMouse: capture, fail, askName, films,
     home: () => { if (broken) return; playing = false; capture(false); document.body.append(cover); go.focus(); },
     fullscreen: on => { const p = on ? document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }) : document.exitFullscreen(); p?.catch?.(() => {}); },
     progress: p => {
       $('bar').firstElementChild.style.width = p * 100 + '%';
       if (p < 1) return;
       ready = true;
+      films.begin();
       $('bar').hidden = true;
       note.textContent = 'A whole city, a harbour, a valley and a military base. Every building stands because its parts hold it up. Take some away and see what falls.';
       go.disabled = false; go.lastElementChild.textContent = 'Play';

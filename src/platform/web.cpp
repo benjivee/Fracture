@@ -11,6 +11,12 @@ EM_JS(void, js_fullscreen, (int on), { Module.fullscreen(!!on); });
 EM_JS(int, js_isfull, (), { return document.fullscreenElement ? 1 : 0; });
 EM_JS(char*, js_load, (const char* k), { let v = ""; try { v = localStorage.getItem(UTF8ToString(k)) || ""; } catch (e) {} return stringToNewUTF8(v); });
 EM_JS(int, js_store, (const char* k, const char* v), { try { localStorage.setItem(UTF8ToString(k), UTF8ToString(v)); return 1; } catch (e) { return 0; } });
+EM_JS(void, js_ask, (const char* t, const char* v, const char* y), { Module.askName(UTF8ToString(t), UTF8ToString(v), UTF8ToString(y)); });
+EM_JS(int, js_films, (), { return Module.films.ok ? 1 : 0; });
+EM_JS(void, js_film_save, (const char* name, float s, const unsigned char* d, int n, const unsigned char* p, int m), { Module.films.save(UTF8ToString(name), s, HEAPU8.slice(d, d + n), HEAPU8.slice(p, p + m)); });
+EM_JS(void, js_film_open, (double id), { Module.films.open(id); });
+EM_JS(void, js_film_rename, (double id, const char* name), { Module.films.rename(id, UTF8ToString(name)); });
+EM_JS(void, js_film_delete, (double id), { Module.films.remove(id); });
 EM_JS(void, js_home, (), { Module.home(); });
 EM_JS(void, js_progress, (float p), { Module.progress(p); });
 EM_JS(void, js_fail, (const char* m), { Module.fail(UTF8ToString(m)); });
@@ -41,6 +47,12 @@ void fullscreen(bool on) { js_fullscreen(on); }
 bool isFullscreen() { return js_isfull(); }
 std::string load(const char* key) { char* c = js_load(key); std::string s = c; std::free(c); return s; }
 bool store(const char* key, const std::string& v) { return js_store(key, v.c_str()) != 0; }
+void askName(const char* title, const char* value, const char* yes) { js_ask(title, value, yes); }
+bool filmsKept() { return js_films() != 0; }
+void filmSave(const char* name, float s, const std::vector<unsigned char>& d, const std::vector<unsigned char>& p) { js_film_save(name, s, d.data(), static_cast<int>(d.size()), p.data(), static_cast<int>(p.size())); }
+void filmOpen(double id) { js_film_open(id); }
+void filmRename(double id, const char* name) { js_film_rename(id, name); }
+void filmDelete(double id) { js_film_delete(id); }
 void home() { js_home(); }
 void progress(float share) { js_progress(share); }
 void fail(const std::string& m) { js_fail(m.c_str()); }

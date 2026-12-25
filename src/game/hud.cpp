@@ -277,7 +277,16 @@ void App::drawHud(float) {
         d->AddRectFilled({sz.x - t.x - 48, 20}, {sz.x - 20, 34 + t.y}, col(kPanel, 0.62f), 7);
         d->AddText(font_, 14, {sz.x - t.x - 34, 27}, col(kInk, 0.92f), b);
     }
-    if (messageTime_ > 0 && !message_.empty()) centred(d, font_, line, {mid.x, sz.y * 0.80f}, col(kInk, std::min(1.0f, messageTime_ * 2)), message_);
+    if (messageTime_ > 0 && !message_.empty()) {
+        const float fade = std::min(1.0f, messageTime_ * 2);
+        if (menu_) {                                         // over the open screen, at the top
+            ImDrawList* top = ImGui::GetForegroundDrawList();
+            const float wide = font_->CalcTextSizeA(line, 9999, 0, message_.c_str()).x * 0.5f + 20;
+            top->AddRectFilled({mid.x - wide, 14}, {mid.x + wide, 54}, IM_COL32(28, 33, 40, static_cast<int>(250 * fade)), 10);
+            top->AddRect({mid.x - wide, 14}, {mid.x + wide, 54}, col(kAccent, 0.8f * fade), 10);
+            centred(top, font_, line, {mid.x, 25}, col(kInk, fade), message_);
+        } else centred(d, font_, line, {mid.x, sz.y * 0.80f}, col(kInk, fade), message_);
+    }
 }
 
 // The quick picker, on Q: everything that is chosen often, on one screen and one click away.
@@ -297,6 +306,15 @@ void App::disasterButtons(float full) {
 // One screen with a few pages. The page that was open last comes back, and what is needed quickly sits below all of them.
 void App::drawPicker() {
     openScreen("picker", {1000, 640});
+    if (fromHome_) {                                         // the gallery alone, from the home page
+        headline("Recordings");
+        ImGui::BeginChild("pick", {0, -54});
+        replayButtons(ImGui::GetContentRegionAvail().x - kGutter);
+        ImGui::EndChild();
+        if (menu_ && button(icon::kChevronLeft, "Back to the home page", {-1, 44})) setMenu(false);
+        ImGui::End();
+        return;
+    }
     const float full = ImGui::GetContentRegionAvail().x;
     const bool challenge = work_.active();
     if (challenge) drawChallengePicker(full);
@@ -382,7 +400,6 @@ void App::drawPicker() {
             if (choice(Builder::kNames[i], tool_ == Tool::Build && builder_->piece == i, {w, 40})) { builder_->piece = i; take(Tool::Build); }
         }
     } else {
-        ImGui::TextColored(kQuiet, "Record as long as you like, then watch it from any side and at any speed.");
         replayButtons(wide);
     }
     ImGui::EndChild();
@@ -390,7 +407,7 @@ void App::drawPicker() {
     const float third = (full - 16) / 3;
     const bool taping = recorder_.taping();
     if (button(taping ? icon::kSquare : icon::kCircle, taping ? ("Stop recording,  " + clockTime(recorder_.tapeSeconds())).c_str() : "Start recording", {third, 44}, {.on = taping, .tone = {1.0f, 0.36f, 0.30f, 1}})) {
-        if (taping) { const bool kept = recorder_.stopTape(); justTaped_ = kept; pick_ = Pick::Recordings; if (!kept) say("Too short to keep"); } else startRecording();
+        if (taping) { const bool kept = recorder_.stopTape(); justTaped_ = kept; pick_ = Pick::Recordings; if (!kept) say("Too short to keep"); else askToSave(recorder_.tapes().back(), recorder_.tapes().back()->name); } else startRecording();
     }
     ImGui::SameLine(0, 8);
     if (button(icon::kHistory, "Watch the last minute", {third, 44})) openReplay(kLast);
@@ -420,7 +437,7 @@ void App::drawMenu() {
     ImGui::SetCursorPos({12, 16});
     ImGui::BeginChild("rail", {rail - 20, size.y - 28}, 0, ImGuiWindowFlags_NoBackground);
     const float in = ImGui::GetContentRegionAvail().x;
-    const float step = std::clamp((size.y - 28 - 165) / 10, 30.0f, 49.0f), gap = step > 45 ? 9.0f : 4.0f, row = step - gap;        // all ten fit, also in a low window
+    const float step = std::clamp((size.y - 28 - 165) / 11, 30.0f, 49.0f), gap = step > 45 ? 9.0f : 4.0f, row = step - gap;        // all of it fits, also in a low window
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8, gap});
     auto word = [&](const char* s) { return narrow ? std::string("##") + s : std::string(s); };
     if (!narrow) {
@@ -440,8 +457,9 @@ void App::drawMenu() {
         if (on) { ImGui::GetWindowDrawList()->AddRectFilled(p, {p.x + in, p.y + row}, col(kInk, 0.10f), 8); ImGui::GetWindowDrawList()->AddRectFilled({p.x, p.y + row * 0.25f}, {p.x + 3, p.y + row * 0.75f}, col(kAccent), 2); }
         if (button(e.picture, word(e.name).c_str(), {in, row}, {.left = !narrow, .bare = true})) page_ = e.page;
     }
-    ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY() + 8, size.y - 28 - (narrow ? 3 : 4) * step + gap));
+    ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY() + 8, size.y - 28 - (narrow ? 4 : 5) * step + gap));
     if (button(icon::kMap, word("Map").c_str(), {in, row}, {.left = !narrow, .bare = true})) { ImGui::PopStyleVar(); ImGui::EndChild(); ImGui::End(); openMap(); return; }
+    if (button(icon::kVideo, word("Recordings").c_str(), {in, row}, {.left = !narrow, .bare = true})) { ImGui::PopStyleVar(); ImGui::EndChild(); ImGui::End(); openGallery(); return; }
     if (button(icon::kTrophy, word("Challenges").c_str(), {in, row}, {.left = !narrow, .bare = true})) { ImGui::PopStyleVar(); ImGui::EndChild(); ImGui::End(); openBoard(Board::List); return; }
     if (!narrow && button(web::isFullscreen() ? icon::kMinimize : icon::kMaximize, web::isFullscreen() ? "Leave full screen" : "Full screen", {in, row}, {.left = true, .bare = true})) web::fullscreen(!web::isFullscreen());
     if (button(icon::kLogOut, word(work_.active() ? "Leave the challenge" : "Exit to home page").c_str(), {in, row}, {.left = !narrow, .bare = true})) { ImGui::PopStyleVar(); ImGui::EndChild(); ImGui::End(); goHome(); return; }

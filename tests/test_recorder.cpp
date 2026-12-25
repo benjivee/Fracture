@@ -1,5 +1,6 @@
 // Replays: what is shown again has to be what happened.
 #include "game/district.h"
+#include "game/film.h"
 #include "game/recorder.h"
 #include <algorithm>
 #include <cstdio>
@@ -158,6 +159,27 @@ TEST_CASE("a recording keeps everything from start to stop, longer than a minute
     auto near = [&](size_t second, const char* name) { const glm::vec3 c = s.d.sites()[size_t(s.site(name))].centre; return glm::distance(glm::vec2(clip->focus[second].x, clip->focus[second].z), glm::vec2(c.x, c.z)) < 15; };
     CHECK(near(4, "Shops"));
     CHECK(near(76, "Bank"));
+    // Saved and opened again, it shows the same.
+    const auto bytes = toBytes(*clip);
+    if (const char* to = std::getenv("FILM_OUT")) if (std::FILE* out = std::fopen(to, "wb")) { std::fwrite(bytes.data(), 1, bytes.size(), out); std::fclose(out); }
+    const auto again = fromBytes(bytes);
+    REQUIRE(again);
+    std::printf("  saved in %.2f MB\n", double(bytes.size()) / 1e6);
+    CHECK(again->ticks.size() == clip->ticks.size());
+    CHECK(again->focus.size() == clip->focus.size());
+    Playback other(again);
+    for (float t : {0.0f, float(half) * 0.3f, float(half - 1), play.end()}) {
+        play.go(t);
+        other.go(t);
+        CHECK(differences(play.world().objects, other.world().objects, 0.01f) == 0);
+        CHECK(other.tick().vehicles->size() == play.tick().vehicles->size());
+        CHECK(other.tick().cues.size() == play.tick().cues.size());
+    }
+    CHECK(!fromBytes({}));
+    CHECK(!fromBytes({bytes.begin(), bytes.begin() + long(bytes.size() / 2)}));         // cut off halfway
+    auto odd = bytes;
+    for (size_t i = 100; i < odd.size(); i += odd.size() / 97) odd[i] ^= 0x55;
+    fromBytes(odd);                                          // damaged: whatever comes out, it must not crash
     // Only the newest are kept.
     for (int i = 0; i < 4; ++i) { s.r.startTape(); s.run(1); s.r.stopTape(); }
     CHECK(s.r.tapes().size() == Recorder::kTapes);

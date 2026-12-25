@@ -15,6 +15,11 @@ static bool same(const std::vector<Garage::Vehicle>& a, const std::vector<Garage
 }
 static glm::quat unpack(const int16_t* v) { return glm::normalize(glm::quat(v[0], v[1], v[2], v[3])); }
 
+Physics::Spot Recorder::spot(const Object& o) {
+    const glm::vec3 e = o.desc.size;
+    return {o.curr.pos, std::max({e.x, e.y, e.z}), std::max(std::min(e.x, e.y), std::min(std::max(e.x, e.y), e.z))};
+}
+
 void Recorder::World::apply(const Tick& t) {
     for (ObjectId id : moved) if (id < objects.size()) objects[id].prev = objects[id].curr;
     moved.clear();
@@ -24,8 +29,7 @@ void Recorder::World::apply(const Tick& t) {
         if (objects.size() <= id) { objects.resize(id + 1); spots.resize(id + 1); soot.resize(id + 1, 0); }
         if (!objects[id].alive) soot[id] = 0;
         objects[id] = o;
-        const glm::vec3 e = o.desc.size;
-        spots[id] = {o.curr.pos, std::max({e.x, e.y, e.z}), std::max(std::min(e.x, e.y), std::min(std::max(e.x, e.y), e.z))};
+        spots[id] = spot(o);
     }
     for (const Pose& p : t.poses) if (p.id < objects.size()) {
         Object& o = objects[p.id];
@@ -218,6 +222,10 @@ bool Recorder::stopTape() {
     if (tapes_.size() > kTapes) { tapes_.pop_front(); tapeSizes_.pop_front(); }
     tape_ = {};
     return true;
+}
+
+void Recorder::drop(const std::shared_ptr<const Clip>& c) {
+    for (size_t i = 0; i < tapes_.size(); ++i) if (tapes_[i] == c) { tapes_.erase(tapes_.begin() + static_cast<long>(i)); tapeSizes_.erase(tapeSizes_.begin() + static_cast<long>(i)); return; }
 }
 
 std::shared_ptr<const Recorder::Clip> Recorder::last() const {

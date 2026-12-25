@@ -49,7 +49,13 @@ public:
     void releaseKeys();
     void setMenu(bool open);
     void start();                                               // the player pressed Play
-    void openFromHome(bool map);                                // the map or the challenges, without playing yet
+    enum class Door { Challenges, Map, Recordings };
+    void openFromHome(Door to);                                 // one screen, without playing yet
+    // From the page: what was typed, or null; the saved recordings, one by one; how saving went; the bytes of one, or null.
+    void named(const char* name);
+    void filmListed(double id, const char* name, float seconds, double bytes, const uint8_t* picture);
+    void filmDone(bool ok);
+    void filmRead(const uint8_t* data, size_t n);
     void goHome();                                              // leaves the game for the home page, and holds the world still
     void scene(const std::string& name);
     void unfreeze() { frozen_ = false; }
@@ -129,7 +135,7 @@ private:
     enum class ShowView { Circle, Fly, Eyes };
     struct Canvas { int w, h; float pixels; };
     Walker walker() const;
-    static constexpr int kLast = -2, kBest = -1;  // or else the number of a recording
+    static constexpr int kFilm = -3, kLast = -2, kBest = -1;  // or else the number of a recording
     void openReplay(int which);
     void startRecording();
     void drawRecording(float y);
@@ -197,6 +203,18 @@ private:
     std::vector<Cue> showHums_;
     int humAt_ = 0, showSpeed_ = 0;
     int showing_ = kLast;
+    // The gallery
+    struct Saved { double id = 0; std::string name; float seconds = 0; double bytes = 0; Picture picture; };      // id: when it was saved, in milliseconds
+    void openGallery();
+    void askToSave(std::shared_ptr<const Recorder::Clip> clip, const std::string& name);
+    void saveStep();
+    void nextFilm();
+    std::vector<Saved> saved_;
+    std::shared_ptr<const Recorder::Clip> toSave_, keeping_, film_;
+    std::string saveName_, filmName_;
+    double renaming_ = 0, dropping_ = 0, opening_ = 0, filmId_ = 0;
+    int saving_ = 0, backTo_ = 0;                // backTo_: when the replay closes, 1 = to the gallery, 2 = to the one opened from the home page
+    Picture snap_;
     bool paused_ = false, justTaped_ = false;    // justTaped_: the newest recording has not been watched yet
     float freshBest_ = -1;                       // until then Y shows the biggest collapse, because it has just happened
     glm::vec4 showMid_{0};                       // what the camera circles, and how far around it things broke

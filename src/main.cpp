@@ -18,7 +18,11 @@ EMSCRIPTEN_KEEPALIVE void fr_button(int b, int down) { if (gApp) gApp->onButton(
 EMSCRIPTEN_KEEPALIVE void fr_wheel(float notches) { if (gApp) gApp->onWheel(notches); }
 EMSCRIPTEN_KEEPALIVE void fr_menu(int open) { if (gApp) gApp->setMenu(open); }
 EMSCRIPTEN_KEEPALIVE void fr_start() { if (gApp) gApp->start(); }
-EMSCRIPTEN_KEEPALIVE void fr_open(int map) { if (gApp) gApp->openFromHome(map); }   // from the home page
+EMSCRIPTEN_KEEPALIVE void fr_open(int screen) { if (gApp) gApp->openFromHome(static_cast<fr::App::Door>(screen)); }   // from the home page
+EMSCRIPTEN_KEEPALIVE void fr_named(const char* name) { if (gApp) gApp->named(name); }
+EMSCRIPTEN_KEEPALIVE void fr_film(double id, const char* name, float seconds, double bytes, const uint8_t* picture) { if (gApp) gApp->filmListed(id, name, seconds, bytes, picture); }
+EMSCRIPTEN_KEEPALIVE void fr_film_done(int ok) { if (gApp) gApp->filmDone(ok); }
+EMSCRIPTEN_KEEPALIVE void fr_film_read(const uint8_t* data, int n) { guarded([&] { if (gApp) gApp->filmRead(data, static_cast<size_t>(n)); }); }
 EMSCRIPTEN_KEEPALIVE void fr_blur() { if (gApp) gApp->releaseKeys(); }
 EMSCRIPTEN_KEEPALIVE const char* fr_state() { static std::string s; s = gApp ? gApp->state() : "{}"; return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE void fr_unfreeze() { if (gApp) gApp->unfreeze(); }

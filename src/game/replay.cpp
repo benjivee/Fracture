@@ -21,14 +21,15 @@ Walker App::walker() const {
 
 // Which one: kLast, kBest, or the number of a recording.
 void App::openReplay(int which) {
+    auto whole = [](int k) { return k >= 0 || k == kFilm; };  // a recording, from start to stop
     const auto& tapes = recorder_.tapes();
-    const auto clip = which == kBest ? recorder_.best() : which == kLast ? recorder_.last() : which < static_cast<int>(tapes.size()) ? tapes[static_cast<size_t>(which)] : nullptr;
+    const auto clip = which == kBest ? recorder_.best() : which == kLast ? recorder_.last() : which == kFilm ? film_ : which < static_cast<int>(tapes.size()) ? tapes[static_cast<size_t>(which)] : nullptr;
     if (!clip) { say(which == kBest ? "Nothing big has come down yet. Knock a building over first" : "Nothing to show yet"); return; }
     if (menu_) setMenu(false);
     const bool again = show_.has_value();
     show_.emplace(clip);
     // A recording runs from its start at full speed through your eyes. The others are there to look at a collapse.
-    if (!again || (which >= 0) != (showing_ >= 0)) { showSpeed_ = which >= 0 ? 2 : 0; showView_ = which >= 0 ? ShowView::Eyes : ShowView::Circle; }
+    if (!again || whole(which) != whole(showing_)) { showSpeed_ = whole(which) ? 2 : 0; showView_ = whole(which) ? ShowView::Eyes : ShowView::Circle; }
     showing_ = which;
     if (which >= 0 && which + 1 == static_cast<int>(tapes.size())) justTaped_ = false;
     paused_ = false;
@@ -53,6 +54,8 @@ void App::closeReplay() {
     sound_.log = effects_.log = &recorder_.cues;
     releaseKeys();
     bank_ = 0;
+    film_.reset();
+    if (const int to = std::exchange(backTo_, 0)) { openGallery(); fromHome_ = to == 2; }
 }
 
 // Jumps to a moment. The dust of the seconds before it is worked out again, so that it hangs where it hung.
@@ -122,7 +125,8 @@ void App::aimReplay(float dt, const Input& in) {
 void App::replay(float dt, const Input& in) {
     if (in.replay || in.menu || in.map || in.picker || in.board) { closeReplay(); return; }
     if (in.stats) user_.showStats = !user_.showStats;
-    if (in.detonate) {                                       // the next one: the recordings, the biggest collapse, the last minute
+    if (in.detonate && showing_ == kFilm) nextFilm();
+    else if (in.detonate) {                                  // the next one: the recordings, the biggest collapse, the last minute
         const int tapes = static_cast<int>(recorder_.tapes().size());
         int to = showing_;
         do to = to == kLast ? (tapes ? 0 : kBest) : to == kBest ? kLast : to + 1 < tapes ? to + 1 : kBest; while (to == kBest && !recorder_.best());
@@ -179,7 +183,7 @@ void App::drawReplay() {
     const auto& clip = show_->clip();
     const float mid = sz.x * 0.5f, wide = std::min(720.0f, sz.x - 48), x0 = mid - wide * 0.5f, y = sz.y - 74;
     d->AddRectFilled({x0 - 14, y - 50}, {x0 + wide + 14, sz.y - 16}, col(kPanel, 0.80f), 8);
-    const std::string name = "REPLAY   " + (showing_ == kBest ? "Biggest collapse" : showing_ >= 0 ? clip.name : "Last " + std::to_string(static_cast<int>(clip.seconds() + 0.5f)) + " seconds");
+    const std::string name = "REPLAY   " + (showing_ == kBest ? "Biggest collapse" : showing_ == kFilm ? filmName_ : showing_ >= 0 ? clip.name : "Last " + std::to_string(static_cast<int>(clip.seconds() + 0.5f)) + " seconds");
     d->AddText(font_, 18, {x0, y - 42}, col(kInk), name.c_str());
     char b[90];
     const bool over = show_->at() >= show_->end();
@@ -204,28 +208,6 @@ void App::drawReplay() {
         const float m = font_->CalcTextSizeA(17, 9999, 0, message_.c_str()).x;
         d->AddText(font_, 17, {mid - m * 0.5f, y - 78}, col(kInk, std::min(1.0f, messageTime_ * 2)), message_.c_str());
     }
-}
-
-// Start and stop recording, and everything that can be watched again.
-void App::replayButtons(float full) {
-    const auto& tapes = recorder_.tapes();
-    const int across = full > 620 ? 2 : 1;
-    const float w = (full - 10.0f * static_cast<float>(across - 1)) / static_cast<float>(across);
-    constexpr ImVec4 blue(0.42f, 0.70f, 1.0f, 1);
-    if (card(icon::kHistory, "Last minute", "What just happened. Y does the same", {w, 76}, false, blue)) openReplay(kLast);
-    if (across > 1) ImGui::SameLine(0, 10);
-    ImGui::BeginDisabled(!recorder_.best());
-    if (!show_ && card(icon::kTrophy, "Biggest collapse", recorder_.best() ? "From what set it off until the rubble lay still" : "Nothing big has fallen yet", {w, 76}, false, blue)) openReplay(kBest);
-    ImGui::EndDisabled();
-    if (show_) return;
-    title("Your recordings, the last three");
-    for (size_t i = 0; i < tapes.size(); ++i) {
-        ImGui::PushID(static_cast<int>(i));
-        const bool hit = card(icon::kFilm, tapes[i]->name.c_str(), (clockTime(tapes[i]->seconds()) + " long").c_str(), {full, 66}, justTaped_ && i + 1 == tapes.size());
-        ImGui::PopID();
-        if (hit) { openReplay(static_cast<int>(i)); return; }
-    }
-    if (tapes.empty()) ImGui::TextColored(kQuiet, "None yet. Press Start recording below, and stop it here when you are done.");
 }
 
 void App::startRecording() {

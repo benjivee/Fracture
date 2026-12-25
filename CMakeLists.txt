@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(FRACTURE VERSION 0.21.0 LANGUAGES C CXX)
+project(FRACTURE VERSION 0.22.0 LANGUAGES C CXX)
 # With Emscripten this builds the game as one page, index.html. With a normal compiler it builds the tests.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,7 +36,7 @@ FetchContent_MakeAvailable(JoltPhysics glm)
 # The simulation has no graphics in it, so tests can run anywhere.
 add_library(fracture_sim STATIC
   src/materials/materials.cpp src/physics/physics.cpp src/player/player.cpp
-  src/tools/grabber.cpp src/tools/breaker.cpp src/tools/spawner.cpp src/tools/builder.cpp src/tools/mender.cpp src/tools/toolbox.cpp src/tools/arsenal.cpp src/game/garage.cpp src/game/nuke.cpp src/game/military.cpp src/game/weather.cpp src/game/disasters.cpp src/game/recorder.cpp src/game/water.cpp src/game/regions.cpp src/game/travel.cpp src/game/interiors.cpp src/game/region_buildings.cpp src/game/yard.cpp
+  src/tools/grabber.cpp src/tools/breaker.cpp src/tools/spawner.cpp src/tools/builder.cpp src/tools/mender.cpp src/tools/toolbox.cpp src/tools/arsenal.cpp src/game/garage.cpp src/game/nuke.cpp src/game/military.cpp src/game/weather.cpp src/game/disasters.cpp src/game/recorder.cpp src/game/film.cpp src/game/water.cpp src/game/regions.cpp src/game/travel.cpp src/game/interiors.cpp src/game/region_buildings.cpp src/game/yard.cpp
   src/game/building.cpp src/game/structures.cpp src/game/district.cpp src/game/career.cpp src/game/work.cpp src/game/city.cpp src/game/city_buildings.cpp src/game/downtown.cpp
   src/destruction/patterns.cpp src/destruction/destruction.cpp src/destruction/fire.cpp src/structure/frame.cpp)
 target_include_directories(fracture_sim PUBLIC src)
@@ -64,7 +64,7 @@ if(EMSCRIPTEN)
   add_custom_command(OUTPUT ${GEN}/icons_ttf.h DEPENDS cmake/embed.cmake assets/icons.ttf VERBATIM
     COMMAND ${CMAKE_COMMAND} -DFONT=${CMAKE_SOURCE_DIR}/assets/icons.ttf -DNAME=icons_ttf -DOUT=${GEN}/icons_ttf.h -P ${CMAKE_SOURCE_DIR}/cmake/embed.cmake)
 
-  add_executable(index src/main.cpp src/platform/web.cpp src/audio/sound.cpp src/game/app.cpp src/game/hearing.cpp src/game/hud.cpp src/game/board.cpp src/game/armoury.cpp src/game/disaster_view.cpp src/game/replay.cpp src/game/map.cpp src/game/avatar.cpp src/game/driving.cpp src/game/effects.cpp src/render/renderer.cpp src/render/meshes.cpp src/render/body.cpp
+  add_executable(index src/main.cpp src/platform/web.cpp src/audio/sound.cpp src/game/app.cpp src/game/hearing.cpp src/game/hud.cpp src/game/board.cpp src/game/armoury.cpp src/game/disaster_view.cpp src/game/replay.cpp src/game/map.cpp src/game/gallery.cpp src/game/avatar.cpp src/game/driving.cpp src/game/effects.cpp src/render/renderer.cpp src/render/meshes.cpp src/render/body.cpp
     ${GEN}/shaders.h ${GEN}/font_ttf.h ${GEN}/icons_ttf.h)
   set_target_properties(index PROPERTIES SUFFIX .html LINK_DEPENDS "${CMAKE_SOURCE_DIR}/web/shell.html;${CMAKE_SOURCE_DIR}/web/sound.js")
   target_include_directories(index PRIVATE ${GEN})
@@ -73,7 +73,7 @@ if(EMSCRIPTEN)
   target_link_libraries(index PRIVATE fracture_sim ui)
   target_link_options(index PRIVATE --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html --pre-js ${CMAKE_SOURCE_DIR}/web/sound.js -sSINGLE_FILE=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
     -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=1048576 -sENVIRONMENT=web -sMINIFY_HTML=0 -sEXIT_RUNTIME=0
-    -sGL_ENABLE_GET_PROC_ADDRESS=0 -sEXPORTED_RUNTIME_METHODS=ccall,stringToNewUTF8,UTF8ToString)
+    -sGL_ENABLE_GET_PROC_ADDRESS=0 -sEXPORTED_RUNTIME_METHODS=ccall,stringToNewUTF8,UTF8ToString,HEAPU8 -sEXPORTED_FUNCTIONS=_main,_malloc,_free)
 else()
   fracture_dep(doctest doctest doctest/doctest v2.5.3 SOURCE_SUBDIR none)
   FetchContent_MakeAvailable(doctest)

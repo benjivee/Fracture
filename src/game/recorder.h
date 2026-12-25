@@ -50,6 +50,7 @@ public:
         std::vector<ObjectId> moved;
         void apply(const Tick& t);
     };
+    static Physics::Spot spot(const Object& o);              // where it is and how large, for what need not be drawn
     struct Clip {
         World start;                                         // before the first record
         std::vector<std::shared_ptr<const Tick>> ticks;
@@ -74,6 +75,7 @@ public:
     float tapeFull() const { return static_cast<float>(tapeBytes_) / static_cast<float>(kTape); }
     bool takeFull() { return std::exchange(full_, false); }  // it stopped by itself, because no more fits
     const std::deque<std::shared_ptr<const Clip>>& tapes() const { return tapes_; }        // the oldest first
+    void drop(const std::shared_ptr<const Clip>& c);         // it is kept elsewhere now
     bool takeNews() { return std::exchange(news_, false); }  // a new best one was just kept
     size_t bytes() const { return bytes_; }
 

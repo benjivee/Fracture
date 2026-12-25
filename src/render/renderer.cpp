@@ -629,6 +629,32 @@ void Renderer::picture(Picture& into, const FrameView& v, const std::vector<Draw
     glGenerateMipmap(GL_TEXTURE_2D);
 }
 
+std::vector<uint8_t> Renderer::read(const Picture& p) const {
+    std::vector<uint8_t> four(static_cast<size_t>(p.w * p.h) * 4), three(static_cast<size_t>(p.w * p.h) * 3);
+    glBindFramebuffer(GL_FRAMEBUFFER, p.fbo);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, p.w, p.h, GL_RGBA, GL_UNSIGNED_BYTE, four.data());
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    for (size_t i = 0; i < four.size() / 4; ++i) for (size_t k = 0; k < 3; ++k) three[i * 3 + k] = four[i * 4 + k];
+    return three;
+}
+
+void Renderer::load(Picture& into, const uint8_t* colours, int width, int height) {
+    std::vector<uint8_t> four(static_cast<size_t>(width * height) * 4, 255);
+    for (size_t i = 0; i < four.size() / 4; ++i) for (size_t k = 0; k < 3; ++k) four[i * 4 + k] = colours[i * 3 + k];
+    const Target t = target(width, height, GL_RGBA8, 4);
+    into = {t.tex, t.fbo, width, height};
+    bind(Scratch, GL_TEXTURE_2D, into.tex);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, four.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+}
+
+void Renderer::drop(Picture& p) {
+    glDeleteTextures(1, &p.tex);
+    glDeleteFramebuffers(1, &p.fbo);
+    p = {};
+}
+
 void Renderer::page(int width, int height) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, width, height);
