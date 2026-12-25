@@ -76,6 +76,7 @@ void District::build() {
     base();
     frost();
     desert();
+    country();
     destruction_.settle();
 
     // The warehouse door runs along the outside of the wall.
@@ -88,7 +89,9 @@ void District::build() {
     goods();
     physics_.settle();
     physics_.system().OptimizeBroadPhase();
+    auto on = [](const char* name, glm::vec2 p, float yaw, float pitch) { return Place{name, {p.x, land::height(p) + 0.2f, p.y}, yaw, pitch}; };
     places_.insert(places_.end(), {{"Snow village", {520, 0.2f, 44}, -1.75f, 0.10f}, {"Ski hotel", {531, 0.2f, 40}, -2.35f, 0.10f}, {"Ski lift", {lift_.down.x - 3, 0.6f, lift_.down.z + 4}, -1.2f, 0.12f}, {"Top of Frost Peak", lift_.up, 1.35f, -0.16f},
+               on("Dust Hills", {-20, -122}, 0.5f, 0.02f), on("Sunset Beach", {2, 143}, 2.7f, -0.02f), on("Snowline", {440, 112}, -0.95f, 0.10f),
                {"Canyon town", {-150, 0.2f, 24}, 0.85f, 0.04f}, {"Canyon dam", {-189, 0.2f, -116}, 0.25f, 0.14f}, {"On the dam", {land::kRiver + 3, 19.7f, land::kDam}, 3.14f, -0.10f}, {"Canyon hotel", {-150, 0.2f, 40}, 2.2f, 0.05f}, {"Rock arch", {-246, 0.2f, 40}, 1.3f, 0.10f}, {"Solar field", {-228, 0.2f, -2}, 0.95f, 0.02f}});
     places_.insert(places_.end(), {{"Harbor Bay", {166, 0.2f, 97}, 3.05f, 0.06f}, {"Container yard", {180, 0.2f, 108}, -2.3f, 0.10f}, {"Freighter", {199, 0.2f, 162.5f}, -2.25f, 0.14f}, {"Fishing pier", {150, 0.2f, 160}, 3.14f, -0.05f}, {"Lighthouse", {337, 0.6f, 236}, 3.14f, 0.25f}, {"Fuel depot", {298, 0.2f, 134}, -2.2f, 0.06f},
                {"Green Valley", {166, 0.2f, -84}, 0.15f, 0.04f}, {"Farm", {129, 0.2f, -90}, 0.35f, 0.06f}, {"Windmill", {158, 0.2f, -116}, 0.55f, 0.25f}, {"Greenhouses", {176, 0.2f, -92}, -0.75f, 0.02f}, {"Village", {278, 0.2f, -226}, -0.75f, 0.12f}, {"Forest cabin", {128, 0.2f, -250}, 0, 0.02f},
@@ -175,8 +178,6 @@ void District::surroundings() {
     hall({-20, 0, -58}, {44, 13, 22}, {0.52f, 0.56f, 0.58f});
     hall({32, 0, -64}, {30, 19, 20}, {0.60f, 0.42f, 0.32f});
     hall({72, 0, -60}, {34, 11, 24}, {0.40f, 0.50f, 0.54f});
-    hall({-68, 0, 4}, {24, 15, 46}, {0.58f, 0.55f, 0.48f});
-    hall({-66, 0, 60}, {20, 10, 40}, {0.45f, 0.50f, 0.52f});
     hall({-12, 0, 100}, {50, 12, 22}, {0.50f, 0.46f, 0.42f});
     hall({54, 0, 104}, {44, 16, 24}, {0.44f, 0.52f, 0.56f});
     auto stack = [&](float x, float z, float height, float wide) {

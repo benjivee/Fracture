@@ -152,7 +152,7 @@ MeshData buildMeshes() {
                 for (size_t q = 0; q < 3; ++q) {
                     ix.push_back(static_cast<uint32_t>(v.size()));
                     const glm::vec3 at = h.pos + h.corners[i + q] * h.size;
-                    v.push_back({h.corners[i + q], h.which == land::Peak && !h.rock ? land::normal({at.x, at.z}) * h.size : n});        // snow is smooth, rock has edges
+                    v.push_back({h.corners[i + q], h.which != land::Canyon && !h.rock ? land::normal({at.x, at.z}) * h.size : n});        // snow is smooth, rock has edges
                 }
             }
         });

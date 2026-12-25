@@ -21,7 +21,7 @@ void main() {
         p = aPos * iSize.xyz;
         n = normalize(aNrm / iSize.xyz);
     }
-    vFoam = iSize.w > 21.5 ? clamp(length(aNrm / iSize.xyz) - 1.0, 0.0, 1.0) : 0.0;     // running water: how white it is
+    vFoam = abs(iSize.w - 22.0) < 0.5 ? clamp(length(aNrm / iSize.xyz) - 1.0, 0.0, 1.0) : 0.0;     // running water: how white it is
     vLocal = p; vLocalN = n; vRound = iPos.w;
     vRot = iRot; vSize = iSize; vTint = iTint; vMisc = iMisc;
     vWorld = rotate(iRot, p) + iPos.xyz;

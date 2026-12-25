@@ -26,6 +26,7 @@ public:
 
     WeatherKind kind() const { return kind_; }
     const State& now() const { return now_; }
+    State here(glm::vec3 at) const;                          // the same as one meets it there: rain falls as snow in the mountains, and little of either reaches the desert
     glm::vec3 wind(glm::vec3 at) const;                      // with gusts, metres a second
     float grip() const { return 1 - 0.30f * now_.wet - 0.45f * now_.white; }   // of tyres
     bool open(glm::vec3 at) const;                           // nothing overhead

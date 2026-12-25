@@ -1,7 +1,7 @@
 # FRACTURE
 
 A destruction and physics sandbox that runs in the browser, written in C++ without a game engine and compiled to WebAssembly.
-This version has seven regions: an industrial district, a city, Harbor Bay, Green Valley, a military base, Frost Peak and Red Canyon. Over 105 buildings, up to 144 m tall, stand because their parts hold each other up,
+This version has seven regions: an industrial district, a city, Harbor Bay, Green Valley, a military base, Frost Peak and Red Canyon. Hills, a beach and meadows between them let one change into the next. Over 105 buildings, up to 144 m tall, stand because their parts hold each other up,
 with cars, trees and street lights between them.
 Downtown has skyscrapers, a hospital, a school, police and fire stations, a mall, a cinema, a train station, a hotel and a stadium.
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
@@ -29,6 +29,8 @@ Green Valley has a farm, a windmill, a forest, a brook with bridges and a villag
 Frost Peak is a mountain with a ski village below it. A bang near the loose snow sets off an avalanche that snaps trees, tears houses open and buries the street. What comes to rest can be walked on.
 Red Canyon has a dam with a lake behind it and a clay town below it. The water is computed: it runs through whatever hole is made in the dam, down the canyon and between the houses, and pushes on everything in its way.
 
+The regions flow into each other: sand, grass and snow thin out over a hundred metres and more, on the ground, the roads and the roofs, and the haze and the weather change with them. Dirt tracks lead from one to the next.
+
 Most city buildings can be walked through: stairs lead from floor to floor, there are rooms with doorways and furniture, and every floor of the towers has rooms, furniture, light and a lift.
 Plant charges inside, or knock the stairs out from under yourself. All of it breaks like the rest.
 
@@ -39,6 +41,8 @@ Every tool is there from the start, at full strength. Five challenges with stars
 ![An avalanche on Frost Peak](docs/pictures/avalanche.jpg)
 
 ![The ski lift](docs/pictures/ski-lift.jpg)
+
+![From the desert into the green hills](docs/pictures/dust-hills.jpg)
 
 ![The town in Red Canyon](docs/pictures/canyon.jpg)
 
@@ -125,7 +129,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `web` | The page: loading screen, keyboard, trackpad, full screen. `sound.js` makes and plays the sounds |
 | `src/platform` | The few things the game asks of the page |
 | `src/materials` | The eight materials: density, friction, bounce, strength, look |
-| `src/physics` | Physics world on Jolt: objects, ropes, fixed 60 Hz steps; `land` has the shape of the hills |
+| `src/physics` | Physics world on Jolt: objects, ropes, fixed 60 Hz steps; `land` has the shape of the hills, `climate` says where sand, snow, grass and tracks lie and what the air is like |
 | `src/structure` | Load solver: works out how weight travels through a building |
 | `src/destruction` | What breaks, how it breaks, what falls, and fire |
 | `src/audio` | The mixer: distance, direction, slow motion, and what is left out when too much happens at once |

@@ -150,7 +150,7 @@ void App::hear(float dt) {
     // Weather. Under a roof the rain is only a murmur. Thunder arrives a while after the light.
     if ((lookUp_ -= dt) <= 0) { lookUp_ = 0.3f; roofed_ = garage_->driven() ? 0.5f : weather_->open(cam.pos) ? 0.0f : 1.0f; }
     under_ += (roofed_ - under_) * std::min(1.0f, dt * 5);
-    const Weather::State& sky = weather_->now();
+    const Weather::State sky = weather_->here(cam.pos);
     if (sky.rain > 0.02f) sound_.hum(Loop::Rain, sky.rain * 0.42f * (1 - 0.65f * under_), 1 - 0.25f * under_);
     if (sky.wind > 6) sound_.hum(Loop::Wind, std::min(0.45f, (glm::length(weather_->wind(cam.pos)) - 5) * 0.018f) * (1 - 0.5f * under_), 0.8f + sky.wind * 0.012f);
     for (const auto& b : weather_->takeBolts()) thunder_.push_back({b.at, glm::distance(b.at, cam.pos) / 340, b.near});

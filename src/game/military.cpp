@@ -12,7 +12,7 @@
 namespace fr {
 namespace {
 using M = MaterialId;
-constexpr int kAsphalt = static_cast<int>(Surface::Asphalt), kDirt = static_cast<int>(Surface::Dirt), kPaint = static_cast<int>(Surface::PaintedSmooth);
+constexpr int kAsphalt = static_cast<int>(Surface::Asphalt), kDirt = static_cast<int>(Surface::Dirt), kWild = static_cast<int>(Surface::Wild), kPaint = static_cast<int>(Surface::PaintedSmooth);
 constexpr float kWest = 342, kEast = 640, kNorth = -290, kSouth = -80, kGate = 390;     // the road from the city comes in at kGate
 constexpr float kRunway0 = -284, kRunway1 = -240, kApron = -196, kStrip = -271, kStrip2 = -249, kPi = 3.1415927f;
 constexpr float kFloor = 0.15f;                              // of the buildings
@@ -160,7 +160,7 @@ void addNuke(Physics& p, glm::vec3 at) {
 
 void District::base() {
     Destruction& d = destruction_;
-    const Soil grass{0, kDirt, kGrass}, strip{0, kAsphalt, glm::vec3(0.42f)}, apron{0, -1, {0.74f, 0.74f, 0.71f}}, road{0, kAsphalt, glm::vec3(0.62f)};
+    const Soil grass{0, kWild, {0, 0, 1}}, strip{0, kAsphalt, glm::vec3(0.42f)}, apron{0, -1, {0.74f, 0.74f, 0.71f}}, road{0, kAsphalt, glm::vec3(0.62f)};
     pave({kWest, 352, kGate - 4, kGate + 4, 400, 412, 600, 632, kEast}, {kNorth, kRunway0, kRunway1, kApron, -166, -146, -138, -98, kSouth}, [&](float x, float z) {
         if (z > kRunway0 && z < kRunway1 && x > 352 && x < 632) return strip;
         if (z > kRunway1 && z < kApron && x > 352 && x < 632) return apron;

@@ -28,7 +28,7 @@ struct FrameView {
     float fovY = 1.2f;
     glm::vec3 sunDir{0, 1, 0};
     float time = 0;
-    struct Sky { float cover = 0, dark = 0, fog = 0, rain = 0, snow = 0, wet = 0, white = 0, flash = 0; glm::vec3 wind{0}; } sky;     // the weather
+    struct Sky { float cover = 0, dark = 0, fog = 0, rain = 0, snow = 0, wet = 0, white = 0, flash = 0; glm::vec3 wind{0}; float dust = 0, cold = 0; } sky;     // the weather
     float over = 0;           // when not 0: from straight above without perspective, this many metres from the middle to the upper edge
 };
 
@@ -72,7 +72,7 @@ private:
     GLuint meshVao_ = 0, emptyVao_ = 0, vertices_ = 0, indices_ = 0, instances_ = 0, uniforms_ = 0;
     GLuint dustVao_ = 0, dustData_ = 0, pDust_ = 0, pRain_ = 0;
     std::vector<MeshRange> ranges_;
-    GLuint albedo_ = 0, detail_ = 0, noise_ = 0, shadow_ = 0, shadowFbo_[kMaps]{}, materialFbo_ = 0;
+    GLuint albedo_ = 0, detail_ = 0, noise_ = 0, land_ = 0, shadow_ = 0, shadowFbo_[kMaps]{}, materialFbo_ = 0;
     GLuint msFbo_ = 0, msColor_ = 0, msDepth_ = 0, sceneFbo_ = 0, sceneDepth_ = 0, preFbo_ = 0, preDepth_ = 0, normals_ = 0;
     Target sky_, cloud_, hdr_, aoRaw_, ao_;
     std::vector<Target> bloom_;

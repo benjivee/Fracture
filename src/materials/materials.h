@@ -13,7 +13,8 @@ enum class Surface : int {
     Concrete, Steel, Wood, Brick, Glass, Stone, Plastic, Rubber,
     Asphalt, Dirt, PaintedMetal, Hazard, PaintedSmooth, Clay, Fabric, Count,
     Curtain = 16, Punched, Lettered, Water,    // drawn by forward.frag on top of PaintedSmooth: rows of windows, and signs
-    Snow, Strata, Flood                         // also made there: snow, layers of red rock, and water that runs
+    Snow, Strata, Flood,                        // also made there: snow, layers of red rock, and water that runs
+    Wild                                        // open ground: grass, paths, sand and snow as climate.h says; the tint holds the least of sand, snow and grass
 };
 
 struct Material {

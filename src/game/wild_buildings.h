@@ -11,6 +11,9 @@ void buildRoadBridge(Destruction& d, const char* name, glm::vec3 at, float span,
 ObjectId buildLiftMast(Destruction& d, glm::vec3 at, float tall);        // returns the arm that carries the rope
 void buildRockArch(Destruction& d, glm::vec3 at);            // for a road that runs along x
 void addCactus(Destruction& d, glm::vec3 at, float size, int kind);
+void addBush(Destruction& d, glm::vec3 at, float size, glm::vec3 leaves);
+void addPalm(Destruction& d, glm::vec3 at, float size, int kind);
+void addParasol(Destruction& d, glm::vec3 at, glm::vec3 paint);
 void addSolarPanel(Destruction& d, glm::vec3 at);
 void addSnowman(Destruction& d, glm::vec3 at);
 } // namespace fr

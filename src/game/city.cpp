@@ -6,6 +6,7 @@
 #include "game/structures.h"
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 namespace fr {
 namespace {
@@ -13,8 +14,9 @@ using M = MaterialId;
 constexpr float kWest = 96, kRoad = 4, kWalk = 6;            // half a road, and half a road with its pavements
 constexpr float kAvenues[] = {110, 166, 222, 278, 334, 390, 446}, kStreets[] = {-24, 32, 88};   // middle lines. The one at 32 comes from the district
 constexpr float kColumns[] = {138, 194, 250, 306, 362, 418}, kRows[] = {-52, 4, 60};            // middles of the blocks
-constexpr int kAsphalt = static_cast<int>(Surface::Asphalt), kDirt = static_cast<int>(Surface::Dirt);
-constexpr glm::vec3 kGrass(0.42f, 0.58f, 0.20f);
+constexpr int kAsphalt = static_cast<int>(Surface::Asphalt);
+constexpr int kWild = static_cast<int>(Surface::Wild);
+constexpr glm::vec3 kGrass(0, 0, 1);                         // on open ground the tint says what grows there
 template <class A> float nearest(const A& lines, float v) { float d = 1e9f; for (float l : lines) d = std::min(d, std::abs(v - l)); return d; }
 } // namespace
 
@@ -42,26 +44,19 @@ void District::cityGround() {
         while (e + 1 < xs.size() && use((xs[e] + xs[e + 1]) * 0.5f, z) == u) ++e;
         const float w = xs[e] - xs[i], top = u == Walk ? 0.12f : u == Lawn ? 0.02f : 0;
         const glm::vec3 tint = u == Road ? glm::vec3(0.62f) : u == Walk ? glm::vec3(1.05f) : u == Lawn ? kGrass : glm::vec3(0.80f, 0.79f, 0.76f);
-        fixed("Ground", {xs[i] + w * 0.5f, top - 0.5f, z}, {w, 1, zs[j + 1] - zs[j]}, u == Lawn ? M::Stone : M::Concrete, u == Road ? kAsphalt : u == Lawn ? kDirt : -1, tint);
+        fixed("Ground", {xs[i] + w * 0.5f, top - 0.5f, z}, {w, 1, zs[j + 1] - zs[j]}, u == Lawn ? M::Stone : M::Concrete, u == Road ? kAsphalt : u == Lawn ? kWild : -1, tint);
         i = e;
     }
     for (float a : kAvenues) roads_.push_back({{a - kRoad, kCityLo.y}, {a + kRoad, kCityHi.y}});
     for (float s : kStreets) roads_.push_back({{s == 32 ? kWest : kAvenues[0], s - kRoad}, {kCityHi.x, s + kRoad}});
-    // A low wall along the edge, and a skyline behind it that cannot be reached or broken.
+    fixed("Ground", {468, -0.5f, 7}, {32, 1, 174}, M::Stone, kWild, glm::vec3(0));          // on to the mountain
+    // What is left of the old city wall. Between its pieces the city runs out into the country.
     auto wall = [&](glm::vec3 at, glm::vec3 size) { fixed("City wall", at, size, M::Concrete, -1, glm::vec3(0.85f)); };
-    for (float z : {kCityLo.y, kCityHi.y}) for (auto [a, b] : {std::pair{kWest, 160.0f}, {172.0f, 272.0f}, {284.0f, 384.0f}, {z > 0 ? 384.0f : 396.0f, kCityHi.x}})      // open where avenues go on
-        wall({(a + b) * 0.5f, 1.3f, z}, {b - a, 2.6f, 0.4f});
-    wall({kCityHi.x, 1.3f, -27.6f}, {0.4f, 2.6f, 104.8f});  // open where the main street goes on to Frost Peak
-    wall({kCityHi.x, 1.3f, 66.6f}, {0.4f, 2.6f, 54.8f});
-    wall({kWest, 1.3f, -58}, {0.4f, 2.6f, 44});
-    wall({kWest, 1.3f, 86}, {0.4f, 2.6f, 16});
-    const glm::vec3 tints[] = {{0.50f, 0.54f, 0.58f}, {0.62f, 0.52f, 0.42f}, {0.44f, 0.50f, 0.54f}, {0.66f, 0.64f, 0.60f}, {0.52f, 0.40f, 0.34f}};
-    for (int i = 0; i < 13; ++i) {
-        const float x = 112 + 28 * static_cast<float>(i);
-        if (x < 355) continue;                               // Harbor Bay is there
-        hall({x - 6, 0, 112}, {21, 14 + 8 * static_cast<float>((i * 2) % 5), 18}, tints[(i + 2) % 5]);
-    }
-    for (int i = 0; i < 6; ++i) if (i != 3) hall({kCityHi.x + 20, 0, -66 + 30 * static_cast<float>(i)}, {20, 24 + 10 * static_cast<float>((i * 2) % 4), 21}, tints[(i + 1) % 5]);
+    for (auto [a, b, z] : {std::tuple{118.0f, 136.0f, kCityLo.y}, {186.0f, 208.0f, kCityLo.y}, {246.0f, 262.0f, kCityLo.y}, {300.0f, 340.0f, kCityLo.y}, {112.0f, 128.0f, kCityHi.y}, {196.0f, 212.0f, kCityHi.y}, {302.0f, 316.0f, kCityHi.y}})
+        wall({(a + b) * 0.5f, z > 0 ? 0.5f : 0.7f, z}, {b - a, z > 0 ? 1.0f : 1.4f, 0.4f});
+    wall({kCityHi.x, 0.7f, -56}, {0.4f, 1.4f, 24});
+    wall({kCityHi.x, 0.7f, 66}, {0.4f, 1.4f, 18});
+    wall({kWest, 0.7f, -62}, {0.4f, 1.4f, 20});
 }
 
 void District::cityStreets() {
@@ -137,7 +132,7 @@ void District::downtown() {
     buildHospital(d, {304, 0, -54}, -1);
     buildSchool(d, {362, 0, -42}, -1);
     buildStadium(d, {418, 0, -52});
-    fixed("Pitch", {418, -0.48f, -52}, {27, 1, 24.4f}, M::Stone, kDirt, kGrass * 1.1f);
+    fixed("Pitch", {418, -0.48f, -52}, {27, 1, 24.4f}, M::Stone, kWild, kGrass);
     for (float x : {-12.6f, 0.0f, 12.6f}) line({418 + x, 0.03f, -52}, {0.12f, 0.03f, 23});
     for (float z : {-11.4f, 11.4f}) line({418, 0.03f, -52 + z}, {25.3f, 0.03f, 0.12f});
     for (float x : {-1.0f, 1.0f}) {                          // goals

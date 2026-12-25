@@ -44,8 +44,32 @@ float canyon(float x, float z) {
         if (z > kMouth + 26) h = std::min(h, x < kRiver ? 16.0f : 5.0f);
     } else if (z < kDam - 16) h = 0.045f * (kDam - 16 - z);  // the bottom of the lake
     if (d < 0 && z > kDam + 14) h = std::min(h, -2.6f * smooth(12.5f, 6.5f, std::abs(x - kRiver)) * smooth(kDam + 14, kDam + 34, z));      // the river bed
-    if (x > kCanyonHi.x - 4 && z > kMouth + 26) h = std::min(h, 0.0f);
+    if (x > kRiver && z > kMouth - 10) h *= std::max(smooth(kMouth + 12, kMouth - 10, z), smooth(kCanyonHi.x - 4, kCanyonHi.x - 26, x));       // the way out to the east is open
+    if (x > kCanyonHi.x - 4 && z > kMouth + 12) h = std::min(h, 0.0f);
     return std::max(h, -2.6f);
+}
+
+// Dry hills. In the west they lean on the rocks of the canyon, in the east they run out into the meadows.
+float steppe(float x, float z) {
+    const float roll = 11 * noise(x * 0.021f + 3, z * 0.021f) + 4.5f * noise(x * 0.055f, z * 0.055f + 8) + 1.2f * noise(x * 0.15f, z * 0.15f);
+    const float edge = canyon(kCanyonHi.x, z), side = smooth(96, 52, x);
+    float h = glm::mix(edge, roll * smooth(kSteppeHi.y, kSteppeHi.y - 34, z), smooth(kSteppeLo.x, kSteppeLo.x + 62, x));
+    h += 24 * smooth(-236, -288, z) * smooth(96, 40, x);     // high ground closes the north
+    return std::max(0.0f, h * side);
+}
+
+// Dunes, a beach and the bottom of the sea.
+float coast(float x, float z) {
+    const float dune = (1.2f + 4.2f * noise(x * 0.045f + 5, z * 0.07f)) * smooth(120, 133, z) * smooth(153, 138, z) * smooth(-84, -72, x) * smooth(96, 86, x);
+    const float shore = -9.0f * smooth(140, 250, z) - 1.2f * smooth(142, 158, z);
+    const float head = 13 * smooth(-58, -82, x) * smooth(146, 168, z) * (0.6f + 0.8f * noise(x * 0.11f, z * 0.11f));       // rocks in the west
+    return std::max(-9.0f, shore + dune + head);
+}
+
+// Rough meadows that climb towards the mountain, and a rocky edge above the sea.
+float foot(float x, float z) {
+    const float wide = smooth(kFootLo.x, kFootLo.x + 26, x) * smooth(kFootHi.x, kFootHi.x - 26, x);
+    return (7.5f * noise(x * 0.035f, z * 0.05f + 2) * smooth(94, 118, z) + 6 * smooth(130, 152, z) * noise(x * 0.12f, 4)) * wide;
 }
 
 Grid make(glm::vec2 lo, glm::vec2 hi, float (*f)(float, float)) {
@@ -79,7 +103,7 @@ std::vector<glm::vec3> Grid::triangles() const {
     }
     // The sides, where hills are cut off at the edge.
     auto side = [&](int i0, int j0, int i1, int j1) {
-        const glm::vec3 a = point(i0, j0), b = point(i1, j1), c(a.x, -4, a.z), d(b.x, -4, b.z);
+        const glm::vec3 a = point(i0, j0), b = point(i1, j1), c(a.x, std::min(a.y, -4.0f), a.z), d(b.x, std::min(b.y, -4.0f), b.z);
         if (a.y > 0.1f || b.y > 0.1f) for (glm::vec3 p : {a, b, c, b, d, c}) out.push_back(p);
     };
     if (!skip.empty()) {
@@ -91,11 +115,11 @@ std::vector<glm::vec3> Grid::triangles() const {
 
 Grid& drift() { static Grid g; return g; }
 const Grid& grid(int which) {
-    static const Grid peakGrid = make(kPeakLo, kPeakHi, peak), canyonGrid = make(kCanyonLo, kCanyonHi, canyon);
-    return which == Peak ? peakGrid : which == Canyon ? canyonGrid : drift();
+    static const Grid all[] = {make(kPeakLo, kPeakHi, peak), make(kCanyonLo, kCanyonHi, canyon), {}, make(kSteppeLo, kSteppeHi, steppe), make(kCoastLo, kCoastHi, coast), make(kFootLo, kFootHi, foot)};
+    return which == Drift ? drift() : all[which];
 }
 float height(glm::vec2 p) {
-    for (int k : {Peak, Canyon}) if (grid(k).inside(p)) return grid(k).height(p);
+    for (int k : kHills) if (grid(k).inside(p)) return grid(k).height(p);
     return 0;
 }
 glm::vec3 normal(glm::vec2 p) {
@@ -106,7 +130,7 @@ glm::vec3 normal(glm::vec2 p) {
 const std::vector<Piece>& pieces() {
     static const std::vector<Piece> all = [] {
         std::vector<Piece> out;
-        for (int k : {Peak, Canyon}) {
+        for (int k : kHills) {
             const Grid& g = grid(k);
             const auto t = g.triangles();
             constexpr float kWide = 60;
@@ -114,7 +138,7 @@ const std::vector<Piece>& pieces() {
             std::vector<Piece> grid2(static_cast<size_t>(nx * nz * 2));
             for (size_t i = 0; i < t.size(); i += 3) {
                 const glm::vec3 m = (t[i] + t[i + 1] + t[i + 2]) / 3.0f, n = glm::normalize(glm::cross(t[i + 1] - t[i], t[i + 2] - t[i]));
-                const bool rock = k == Peak ? n.y < 0.66f : m.y > 0.6f || (m.y < -0.2f && n.y < 0.97f);
+                const bool rock = k == Peak ? n.y < 0.66f : k != Canyon ? false : m.y > 0.6f || (m.y < -0.2f && n.y < 0.97f);
                 const int x = static_cast<int>((m.x - g.lo.x) / kWide), z = static_cast<int>((m.z - g.lo.y) / kWide);
                 Piece& p = grid2[static_cast<size_t>((z * nx + x) * 2 + rock)];
                 p.which = k;

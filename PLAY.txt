@@ -1,4 +1,4 @@
-FRACTURE 0.23.0 - Frost Peak and Red Canyon
+FRACTURE 0.24.0 - One country from the desert to the snow
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -75,6 +75,10 @@ Press Q, Disasters, and click one. They are also on Tab, World, with a slider fo
 Stop it, in the same row, ends a disaster early. Holding G rebuilds everything.
 - Avalanche: the snow of Frost Peak comes down on the village, wherever you are.
 - Break the dam: the lake of Red Canyon runs down on the town. Do it again and the dam is mended first.
+BETWEEN THE REGIONS
+The regions flow into each other. Sand lies on the first roads of the industrial district, snow on the last streets of the city, and the air changes on the way.
+Three stretches of open country join them, each with a dirt track: Dust Hills (Red Canyon to Green Valley), Sunset Beach (Red Canyon to Harbor Bay) and Snowline (Harbor Bay to Frost Peak).
+It snows a little on Frost Peak on every day, rain falls there as snow, and little of either reaches the desert.
 FROST PEAK (east end of the main street, or M)
 A village of wooden houses, a ski hotel and a ski lift under a mountain over 100 m high. The snow up there is loose: any bang near it sets it off,
 and so does the red snow gun in the village (E). It breaks trees and houses, buries what is in its way, and then lies there: you can walk on it.

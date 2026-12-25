@@ -240,6 +240,55 @@ void addCactus(Destruction& d, glm::vec3 at, float size, int kind) {
     }
 }
 
+void addBush(Destruction& d, glm::vec3 at, float size, glm::vec3 leaves) {
+    Kit k{d, at};
+    for (int i = 0; i < 2; ++i) {
+        ObjectDesc o = Kit::desc("Bush", at + glm::vec3(0.45f * f(i) * size, 0.42f * size - 0.10f * f(i), 0.25f * f(i) * size), glm::vec3(1.5f, 1.05f, 1.4f) * size * (1 - 0.3f * f(i)), M::Wood);
+        o.shape = ShapeKind::Rock;
+        o.fill = 0.012f;
+        o.surface = static_cast<int>(Surface::Fabric);
+        o.tint = leaves * (1 + 0.25f * f(i));
+        k.add(o, true);
+    }
+}
+
+void addPalm(Destruction& d, glm::vec3 at, float size, int kind) {
+    Kit k{d, at};
+    k.footing({0, 0, 0}, {0.8f, 0.6f, 0.8f}, 0.02f);
+    ObjectId below = kNoObject;
+    const float part = 1.35f * size;
+    for (int i = 0; i < 4; ++i) {
+        ObjectDesc o = Kit::desc("Palm trunk", at + glm::vec3(0, 0.02f + part * (f(i) + 0.5f), 0), {(0.40f - 0.05f * f(i)) * size, part, (0.40f - 0.05f * f(i)) * size}, M::Wood);
+        o.shape = ShapeKind::Cylinder;
+        o.tint = glm::vec3(0.62f, 0.52f, 0.40f) * (1 - 0.06f * f(i % 2));
+        const ObjectId id = k.add(o);
+        if (below != kNoObject) d.join(below, id, grip::Nailed, 2 * size);
+        below = id;
+    }
+    for (int i = 0; i < 7; ++i) {                            // leaves that hang over all around
+        const float turn = 2 * kPi * (f(i) + 0.4f * f(kind % 3)) / 7;
+        const glm::quat q = glm::angleAxis(turn, glm::vec3(0, 1, 0)) * glm::angleAxis(0.28f + 0.10f * f(i % 2), glm::vec3(1, 0, 0));
+        ObjectDesc o = Kit::desc("Palm leaf", at + glm::vec3(0, 0.02f + 4 * part - 0.02f, 0) + q * glm::vec3(0, 0, 1.15f * size), {0.62f * size, 0.05f, 2.3f * size}, M::Wood);
+        o.fill = 0.06f;
+        o.surface = static_cast<int>(Surface::Fabric);
+        o.tint = glm::vec3(0.13f, 0.24f, 0.05f) * (1 + 0.12f * f(i % 3));
+        o.at.rot = q;
+        d.join(below, k.add(o), grip::Bolted, 2 * size);
+    }
+}
+
+void addParasol(Destruction& d, glm::vec3 at, glm::vec3 paint) {
+    Kit k{d, at};
+    k.footing({0, 0, 0}, {0.5f, 0.5f, 0.5f}, 0.03f);
+    const ObjectId pole = k.bar("Pole", {0, 0.03f + 1.1f, 0}, {0.07f, 2.2f, 0.07f}, {0.85f, 0.83f, 0.78f});
+    ObjectDesc o = Kit::desc("Parasol", at + glm::vec3(0, 2.27f, 0), {2.3f, 0.08f, 2.3f}, M::Wood);
+    o.shape = ShapeKind::Cylinder;
+    o.fill = 0.10f;
+    o.surface = static_cast<int>(Surface::Fabric);
+    o.tint = paint;
+    d.join(pole, k.add(o), grip::Bolted, 1);
+}
+
 void addSolarPanel(Destruction& d, glm::vec3 at) {
     Kit k{d, at};
     k.footing({0, 0, 0}, {1.0f, 0.6f, 1.0f}, 0.03f);

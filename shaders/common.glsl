@@ -3,11 +3,11 @@ const float PI = 3.14159265;
 layout(std140) uniform Frame {
     mat4 viewProj, invViewProj;
     mat4 shadow[4];
-    vec4 splits;        // far distance of each shadow cascade
+    vec4 splits;        // far distance of each shadow cascade, w how cold the air is here
     vec4 texel;         // world size of one shadow texel per cascade
     vec4 cam;           // xyz position, w near plane; the far plane is in camFwd.w
     vec4 camFwd;
-    vec4 sun;           // xyz direction to the sun
+    vec4 sun;           // xyz direction to the sun, w how much desert dust is in the air here
     vec4 sunColor;      // rgb irradiance, w exposure
     vec4 screen;        // render width, height, 1/width, 1/height
     vec4 opts;          // x ambient occlusion on, y bloom strength, z time, w shadow map size
@@ -29,8 +29,12 @@ uniform sampler2D hdrTex;
 uniform sampler2D bloomTex;
 uniform sampler2D cloudTex;
 uniform sampler2D noiseTex;
+uniform sampler2D landTex;       // what lies on the ground everywhere: sand, snow, grass, paths (climate.h)
 uniform ivec4 Pi;               // small per-pass numbers
 
+// The air takes its colour from the region.
+vec3 airTint() { return mix(mix(vec3(1.0), vec3(1.26, 1.00, 0.72), 0.75 * F.sun.w), vec3(1.0, 1.04, 1.08), F.splits.w); }
+float haziness() { return 0.0016 * (1.0 + 1.3 * F.sun.w + 0.9 * F.splits.w); }
 // How much of the way to something is lost in extra fog, which lies low: the towers stand out of it.
 float fogOver(vec3 ray) {
     float len = length(ray), y0 = F.cam.y * 0.022, y1 = (F.cam.y + ray.y) * 0.022, dy = y1 - y0;

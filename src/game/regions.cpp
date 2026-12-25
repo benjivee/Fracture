@@ -13,10 +13,10 @@
 namespace fr {
 namespace {
 using M = MaterialId;
-constexpr int kAsphalt = static_cast<int>(Surface::Asphalt), kDirt = static_cast<int>(Surface::Dirt), kPaint = static_cast<int>(Surface::PaintedSmooth), kWater = static_cast<int>(Surface::Water);
+constexpr int kAsphalt = static_cast<int>(Surface::Asphalt), kDirt = static_cast<int>(Surface::Dirt), kWild = static_cast<int>(Surface::Wild), kPaint = static_cast<int>(Surface::PaintedSmooth), kWater = static_cast<int>(Surface::Water);
 constexpr float kWest = 96, kEast = 342, kQuay = 164, kSea = -1.6f, kBed = -9;     // Harbor Bay: the edge of the quay, the water and the bottom of the sea
 constexpr float kNorth = -290, kBrook0 = -206, kBrook1 = -196, kBrook = -0.9f, kBrookBed = -2.6f;   // Green Valley, with a brook across it
-constexpr glm::vec3 kGrass(0.40f, 0.60f, 0.20f), kTrack(0.95f, 0.78f, 0.55f), kSoil(0.62f, 0.44f, 0.30f), kConcrete(0.80f, 0.79f, 0.76f);
+constexpr glm::vec3 kGrass(0, 0, 1), kLeaves(0.40f, 0.60f, 0.20f), kTrack(0.95f, 0.78f, 0.55f), kSoil(0.62f, 0.44f, 0.30f), kConcrete(0.80f, 0.79f, 0.76f);
 constexpr float kAvenue[] = {166, 278};
 float f(int i) { return static_cast<float>(i); }
 }
@@ -77,7 +77,7 @@ void District::harbour() {
     fixed("Mole", {337, 0.1f, 163}, {10, 0.4f, 3}, M::Concrete, -1, glm::vec3(0.72f));
     fixed("Breakwater", {(kWest + kEast) * 0.5f, -3.6f, 291}, {kEast - kWest, 10.8f, 3}, M::Stone, -1, glm::vec3(0.9f));
     fixed("Breakwater", {kEast - 1.5f, -3.6f, 278}, {3, 10.8f, 24}, M::Stone, -1, glm::vec3(0.9f));
-    fixed("Breakwater", {kWest + 1.5f, -3.6f, 228}, {3, 10.8f, 126}, M::Stone, -1, glm::vec3(0.9f));
+    for (auto [a, b] : {std::pair{165.0f, 232.0f}, {256.0f, 291.0f}}) fixed("Breakwater", {kWest + 1.5f, -3.6f, (a + b) * 0.5f}, {3, 10.8f, b - a}, M::Stone, -1, glm::vec3(0.9f));
     for (int i = 0; i < 40; ++i) {                           // boulders on top of it
         ObjectDesc o;
         o.name = "Boulder";
@@ -86,12 +86,19 @@ void District::harbour() {
         o.mat = M::Stone;
         o.dynamic = false;
         const bool west = i >= 28;
+        if (west && i >= 33 && i <= 36) continue;            // the gap for boats
         o.at = {west ? glm::vec3(kWest + 1.2f, 1.6f, 176 + 9.5f * f(i - 28)) : glm::vec3(102 + 8.7f * f(i), 1.6f, 291), glm::angleAxis(f(i) * 1.3f, glm::normalize(glm::vec3(1, 2, f(i % 3))))};
         physics_.add(o);
     }
     auto wall = [&](glm::vec3 at, glm::vec3 size) { fixed("Harbour wall", at, size, M::Concrete, -1, glm::vec3(0.85f)); };
-    wall({kWest, 1.3f, 129}, {0.4f, 2.6f, 70});
-    wall({kEast, 1.3f, 129}, {0.4f, 2.6f, 70});
+    fixed("Quay wall", {kWest + 0.6f, kBed * 0.5f - 0.5f, 141}, {1.2f, -kBed - 1, 46}, M::Concrete, -1, glm::vec3(0.62f));       // above the beach
+    wall({kWest, 0.6f, 151}, {0.4f, 1.2f, 26});              // open where the tracks to the beach and up to the mountain begin
+    wall({kEast, 0.6f, 137}, {0.4f, 1.2f, 54});
+    fixed("Ground", {344, -0.5f, 124}, {4, 1, 60}, M::Stone, kWild, glm::vec3(0));
+    // Along the beach the bay goes on. Boats get there through a gap in the breakwater.
+    pools_.push_back({{land::kCoastLo.x, 154}, {kWest, 292}, kSea});
+    fixed("Breakwater", {6, -3.6f, 291}, {180, 10.8f, 3}, M::Stone, -1, glm::vec3(0.9f));
+    fixed("Breakwater", {land::kCoastLo.x + 1, -3.0f, 222}, {3, 12, 138}, M::Stone, -1, glm::vec3(0.9f));
 
     buildWarehouse(d, {126, 0, 122}, "North shed");
     buildWarehouse(d, {126, 0, 145}, "South shed");
@@ -169,7 +176,7 @@ void District::harbour() {
 
 void District::valley() {
     Destruction& d = destruction_;
-    const Soil grass{0, kDirt, kGrass}, track{0, kDirt, kTrack}, soil{0, kDirt, kSoil}, bed{kBrookBed, kDirt, {0.60f, 0.55f, 0.42f}};
+    const Soil grass{0, kWild, kGrass}, track{0, kDirt, kTrack}, soil{0, kDirt, kSoil}, bed{kBrookBed, kDirt, {0.60f, 0.55f, 0.42f}};
     pave({kWest, 162, 170, 206, 270, 274, 282, kEast}, {kNorth, -236, -230, kBrook0, kBrook1, -154, -148, -142, -92, -80}, [&](float x, float z) {
         if (z > kBrook0 && z < kBrook1) return bed;
         if (std::abs(x - 166) < 4 || std::abs(x - 278) < 4 || std::abs(z + 151) < 3 || (std::abs(z + 233) < 3 && x > 162)) return z < -282 ? grass : track;
@@ -186,15 +193,16 @@ void District::valley() {
     // Hedges around the valley and hills behind them.
     auto hedge = [&](glm::vec3 at, glm::vec3 size) { fixed("Hedge", at, size, M::Stone, static_cast<int>(Surface::Fabric), {0.09f, 0.19f, 0.05f}); };
     hedge({(kWest + kEast) * 0.5f, 1.4f, kNorth}, {kEast - kWest + 2, 2.8f, 1.6f});
-    for (float x : {kWest, kEast}) hedge({x, 0, -185}, {1.6f, 5.6f, 210});
-    const struct { float x, z, wide, tall; } hills[] = {{90, -360, 170, 60}, {200, -380, 210, 84}, {310, -365, 190, 66}, {430, -362, 170, 58}, {20, -290, 150, 52}, {10, -190, 130, 40}, {24, -125, 90, 26}};
+    hedge({kEast, 0, -185}, {1.6f, 5.6f, 210});
+    for (auto [a, b] : {std::pair{-286.0f, -262.0f}, {-240.0f, -224.0f}, {-190.0f, -172.0f}, {-138.0f, -118.0f}}) hedge({kWest, 0, (a + b) * 0.5f}, {1.4f, 2.6f, b - a});      // gaps lead into the dry hills
+    const struct { float x, z, wide, tall; } hills[] = {{90, -360, 170, 60}, {200, -380, 210, 84}, {310, -365, 190, 66}, {430, -362, 170, 58}, {-10, -372, 200, 62}};
     for (const auto& h : hills) {
         DrawItem o;
         o.mesh = MeshId::Sphere;
         o.pos = {h.x, -4, h.z};
         o.size = {h.wide, h.tall, h.wide * 0.62f};
         o.surface = kDirt;
-        o.tint = kGrass * (0.62f + 0.004f * h.tall);
+        o.tint = kLeaves * (0.62f + 0.004f * h.tall);
         paint_.push_back(o);
     }
 
@@ -280,6 +288,9 @@ const std::vector<glm::vec3>& District::finds() {
 
 const char* District::regionAt(glm::vec3 p) {
     if (p.x < -84) return "Red Canyon";
+    if (p.x < 96 && p.z < kDistrictLo.y) return "Dust Hills";
+    if (p.x < 96 && p.z > kDistrictHi.y) return "Sunset Beach";
+    if ((p.x > 342 && p.x < 484 && p.z > kCityHi.y) || (p.x > kCityHi.x && p.x < 484 && p.z > -79)) return "Snowline";
     if (p.x > 470 && p.z > -79) return "Frost Peak";
     if (p.x < kDistrictHi.x) return "Industrial District";
     return p.z > kCityHi.y ? "Harbor Bay" : p.z < kCityLo.y ? (p.x > 342 ? "Military Base" : "Green Valley") : "Metro City";

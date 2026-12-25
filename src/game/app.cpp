@@ -1,4 +1,5 @@
 #include "game/app.h"
+#include "physics/climate.h"
 #include "game/look.h"
 #include "platform/web.h"
 #include <algorithm>
@@ -534,11 +535,11 @@ void App::paint(const Camera& cam, const Canvas& page, float gloom) {
     GraphicsSettings g = user_.gfx;
     if (user_.autoScale) g.renderScale = std::max(0.4f, g.renderScale * autoShare_);
     renderer_->apply(g);
-    Weather::State sky = weather_->now();
+    Weather::State sky = weather_->here(cam.pos);
     sky.cover = std::max(sky.cover, gloom);
     sky.dark = std::max(sky.dark, 0.70f * gloom);
     const glm::vec3 blows = weather_->wind(cam.pos);
-    renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_, {sky.cover, sky.dark, sky.fog, sky.rain, sky.snow, sky.wet, sky.white, weather_->flash(), blows}}, items_, dust_, static_cast<int>(static_cast<float>(page.w) * page.pixels), static_cast<int>(static_cast<float>(page.h) * page.pixels));
+    renderer_->draw({cam.pos, cam.rot, cam.fovY, sunDirection(), clock_, {sky.cover, sky.dark, sky.fog, sky.rain, sky.snow, sky.wet, sky.white, weather_->flash(), blows, climate::dust(cam.pos), climate::cold(cam.pos)}}, items_, dust_, static_cast<int>(static_cast<float>(page.w) * page.pixels), static_cast<int>(static_cast<float>(page.h) * page.pixels));
 }
 
 // Lowers the drawing size a little when the picture is not smooth, and raises it again when there is room.

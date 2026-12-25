@@ -1,4 +1,5 @@
 #include "render/renderer.h"
+#include "physics/climate.h"
 #include "render/cells.h"
 #include "shaders.h"
 #include <GLES2/gl2ext.h>
@@ -27,10 +28,9 @@ struct GpuFrame {
     glm::vec4 splits, texel, cam, camFwd, sun, sunColor, screen, opts, sh[9], cloud, air, weather, wind, fall;
 };
 // Every texture keeps its own slot, so passes never have to bind anything twice.
-enum Slot { Shadow, Albedo, Detail, Sky, Depth, Normal, Ao, Hdr, Bloom, Cloud, Noise, Src };
-constexpr const char* kSlots[] = {"shadowMap", "albedoTex", "detailTex", "skyTex", "depthTex", "normalTex", "aoTex", "hdrTex", "bloomTex", "cloudTex", "noiseTex", "srcTex"};
+enum Slot { Shadow, Albedo, Detail, Sky, Depth, Normal, Ao, Hdr, Bloom, Cloud, Noise, Src, Scratch, Land };
+constexpr const char* kSlots[] = {"shadowMap", "albedoTex", "detailTex", "skyTex", "depthTex", "normalTex", "aoTex", "hdrTex", "bloomTex", "cloudTex", "noiseTex", "srcTex", "scratchTex", "landTex"};
 void bind(Slot s, GLenum kind, GLuint tex) { glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(s)); glBindTexture(kind, tex); }
-constexpr Slot Scratch = Slot(12);
 void filter(GLenum kind, GLenum small, GLenum big, GLenum wrap) {
     glTexParameteri(kind, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(small));
     glTexParameteri(kind, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(big));
@@ -71,7 +71,7 @@ GLuint Renderer::program(const char* vert, const char* frag, const std::string& 
     }
     if (const GLuint b = glGetUniformBlockIndex(p, "Frame"); b != GL_INVALID_INDEX) glUniformBlockBinding(p, b, 0);
     glUseProgram(p);
-    for (int i = 0; i < 12; ++i) if (const GLint l = glGetUniformLocation(p, kSlots[i]); l >= 0) glUniform1i(l, i);
+    for (int i = 0; i < 14; ++i) if (const GLint l = glGetUniformLocation(p, kSlots[i]); l >= 0) glUniform1i(l, i);
     return p;
 }
 
@@ -137,6 +137,12 @@ Renderer::Renderer(const GraphicsSettings& s) : set_(s) {
         glVertexAttribDivisor(a, 1);
     }
     glBindVertexArray(0);
+    const auto ground = climate::picture();
+    glGenTextures(1, &land_);
+    bind(Land, GL_TEXTURE_2D, land_);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, climate::kPoints.x, climate::kPoints.y);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, climate::kPoints.x, climate::kPoints.y, GL_RGBA, GL_UNSIGNED_BYTE, ground.data());
+    filter(GL_TEXTURE_2D, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE);
     glGenBuffers(1, &uniforms_);
     glBindBuffer(GL_UNIFORM_BUFFER, uniforms_);
     glBufferData(GL_UNIFORM_BUFFER, sizeof(GpuFrame), nullptr, GL_DYNAMIC_DRAW);
@@ -355,7 +361,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     const glm::vec3 fwd = v.camRot * glm::vec3(0, 0, -1);
     g.cam = {v.camPos, kNear};
     g.camFwd = {fwd, kFar};
-    g.sun = {v.sunDir, 0};
+    g.sun = {v.sunDir, sky.dust};
     g.sunColor = {sunColor_ * sunny, exposure * set_.brightness};
     g.screen = {rw_, rh_, 1.0f / static_cast<float>(rw_), 1.0f / static_cast<float>(rh_)};
     g.opts = {set_.ambientOcclusion ? 1 : 0, set_.bloom, v.time, set_.shadowSize};
@@ -408,7 +414,8 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         g.texel[c] = cascadeTexel_[c];
     }
     // Where the sky can be seen from, for rain and snow: a map from straight above, a few times a second.
-    const bool weathered = sky.wet + sky.white + sky.rain + sky.snow > 0;
+    bool weathered = sky.wet + sky.white + sky.rain + sky.snow > 0;
+    for (glm::vec2 o : {glm::vec2(0), {60, 0}, {-60, 0}, {0, 60}, {0, -60}}) weathered |= climate::at(glm::vec2(v.camPos.x, v.camPos.z) + o).snow > 0.01f;
     fresh[3] = weathered && (frame_ % 16 == 3 || !rained_);
     rained_ = weathered;
     if (fresh[3]) {
@@ -422,6 +429,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         cascadeRadius_[3] = radius;
     }
     g.shadow[3] = cascade_[3];
+    g.splits.w = sky.cold;
     glBindBuffer(GL_UNIFORM_BUFFER, uniforms_);
     glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof g, &g);
 

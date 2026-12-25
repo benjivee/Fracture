@@ -63,6 +63,15 @@ float lettering(vec2 q, vec2 size, int word) {
     int letter = (kWords[word * 2 + c / 6] >> (5 * (c % 6))) & 31;
     return float((kLetters[letter] >> (y * 5 + x)) & 1);
 }
+// Layers of red rock, each with its own colour, bent a little.
+vec3 redRock(vec3 p) {
+    float y = p.y * 0.62 + 3.0 * texture(noiseTex, p.xz * 0.004).r + 0.35 * texture(noiseTex, p.xz * 0.05).r, k = floor(y), t = hash21(vec2(k, 3.7));
+    vec3 band = mix(vec3(0.42, 0.14, 0.065), vec3(0.66, 0.33, 0.17), t);
+    band = mix(band, vec3(0.72, 0.52, 0.36), step(0.84, t));
+    return band * (1.0 - 0.30 * smoothstep(0.88, 1.0, fract(y)));
+}
+// Something that covers a share `w` of the ground: in patches, whose edges follow the noise.
+float cover(float w, float noise) { return smoothstep(noise - 0.13, noise + 0.13, w * 1.28 - 0.14); }
 void main() {
     bool glass = Pi.y == 1;
     vec3 N = normalize(vNormal), V = normalize(F.cam.xyz - vWorld);
@@ -79,8 +88,8 @@ void main() {
     float off = vMisc.y;
     vec2 shift = vec2(off, 0.0625 + floor(off * 16.0) * 0.125); // centres boards on planks, varies per object
     vec4 alb = vec4(0), det = vec4(0); vec3 bump = vec3(0);
-    bool snowy = abs(vSize.w - 20.0) < 0.5, strata = abs(vSize.w - 21.0) < 0.5, water = vSize.w > 18.5 && !snowy && !strata;
-    float layer = snowy ? 9.0 : strata ? 5.0 : vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
+    bool snowy = abs(vSize.w - 20.0) < 0.5, strata = abs(vSize.w - 21.0) < 0.5, wild = vSize.w > 22.5, water = vSize.w > 18.5 && !snowy && !strata && !wild;
+    float layer = snowy || wild ? 9.0 : strata ? 5.0 : vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
     addAxis(w.x, lp.zy + shift, dx.zy, dy.zy, vec3(0, 0, 1), vec3(0, 1, 0), layer, alb, det, bump);
     addAxis(w.y, lp.zx + shift, dx.zx, dy.zx, vec3(0, 0, 1), vec3(1, 0, 0), layer, alb, det, bump);
     addAxis(w.z, lp.xy + shift, dx.xy, dy.xy, vec3(1, 0, 0), vec3(0, 1, 0), layer, alb, det, bump);
@@ -100,16 +109,35 @@ void main() {
         N = normalize(mix(N, geoN, 0.55));
         metal = 0.0;
     } else if (strata) {
-        // Layers of red rock, each with its own colour, bent a little.
-        float y = vWorld.y * 0.62 + 3.0 * texture(noiseTex, vWorld.xz * 0.004).r + 0.35 * texture(noiseTex, vWorld.xz * 0.05).r, k = floor(y), t = hash21(vec2(k, 3.7));
-        vec3 band = mix(vec3(0.42, 0.14, 0.065), vec3(0.66, 0.33, 0.17), t);
-        band = mix(band, vec3(0.72, 0.52, 0.36), step(0.84, t));
-        band *= 1.0 - 0.30 * smoothstep(0.88, 1.0, fract(y));
-        albedo = lamp = mix(band, vec3(0.60, 0.30, 0.16), 0.55 * smoothstep(0.90, 0.99, geoN.y)) * vTint.rgb * (0.70 + 0.45 * alb.a);
+        albedo = lamp = mix(redRock(vWorld), vec3(0.60, 0.30, 0.16), 0.55 * smoothstep(0.90, 0.99, geoN.y)) * vTint.rgb * (0.70 + 0.45 * alb.a);
         rough = 0.92;
         metal = 0.0;
     }
-    if (vSize.w > 15.0 && !water && !snowy && !strata) {
+    // Open ground, and what the regions lay over the roads and yards near their edges.
+    vec4 land = glass ? vec4(0.0) : texture(landTex, (vWorld.xz + vec2(520.0, 640.0)) / vec2(1536.0, 1024.0));
+    if (wild) land.rgb = max(land.rgb, vTint.rgb);
+    if (wild || ((layer == 8.0 || layer == 0.0) && geoN.y > 0.9 && vWorld.y < 0.135 && vWorld.y > -0.2 && land.r + land.b > 0.02)) {
+        float patchy = clamp((texture(noiseTex, vWorld.xz * 0.017).r * 0.45 + texture(noiseTex, vWorld.xz * 0.09).r * 0.33 + texture(noiseTex, vWorld.zx * 0.47).r * 0.22 - 0.5) * 2.4 + 0.5, 0.0, 1.0);
+        vec3 soil = wild ? alb.rgb : pow(textureGrad(albedoTex, vec3(lp.zx, 9.0), dx.zx, dy.zx).rgb, vec3(2.0));
+        vec3 green = soil * mix(vec3(0.42, 0.61, 0.20), vec3(0.80, 0.72, 0.30), smoothstep(0.02, 0.45, land.r));     // grass dries up towards the desert
+        float gr, pa, sa;
+        if (wild) {
+            albedo = soil * vec3(0.80, 0.64, 0.47);
+            gr = cover(land.b, patchy); pa = smoothstep(0.25, 0.75, land.a + 0.35 * (patchy - 0.5)); sa = cover(land.r, 1.0 - patchy);
+        } else { gr = cover(land.b * (layer == 8.0 ? 1.0 : 0.72), patchy); pa = 0.0; sa = cover(land.r * (layer == 8.0 ? 0.40 : 0.55), 1.0 - patchy); if (layer == 8.0) { gr *= 1.0 - smoothstep(0.0, 0.15, land.g); green = soil * vec3(0.95, 0.78, 0.55); } }
+        albedo = mix(albedo, green, gr);
+        albedo = mix(albedo, soil * vec3(0.95, 0.78, 0.55), pa);
+        albedo = mix(albedo, soil * vec3(1.25, 0.88, 0.56), sa * (1.0 - 0.6 * pa));
+        // Rock comes through where it is steep.
+        float steep = wild ? smoothstep(0.86, 0.76, geoN.y + 0.16 * (patchy - 0.5)) * smoothstep(0.985, 0.95, geoN.y) : 0.0;
+        if (steep > 0.0) albedo = mix(albedo, mix(vec3(0.24, 0.23, 0.21), redRock(vWorld), smoothstep(0.1, 0.5, land.r) * step(vWorld.z, 60.0)) * (0.55 + 0.8 * alb.a), steep);
+        land.g *= 1.0 - 0.8 * steep;
+        float loose = max(gr, sa);
+        rough = mix(rough, 0.93, loose);
+        metal = 0.0;
+        lamp = albedo;
+    }
+    if (vSize.w > 15.0 && !water && !snowy && !strata && !wild) {
         bool alongX = vSize.x > vSize.z;
         vec2 q = alongX ? vLocal.xy : vLocal.zy, size = alongX ? vSize.xy : vSize.zy, aa = max(alongX ? abs(dx.xy) + abs(dy.xy) : abs(dx.zy) + abs(dy.zy), vec2(0.001)) * 1.5;
         float side = alongX ? vLocalN.z : -vLocalN.x;
@@ -167,14 +195,15 @@ void main() {
     }
     float ao = det.w;
     // Rain and snow lie only where the sky can be seen from: a depth map from straight above tells.
-    if (F.air.y + F.air.z > 0.0 && !glass) {
+    float white = max(F.air.z * (1.0 - 0.9 * land.r), land.g * (layer == 8.0 ? 0.52 : 1.1)), damp = F.air.y * (1.0 - 0.85 * land.r) * (1.0 - land.g);
+    if (damp + white > 0.004 && !glass && !snowy) {
         vec4 q = F.shadow[3] * vec4(vWorld + geoN * 0.18 + vec3(0.0, 0.10, 0.0), 1.0);
         float open = any(greaterThan(abs(q.xy), vec2(0.98))) ? 1.0 : texture(shadowMap, vec4(q.xy * 0.5 + 0.5, 3.0, q.z * 0.5 + 0.5));
-        float flatUp = smoothstep(0.85, 0.98, geoN.y), wet = F.air.y * open * (0.55 + 0.45 * flatUp);
+        float flatUp = smoothstep(0.85, 0.98, geoN.y), wet = damp * open * (0.55 + 0.45 * flatUp);
         albedo *= 1.0 - 0.45 * wet * (1.0 - metal);
         rough = mix(rough, min(rough, 0.32), wet);
         // Water stands in the low spots.
-        float pool = smoothstep(0.50, 0.60, texture(noiseTex, vWorld.xz * 0.037).r * 0.7 + broad * 0.3 + 0.10 * (F.air.y - 1.0)) * flatUp * wet * step(vWorld.y, 0.6);
+        float pool = smoothstep(0.50, 0.60, texture(noiseTex, vWorld.xz * 0.037).r * 0.7 + broad * 0.3 + 0.10 * (damp - 1.0)) * flatUp * wet * step(vWorld.y, 0.6);
         if (pool > 0.0) {
             vec2 r = vec2(texture(noiseTex, vWorld.xz * 0.9 + vec2(F.opts.z * 0.9, 0.0)).r - texture(noiseTex, vWorld.xz * 0.9 - vec2(F.opts.z * 1.1, 0.3)).r,
                           texture(noiseTex, vWorld.zx * 0.8 + vec2(0.0, F.opts.z)).r - texture(noiseTex, vWorld.zx * 0.8 - vec2(0.4, F.opts.z)).r);
@@ -182,8 +211,8 @@ void main() {
             rough = mix(rough, 0.06, pool);
             albedo *= 1.0 - 0.45 * pool;
         }
-        float lies = F.air.z * open * smoothstep(0.35, 0.75, N.y);
-        lies *= smoothstep(1.0 - F.air.z, 1.35 - F.air.z, texture(noiseTex, vWorld.xz * 0.21 + vWorld.y * 0.1).r * 0.6 + 0.4 * alb.a + 0.25);
+        float lies = min(1.0, white) * open * smoothstep(0.35, 0.75, N.y);
+        lies *= smoothstep(1.0 - white, 1.35 - white, texture(noiseTex, vWorld.xz * 0.21 + vWorld.y * 0.1).r * 0.6 + 0.4 * alb.a + 0.25);
         albedo = mix(albedo, vec3(0.80, 0.83, 0.88), lies);
         rough = mix(rough, 0.92, lies);
         metal *= 1.0 - lies;
@@ -223,9 +252,9 @@ void main() {
     // Haze thickens with distance and thins with height.
     vec3 ray = vWorld - F.cam.xyz;
     float dist = length(ray);
-    float fog = 1.0 - exp(-dist * 0.0016 * exp(-max(0.0, 0.5 * (vWorld.y + F.cam.y)) * 0.03));
+    float fog = 1.0 - exp(-dist * haziness() * exp(-max(0.0, 0.5 * (vWorld.y + F.cam.y)) * 0.03));
     vec3 fd = normalize(vec3(ray.x, abs(ray.y) * 0.3 + dist * 0.04, ray.z));
-    vec3 fogColor = textureLod(skyTex, skyUV(fd), 2.5).rgb;
+    vec3 fogColor = textureLod(skyTex, skyUV(fd), 2.5).rgb * airTint();
     if (F.air.x > 0.0) {
         fogColor += vec3(0.35, 0.4, 0.5) * F.weather.x;
         fog = 1.0 - (1.0 - fog) * (1.0 - fogOver(ray));

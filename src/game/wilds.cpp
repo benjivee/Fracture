@@ -6,6 +6,7 @@
 #include "game/region_buildings.h"
 #include "game/structures.h"
 #include "game/wild_buildings.h"
+#include "physics/climate.h"
 #include "physics/land.h"
 #include "render/cells.h"
 #include <cmath>
@@ -14,8 +15,8 @@
 namespace fr {
 namespace {
 using M = MaterialId;
-constexpr int kAsphalt = static_cast<int>(Surface::Asphalt), kDirt = static_cast<int>(Surface::Dirt), kSnow = static_cast<int>(Surface::Snow), kStrata = static_cast<int>(Surface::Strata), kPaint = static_cast<int>(Surface::PaintedSmooth);
-constexpr glm::vec3 kSand(1.25f, 0.88f, 0.56f), kWhite(1.0f);
+constexpr int kAsphalt = static_cast<int>(Surface::Asphalt), kDirt = static_cast<int>(Surface::Dirt), kSnow = static_cast<int>(Surface::Snow), kStrata = static_cast<int>(Surface::Strata), kPaint = static_cast<int>(Surface::PaintedSmooth), kWild = static_cast<int>(Surface::Wild);
+constexpr glm::vec3 kSand(1, 0, 0), kWhite(1.0f);           // on open ground the tint is the least of sand, snow and grass
 constexpr float kLiftZ = 104, kBottom = 566, kTop = 742;     // the ski lift
 constexpr int kMasts = 7;
 float f(int i) { return static_cast<float>(i); }
@@ -40,7 +41,7 @@ void District::hills(int which, int surface, int rock, glm::vec3 tint) {
         d.pos = all[i].pos;
         d.size = all[i].size;
         d.surface = all[i].rock ? rock : surface;
-        d.tint = all[i].rock ? glm::vec3(which == land::Peak ? 0.62f : 1.0f) : tint;
+        d.tint = all[i].rock ? glm::vec3(which == land::Canyon ? 1.0f : which == land::Coast ? 0.80f : 0.62f) : tint;
         paint_.push_back(d);
     }
 }
@@ -64,13 +65,11 @@ void District::frost() {
     Destruction& d = destruction_;
     hills(land::Peak, kSnow, static_cast<int>(Surface::Stone), kWhite);
     // From the end of the main street, between the high buildings.
-    fixed("Ground", {468, -0.5f, 32}, {32, 1, 14}, M::Concrete, kAsphalt, glm::vec3(0.62f));
+    fixed("Ground", {468, -0.49f, 32}, {32, 1, 8}, M::Concrete, kAsphalt, glm::vec3(0.62f));
     street({452, 28}, {576, 36}, glm::vec3(0.80f));
     street({516, -56}, {524, 28}, glm::vec3(0.85f));
     street({516, 36}, {524, 128}, glm::vec3(0.85f));
-    for (float z : {24.8f, 39.2f}) fixed("Wall", {468, 1.3f, z}, {32, 2.6f, 0.4f}, M::Concrete, -1, glm::vec3(0.85f));
-    for (auto [a, b] : {std::pair{land::kPeakLo.y, 24.8f}, {39.2f, land::kPeakHi.y}}) fixed("Snow bank", {484, 1.2f, (a + b) * 0.5f}, {1.6f, 2.6f, b - a}, M::Stone, kSnow, kWhite);
-    for (float z : {land::kPeakLo.y, land::kPeakHi.y}) fixed("Snow bank", {(484 + land::kPeakHi.x) * 0.5f, 1.2f, z}, {land::kPeakHi.x - 484, 2.6f, 1.6f}, M::Stone, kSnow, kWhite);
+    for (float z : {land::kPeakLo.y, land::kPeakHi.y}) fixed("Snow bank", {((z > 0 ? 484 : 452) + land::kPeakHi.x) * 0.5f, 1.2f, z}, {land::kPeakHi.x - (z > 0 ? 484 : 452), 2.6f, 1.6f}, M::Stone, kSnow, kWhite);
     fixed("Snow bank", {land::kPeakHi.x, 1.2f, 36}, {1.6f, 2.6f, 228}, M::Stone, kSnow, kWhite);
 
     const glm::vec3 pine(0.86f, 0.60f, 0.36f), dark(0.55f, 0.36f, 0.24f), red(0.62f, 0.26f, 0.17f), pale(1.0f, 0.82f, 0.58f);
@@ -134,14 +133,12 @@ void District::frost() {
 
 void District::desert() {
     Destruction& d = destruction_;
-    hills(land::Canyon, kDirt, kStrata, kSand);
-    fixed("Ground", {-64, -0.5f, 32}, {40, 1, 14}, M::Concrete, kAsphalt, glm::vec3(0.62f));
+    hills(land::Canyon, kWild, kStrata, kSand);
+    fixed("Ground", {-64, -0.5f, 32}, {40, 1, 8}, M::Concrete, kAsphalt, glm::vec3(0.62f));
     street({-196, 28}, {-44, 36}, {0.86f, 0.74f, 0.62f});
     street({-300, 28}, {-212, 36}, {0.86f, 0.74f, 0.62f});
     street({-154, -58}, {-146, 28}, {0.90f, 0.76f, 0.62f});
     street({-154, 36}, {-146, 124}, {0.90f, 0.76f, 0.62f});
-    for (float z : {24.8f, 39.2f}) fixed("Wall", {-64, 1.3f, z}, {40, 2.6f, 0.4f}, M::Concrete, -1, glm::vec3(0.85f));
-    for (auto [a, b] : {std::pair{-72.0f, 24.8f}, {39.2f, 150.0f}}) fixed("Canyon wall", {-84.5f, 1.5f, (a + b) * 0.5f}, {1.2f, 3.0f, b - a}, M::Stone, kStrata, kWhite);
     fixed("Canyon wall", {-204, 1.5f, 150.6f}, {240, 9.0f, 1.2f}, M::Stone, kStrata, kWhite);
     // The river, which is never quite dry. App::layWater() draws it.
     pools_.push_back({{land::kRiver - 13, land::kDam + 16}, {land::kRiver + 13, 150}, -1.2f});
@@ -197,6 +194,85 @@ void District::desert() {
     addCar(d, {-142.5f, 0.002f, -20}, false, {0.55f, 0.30f, 0.08f});
     addCar(d, {-157.5f, 0.002f, 64}, false, {0.16f, 0.30f, 0.20f});
     addCar(d, {-184, 0.002f, 40}, true, {0.75f, 0.45f, 0.04f});
+}
+
+// ---------------------------------------------------------------- the country between the regions
+
+// Nothing here begins or ends at a line. What grows, and how much of it, follows the same numbers as the ground (climate.h).
+void District::country() {
+    Destruction& d = destruction_;
+    for (int k : {land::Steppe, land::Coast, land::Foot}) hills(k, kWild, k == land::Steppe ? kStrata : static_cast<int>(Surface::Stone), glm::vec3(0));
+    fixed("Hedge", {68, 1.4f, land::kSteppeLo.y}, {56, 2.8f, 1.6f}, M::Stone, static_cast<int>(Surface::Fabric), {0.09f, 0.19f, 0.05f});
+    fixed("Snow bank", {414, 0.8f, land::kFootHi.y}, {142, 3.4f, 1.6f}, M::Stone, kWild, glm::vec3(0));
+
+    uint32_t seed = 77;
+    auto random = [&](float a, float b) { seed = seed * 1664525u + 1013904223u; return a + (b - a) * static_cast<float>(seed >> 8) / 16777216.0f; };
+    std::vector<glm::vec2> taken;
+    auto room = [&](glm::vec2 p, float apart) {
+        const glm::vec3 at(p.x, up(p.x, p.y), p.y);
+        if (climate::at(p).path > 0.02f || land::normal(p).y < 0.86f) return false;
+        for (const auto& r : roads_) if (p.x > r.lo.x - 2 && p.x < r.hi.x + 2 && p.y > r.lo.y - 2 && p.y < r.hi.y + 2) return false;
+        for (glm::vec2 q : taken) if (glm::distance(p, q) < apart) return false;
+        if (!physics_.inside(at + glm::vec3(0, 2.2f, 0), {1.6f, 1.6f, 1.6f}, {1, 0, 0, 0}, kNoObject).empty()) return false;
+        taken.push_back(p);
+        return true;
+    };
+    auto rock = [&](glm::vec2 p, float size, glm::vec3 tint) {
+        ObjectDesc o;
+        o.name = "Boulder";
+        o.shape = ShapeKind::Rock;
+        o.size = glm::vec3(size);
+        o.mat = M::Stone;
+        o.tint = tint;
+        o.at = {{p.x, up(p.x, p.y) + size * 0.42f, p.y}, glm::angleAxis(random(0, 6), glm::vec3(0, 1, 0))};
+        o.dynamic = up(p.x, p.y) == 0;                       // on a slope they would roll away
+        physics_.add(o);
+    };
+    struct Patch { glm::vec2 lo, hi; int tries; const char* name; };
+    const Patch patches[] = {{{-140, -92}, {94, 20}, 150, "Dry country"}, {{-82, -272}, {94, -90}, 230, "Dry hills"}, {{-136, 44}, {94, 142}, 150, "Dunes"},
+                             {{348, 97}, {482, 146}, 90, "Rise"}, {{454, -74}, {500, 92}, 90, "Snow line"}, {{98, -88}, {450, -76}, 60, "Edge of the city"}, {{400, -150}, {630, -84}, 50, "Edge of the base"}};
+    int n = 0;
+    for (const Patch& a : patches) for (int i = 0; i < a.tries; ++i) {
+        const glm::vec2 p(random(a.lo.x, a.hi.x), random(a.lo.y, a.hi.y));
+        if (p.x > kDistrictLo.x - 3 && p.y > kDistrictLo.y - 3 && p.y < kDistrictHi.y + 3 && p.x < kDistrictHi.x) continue;
+        if (!room(p, 5)) continue;
+        if (i % 16 == 0 || taken.size() == 1) d.site(a.name, {p.x, up(p.x, p.y), p.y}, true);
+        const climate::Place c = climate::at(p);
+        const glm::vec3 at(p.x, up(p.x, p.y) - 0.06f, p.y);
+        const float r = random(0, 1), size = random(0.7f, 1.35f);
+        ++n;
+        if (c.snow > 0.12f || p.x > 342) {
+            if (r < 0.35f + 0.4f * c.snow) addPine(d, at, size * 1.35f);
+            else if (r < 0.80f) addBush(d, at, size, glm::mix(glm::vec3(0.12f, 0.19f, 0.06f), glm::vec3(0.16f, 0.14f, 0.08f), c.snow));
+            else rock(p, size, glm::vec3(0.8f));
+        } else if (p.y > 118) {
+            if (p.y < 141 && r < 0.45f) addPalm(d, at, size * 1.15f, n);
+            else if (r < 0.75f) addBush(d, at, size * 0.8f, {0.24f, 0.27f, 0.11f});
+            else rock(p, size * 0.8f, {0.9f, 0.82f, 0.68f});
+        } else if (r < 0.75f * c.sand * c.sand) addCactus(d, at, size, n);
+        else if (r < 0.62f + 0.2f * c.sand) addBush(d, at, size, glm::mix(glm::vec3(0.13f, 0.20f, 0.06f), glm::vec3(0.30f, 0.25f, 0.11f), std::min(1.0f, c.sand * 1.4f)));
+        else if (r < 0.90f && c.sand < 0.45f) addTree(d, at, size * 1.1f, n);
+        else rock(p, size * 1.2f, glm::mix(glm::vec3(0.85f), glm::vec3(1.05f, 0.62f, 0.42f), c.sand));
+    }
+    // What people left on the beach.
+    d.site("Beach", {10, 0, 146}, true);
+    const glm::vec3 stripes[] = {{0.70f, 0.10f, 0.05f}, {0.08f, 0.30f, 0.50f}, {0.78f, 0.55f, 0.08f}, {0.10f, 0.42f, 0.25f}};
+    for (int i = 0; i < 11; ++i) {
+        const float x = -52 + 13.0f * f(i) + 3.0f * f(i * 5 % 3), z = 147.5f + 1.2f * f(i * 7 % 4);
+        addParasol(d, {x, up(x, z) - 0.05f, z}, stripes[i % 4]);
+        ObjectDesc o;
+        o.name = "Deck chair";
+        o.size = {0.62f, 0.30f, 1.8f};
+        o.mat = M::Wood;
+        o.fill = 0.2f;
+        o.surface = kPaint;
+        o.tint = {0.85f, 0.80f, 0.70f};
+        o.at.pos = {x + 1.1f, up(x + 1.1f, z + 0.3f) + 0.18f, z + 0.3f};
+        physics_.add(o);
+    }
+    d.site("Boats", {40, 0, 170}, true);
+    addCar(d, {30, -1.9f, 172}, false, {0.10f, 0.32f, 0.50f}, VehicleKind::Boat);
+    addCar(d, {-14, -1.9f, 176}, false, {0.75f, 0.45f, 0.04f}, VehicleKind::Boat);
 }
 
 // ---------------------------------------------------------------- the lift

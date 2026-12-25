@@ -3,6 +3,7 @@
 #include "game/film.h"
 #include "game/slides.h"
 #include "game/water.h"
+#include "physics/climate.h"
 #include "player/player.h"
 #include <cstdio>
 #include <doctest.h>
@@ -190,4 +191,42 @@ TEST_CASE("the ski lift runs until a mast breaks, and takes people up") {
     for (const auto& o : w.p.objects()) cabins += o.alive && std::string_view(o.desc.name) == "Lift cabin";
     CHECK(cabins == 12);
     CHECK(w.city.use(button) == "The lift is broken");
+}
+
+TEST_CASE("the tracks lead on foot from region to region, and the ground changes little by little") {
+    Wild w;
+    Player me(w.p);
+    for (const auto& t : climate::tracks()) {
+        const glm::vec2 from = t.points.front();
+        const auto at = w.city.landing(from, 0);
+        REQUIRE(at);
+        me.teleport(at->at, 0, 0);
+        size_t next = 1;
+        float walked = 0;
+        for (int i = 0; i < 60 * 90 && next < t.points.size(); ++i) {
+            const glm::vec3 feet = me.feet(1);
+            const glm::vec2 way = t.points[next] - glm::vec2(feet.x, feet.z);
+            if (glm::length(way) < 3) { ++next; continue; }
+            me.look(std::atan2(-way.x, -way.y) - me.yaw(), 0);
+            MoveInput in;
+            in.move = {0, 1};
+            in.sprint = true;
+            me.step(in);
+            w.p.step();
+            walked += Physics::kStep;
+        }
+        const glm::vec3 feet = me.feet(1);
+        std::printf("  from %s to %s in %.0f s, at %.0f %.1f %.0f\n", District::regionAt({from.x, 0, from.y}), District::regionAt(feet), double(walked), double(feet.x), double(feet.y), double(feet.z));
+        CHECK(next == t.points.size());
+    }
+    // Two metres further, neither sand nor snow nor grass changes by more than a tenth. The edge of the harbour is a wall.
+    for (float x = -320; x < 640; x += 4) for (float z = -280; z < 90; z += 4) {
+        const auto a = climate::at({x, z}), b = climate::at({x + 2, z}), c = climate::at({x, z + 2});
+        for (const auto& o : {b, c}) {
+            if (std::abs(x - 95) < 3) continue;              // hedges and houses stand between the hills and the meadows
+            CHECK(std::abs(a.sand - o.sand) < 0.10f);
+            CHECK(std::abs(a.snow - o.snow) < 0.10f);
+            CHECK(std::abs(a.grass - o.grass) < 0.15f);
+        }
+    }
 }

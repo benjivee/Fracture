@@ -1,4 +1,5 @@
 #include "game/weather.h"
+#include "physics/climate.h"
 #include <algorithm>
 #include <cmath>
 
@@ -23,6 +24,19 @@ void Weather::set(WeatherKind k, bool atOnce) {
     left_ = 110 + 90 * random();
     next_ = 3 + 5 * random();
     if (atOnce) now_ = aim(k);
+}
+
+Weather::State Weather::here(glm::vec3 at) const {
+    State s = now_;
+    const float cold = climate::cold(at), dust = climate::dust(at), falls = std::max(s.rain, s.snow);
+    // The mountain makes its own snow, a few flakes even on a clear day.
+    s.snow = glm::mix(s.snow, std::max(falls, 0.10f), cold);
+    s.rain *= 1 - glm::smoothstep(0.35f, 0.65f, cold);
+    if (s.rain > 0.02f && s.snow <= s.rain) s.snow = std::min(s.snow, s.rain * 0.5f);
+    s.rain *= 1 - 0.8f * dust;
+    s.snow *= 1 - 0.8f * dust;
+    s.fog += 0.10f * cold * s.cover;
+    return s;
 }
 
 void Weather::clear() {

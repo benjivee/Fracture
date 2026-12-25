@@ -153,9 +153,11 @@ ObjectId Destruction::part(ObjectDesc d, bool anchored) {
 bool Destruction::join(ObjectId ia, ObjectId ib, const Grip& g, float reach) {
     const Object *a = physics_.get(ia), *b = physics_.get(ib);
     if (!a || !b || partOf(ia) < 0 || partOf(ib) < 0) return false;
-    // Both boxes must be square to each other. Work in the frame of a.
+    // Work in the frame of a. When b is not square to it, the box around b counts.
     const glm::quat inv = glm::inverse(a->curr.rot);
-    const glm::vec3 d = inv * (b->curr.pos - a->curr.pos), ha = a->desc.size * 0.5f, hb = glm::abs(inv * b->curr.rot * (b->desc.size * 0.5f));
+    const glm::vec3 d = inv * (b->curr.pos - a->curr.pos), ha = a->desc.size * 0.5f;
+    const glm::mat3 turn = glm::mat3_cast(inv * b->curr.rot);
+    const glm::vec3 hb = (glm::abs(turn[0]) * b->desc.size.x + glm::abs(turn[1]) * b->desc.size.y + glm::abs(turn[2]) * b->desc.size.z) * 0.5f;
     int axis = -1;
     for (int k = 0; k < 3; ++k) if (std::abs(std::abs(d[k]) - ha[k] - hb[k]) <= reach) axis = k;
     if (axis < 0) return false;
@@ -353,11 +355,21 @@ bool Destruction::repair(int s, glm::vec3 at, float reach) {
             if (!ok && held) pick = static_cast<int>(i);
         }
     if (pick < 0) return false;
+    bool renew = !whole(pick);
+    if (!renew) {
+        physics_.get(plans_[size_t(pick)].live)->damage = 0;
+        if (joint >= 0) {
+            const PlanJoint q = planJoints_[size_t(joint)];
+            if (!join(plans_[size_t(q.a)].live, plans_[size_t(q.b)].live, q.g, q.reach)) {
+                // One of the two has slipped out of its place. Without a new one there, this would go on forever.
+                auto off = [&](int i) { return glm::distance(physics_.get(plans_[size_t(i)].live)->curr.pos, plans_[size_t(i)].desc.at.pos); };
+                pick = off(q.a) > off(q.b) ? q.a : q.b;
+                renew = true;
+            }
+        }
+    }
     const PlanPart k = plans_[size_t(pick)];
-    if (whole(pick)) {
-        physics_.get(k.live)->damage = 0;
-        if (joint >= 0) { const PlanJoint q = planJoints_[size_t(joint)]; join(plans_[size_t(q.a)].live, plans_[size_t(q.b)].live, q.g, q.reach); }
-    } else {
+    if (renew) {
         std::vector<ObjectId> old;
         for (const Part& p : parts_) if (p.object != kNoObject && p.plan == pick) old.push_back(p.object);
         for (ObjectId id : old) remove(id);
