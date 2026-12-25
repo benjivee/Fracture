@@ -65,7 +65,7 @@ void District::harbour() {
     const float slope = std::atan2(9.0f, 40.0f), run = std::sqrt(9.0f * 9 + 40 * 40);
     fixed("Slipway", {104, -4.5f - 0.5f * std::cos(slope), 174 - 0.5f * std::sin(slope)}, {8, 1, run}, M::Concrete, -1, glm::vec3(0.70f), glm::angleAxis(slope, glm::vec3(1, 0, 0)));
     for (float x : {100.0f, 108.0f}) fixed("Slipway", {x, -4.0f, 178}, {0.5f, 10, 24}, M::Concrete, -1, glm::vec3(0.62f));
-    sea({-500, kQuay - 12}, {1000, 900}, kSea);
+    sea({-900, kQuay - 12}, {1400, 1300}, kSea);
     pools_.push_back({{kWest, 154}, {kEast, 292}, kSea});
     for (int i = 0; i < 22; ++i) {                           // bollards and old tyres along the edge
         const float x = 112 + 10.4f * f(i);
@@ -186,7 +186,7 @@ void District::valley() {
     auto hedge = [&](glm::vec3 at, glm::vec3 size) { fixed("Hedge", at, size, M::Stone, static_cast<int>(Surface::Fabric), {0.09f, 0.19f, 0.05f}); };
     hedge({(kWest + kEast) * 0.5f, 1.4f, kNorth}, {kEast - kWest + 2, 2.8f, 1.6f});
     for (float x : {kWest, kEast}) hedge({x, 0, -185}, {1.6f, 5.6f, 210});
-    const struct { float x, z, wide, tall; } hills[] = {{90, -360, 170, 60}, {200, -380, 210, 84}, {310, -365, 190, 66}, {400, -330, 160, 58}, {20, -290, 150, 52}, {430, -230, 140, 46}, {10, -190, 130, 40}, {420, -150, 90, 30}, {24, -125, 90, 26}};
+    const struct { float x, z, wide, tall; } hills[] = {{90, -360, 170, 60}, {200, -380, 210, 84}, {310, -365, 190, 66}, {430, -362, 170, 58}, {20, -290, 150, 52}, {10, -190, 130, 40}, {24, -125, 90, 26}};
     for (const auto& h : hills) {
         DrawItem o;
         o.mesh = MeshId::Sphere;
@@ -276,7 +276,7 @@ const std::vector<glm::vec3>& District::finds() {
 
 const char* District::regionAt(glm::vec3 p) {
     if (p.x < kDistrictHi.x) return "Industrial District";
-    return p.z > kCityHi.y ? "Harbor Bay" : p.z < kCityLo.y ? "Green Valley" : "Metro City";
+    return p.z > kCityHi.y ? "Harbor Bay" : p.z < kCityLo.y ? (p.x > 342 ? "Military Base" : "Green Valley") : "Metro City";
 }
 
 void District::stepRegions() {
@@ -299,6 +299,21 @@ void District::stepRegions() {
             }
         }
     }
+    if (radar_.axle != kNoObject) {
+        if (destruction_.isStanding(radar_.axle)) radar_.turn = std::fmod(radar_.turn + 0.9f * dt, 6.2831853f);
+        else {
+            ObjectDesc o;
+            o.name = "Radar dish";
+            o.size = {6.0f, 2.2f, 0.30f};
+            o.mat = M::Steel;
+            o.fill = 0.12f;
+            o.surface = kPaint;
+            o.tint = {0.62f, 0.64f, 0.60f};
+            o.at = {(physics_.get(radar_.axle) ? physics_.get(radar_.axle)->curr.pos : radar_.at) + glm::vec3(0, 2.0f, 0), glm::angleAxis(radar_.turn, glm::vec3(0, 1, 0))};
+            radar_.axle = kNoObject;
+            physics_.add(o);
+        }
+    }
     // Four holes below the water line and the freighter goes down.
     if (++tick_ % 20 == 0 && ship_.site >= 0 && !ship_.hull.empty()) {
         int holes = 0;
@@ -308,6 +323,7 @@ void District::stepRegions() {
 }
 
 void District::moving(std::vector<DrawItem>& out) const {
+    drawRadar(out);
     if (mill_.axle == kNoObject || !physics_.get(mill_.axle)) return;
     const glm::vec3 hub = physics_.objects()[mill_.axle].curr.pos - glm::vec3(0, 0, 0.55f);
     for (int i = 0; i < 4; ++i) {

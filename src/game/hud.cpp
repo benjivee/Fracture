@@ -145,7 +145,7 @@ void App::drawHud(float) {
 
     if (!menu_ && garage_->driven()) {
         drawDriving();
-        if (sz.x > 760) keyList("E  get out\nC  camera\nT  slow motion\nR  put upright\nM  map\nTab  menu", 24);
+        if (sz.x > 760) keyList(garage_->driven()->model->fly != VehicleModel::Fly::No ? "E  get out\nC  camera\nT  slow motion\nY  replay\nM  map\nTab  menu" : garage_->driven()->model->crane ? "E  get out\nC  camera\nT  slow motion\nR  cable\nM  map\nTab  menu" : "E  get out\nC  camera\nT  slow motion\nR  put upright\nM  map\nTab  menu", 24);
         if (sz.x > 760 && sz.y > 420 && user_.showMap) drawMap();
         if (slow_) centred(d, font_, 16, {mid.x, 24.0f}, col(kAccent), "SLOW MOTION");
     } else if (!menu_) {
@@ -303,7 +303,9 @@ void App::drawPicker() {
         ImGui::TextColored(kQuiet, "Vehicles: get in a new one");
         for (int i = 0; i < static_cast<int>(VehicleKind::Count); ++i) {
             if (i % 3) ImGui::SameLine(0, 8);
-            if (choice(vehicleModel(static_cast<VehicleKind>(i)).name, false, {w, 0})) { setMenu(false); bring(static_cast<VehicleKind>(i)); }
+            const char* name = vehicleModel(static_cast<VehicleKind>(i)).name;
+            if (static_cast<VehicleKind>(i) == VehicleKind::Crane) name = "Crane";   // the full name is wider than the button
+            if (choice(name, false, {w, 0})) { setMenu(false); bring(static_cast<VehicleKind>(i)); }
         }
         ImGui::EndGroup();
         bottom = std::max(bottom, ImGui::GetCursorPosY());
@@ -373,7 +375,7 @@ void App::drawMenu() {
     ImGui::PopStyleVar();
     ImGui::Dummy({0, 2});
     ImGui::Separator();
-    ImGui::BeginChild("page", {0, -150});
+    ImGui::BeginChild("page", {0, -192});
     const float full = ImGui::GetContentRegionAvail().x - kGutter;
 
     if (work_.active() && page_ != Page::Graphics && page_ != Page::Controls) {
@@ -549,7 +551,7 @@ void App::drawMenu() {
     } else {
         title("CONTROLS");
         const std::pair<const char*, const char*> keys[] = {
-            {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"V", "Crouch, dive"}, {"Space", "Jump"},
+            {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"Ctrl or V", "Crouch, dive (tap Ctrl)"}, {"Space", "Jump"},
             {"C", "Camera: eyes, behind, front"}, {"E", "Pick up, drop, press a button, get in and out"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, vehicles, recording, challenges"}, {"Scroll", "Next tool of the set, or distance"},
             {"1 to 6", "A set of tools. Again: the next one"}, {"R", "Set off charges, boosters, winches. Turn a piece"}, {"Hold R + look", "Rotate what you hold"}, {"Z", "Spawn"}, {"X", "Delete an object or a part"},
             {"While driving", "W A S D, Shift boost, Space brake, R upright"}, {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the challenge again"}, {"H", "Show or hide FPS"}, {"M", "Map: click a place to go there"}, {"Tab or Esc", "Menu"}};
@@ -577,6 +579,7 @@ void App::drawMenu() {
     if (choice("Continue", true, {half, 0})) setMenu(false);
     ImGui::SameLine(0, 8);
     if (choice(web::isFullscreen() ? "Leave full screen" : "Full screen", false, {half, 0})) web::fullscreen(!web::isFullscreen());
+    if (choice(work_.active() ? "Leave the challenge, go to the home page" : "Exit free play, go to the home page", false, {ImGui::GetContentRegionAvail().x, 0})) goHome();
     ImGui::End();
 }
 } // namespace fr

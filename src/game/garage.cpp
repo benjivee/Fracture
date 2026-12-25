@@ -77,6 +77,58 @@ std::vector<VehicleModel> makeModels() {
         {"Truck light", {2.815f, 1.50f, -0.8f}, {0.03f, 0.16f, 0.30f}, M::Plastic, kLamp},
         {"Truck light", {2.815f, 1.50f, 0.8f}, {0.03f, 0.16f, 0.30f}, M::Plastic, kLamp}},
         axles({2.10f, 0.85f, -0.95f, -2.20f}, 0.88f, 0.48f, 0.34f, 0.5f), {0.20f, 0.21f, 0.13f}, 19, 7, 1.2f, 2.5e6f, 60, {3.0f, 1.45f, 0}, {1.15f, 1.10f}, {2.60f, 2.55f, 0}, 9.0f, 3.6f, false, true});
+    const glm::vec3 olive(0.16f, 0.18f, 0.10f), grey(0.34f, 0.37f, 0.40f), pale(0.55f, 0.58f, 0.60f);
+    using Fly = VehicleModel::Fly;
+    {
+        VehicleModel v{"Wrecking crane", "Swings a five tonne ball. Click gives it a push", {
+            {"Wrecking crane", {0, 0.90f, 0}, {5.0f, 0.80f, 2.00f}, M::Steel, kDark, 0.75f, true},
+            {"Track guard", {0, 1.13f, -1.30f}, {5.2f, 0.10f, 0.60f}, M::Steel, kPaint, 0.4f},
+            {"Track guard", {0, 1.13f, 1.30f}, {5.2f, 0.10f, 0.60f}, M::Steel, kPaint, 0.4f},
+            {"Turntable", {0, 1.45f, 0}, {2.6f, 0.30f, 2.00f}, M::Steel, kDark, 0.6f, true}},
+            axles({2.0f, 0.7f, -0.7f, -2.0f}, 1.30f, 0.42f, 0.55f, 99), {0.80f, 0.42f, 0.03f}, 6, 4, 1.3f, 6e6f, 100, {2.6f, 1.1f, 0}, {1.6f, 0.6f}, {0.6f, 3.1f, -1.0f}, 17.0f, 6.5f, true};
+        v.crane = true;
+        v.mouth = {0, 1.60f, 0};
+        m.push_back(v);
+    }
+    {
+        VehicleModel v{"Tank", "Goes through walls, and the gun does the rest", {
+            {"Tank", {0, 0.95f, 0}, {6.4f, 0.80f, 2.10f}, M::Steel, kDark, 0.42f, true},
+            {"Track guard", {0, 1.25f, -1.45f}, {6.6f, 0.20f, 0.80f}, M::Steel, kPaint, 0.35f, true},
+            {"Track guard", {0, 1.25f, 1.45f}, {6.6f, 0.20f, 0.80f}, M::Steel, kPaint, 0.35f, true},
+            {"Tank hull", {-0.2f, 1.55f, 0}, {5.6f, 0.40f, 3.20f}, M::Steel, kPaint, 0.25f, true},
+            {"Tank nose", {3.40f, 0.95f, 0}, {0.40f, 0.60f, 2.10f}, M::Steel, kPaint, 0.4f, true},
+            {"Exhaust", {-3.25f, 1.00f, 0.6f}, {0.10f, 0.30f, 0.50f}, M::Steel, kDark, 0.4f}},
+            axles({2.35f, 1.2f, 0.05f, -1.1f, -2.35f}, 1.35f, 0.46f, 0.55f, 99), olive, 15, 7, 1.4f, 14e6f, 120, {3.6f, 1.10f, 0}, {1.75f, 0.75f}, {0.4f, 2.95f, 0}, 10.5f, 4.0f, true};
+        v.cannon = true;
+        v.mouth = {-0.2f, 2.15f, 0};
+        m.push_back(v);
+    }
+    {
+        VehicleModel v{"Helicopter", "Space up, Shift down. Click fires rockets", {
+            {"Helicopter", {-0.2f, 0.80f, 0}, {3.6f, 0.40f, 1.60f}, M::Steel, kDark, 0.09f, true},
+            {"Cabin", {-1.0f, 1.65f, 0}, {2.0f, 1.30f, 1.70f}, M::Steel, kPaint, 0.022f},
+            {"Cockpit", {0.85f, 1.60f, 0}, {1.70f, 1.20f, 1.50f}, M::Glass, kGlass, 0.04f},
+            {"Nose", {1.90f, 0.85f, 0}, {0.60f, 0.40f, 1.20f}, M::Steel, kPaint, 0.05f},
+            {"Engine", {-1.0f, 2.52f, 0}, {1.90f, 0.44f, 1.10f}, M::Steel, kPaint, 0.08f},
+            {"Tail boom", {-4.50f, 1.85f, 0}, {5.0f, 0.50f, 0.50f}, M::Steel, kPaint, 0.05f, false, 0, true},
+            {"Tail fin", {-6.60f, 2.80f, 0}, {0.80f, 1.40f, 0.12f}, M::Steel, kPaint, 0.10f},
+            {"Tail wing", {-5.60f, 1.85f, 0.75f}, {0.60f, 0.08f, 1.00f}, M::Steel, kPaint, 0.2f},
+            {"Tail wing", {-5.60f, 1.85f, -0.75f}, {0.60f, 0.08f, 1.00f}, M::Steel, kPaint, 0.2f},
+            {"Strut", {0.9f, 0.35f, -0.72f}, {0.10f, 0.50f, 0.10f}, M::Steel, kDark, 0.5f, true},
+            {"Strut", {0.9f, 0.35f, 0.72f}, {0.10f, 0.50f, 0.10f}, M::Steel, kDark, 0.5f, true},
+            {"Strut", {-1.3f, 0.35f, -0.72f}, {0.10f, 0.50f, 0.10f}, M::Steel, kDark, 0.5f, true},
+            {"Strut", {-1.3f, 0.35f, 0.72f}, {0.10f, 0.50f, 0.10f}, M::Steel, kDark, 0.5f, true},
+            {"Skid", {-0.1f, 0.05f, -0.72f}, {3.8f, 0.10f, 0.14f}, M::Steel, kDark, 0.5f, true},
+            {"Skid", {-0.1f, 0.05f, 0.72f}, {3.8f, 0.10f, 0.14f}, M::Steel, kDark, 0.5f, true},
+            {"Rocket pod", {-0.6f, 1.45f, -1.10f}, {1.40f, 0.44f, 0.50f}, M::Steel, kDark, 0.10f},
+            {"Rocket pod", {-0.6f, 1.45f, 1.10f}, {1.40f, 0.44f, 0.50f}, M::Steel, kDark, 0.10f}},
+            {}, olive, 34, 9, 1.0f, 900e3f, 40, {2.2f, 1.40f, 0}, {0.95f, 0.80f}, {1.0f, 1.85f, 0}, 11.5f, 4.2f};
+        v.rockets = true;
+        v.fly = Fly::Rotor;
+        v.turn = 1.5f;
+        v.mouth = {-1.0f, 2.95f, 0};                         // the hub of the rotor
+        m.push_back(v);
+    }
     // These stand in front of the buildings they belong to.
     const glm::vec3 white(0.84f, 0.84f, 0.82f), red(0.62f, 0.04f, 0.03f), blue(0.05f, 0.14f, 0.40f), yellow(0.80f, 0.50f, 0.04f), flash(0.08f, 0.25f, 0.95f);
     m.push_back({"Police car", "Faster than the other cars", {
@@ -139,6 +191,66 @@ std::vector<VehicleModel> makeModels() {
         {"Boat roof", {0.4f, 2.24f, 0}, {1.90f, 0.08f, 1.70f}, M::Wood, {0.95f, 0.92f, 0.85f}},
         {"Boat engine", {-2.55f, 1.05f, 0}, {0.45f, 0.50f, 0.50f}, M::Steel, kDark, 0.25f}},
         {}, {0.10f, 0.32f, 0.50f}, 17, 5, 1.0f, 500e3f, 30, {3.60f, 0.70f, 0}, {1.10f, 0.50f}, {0.4f, 2.0f, 0}, 9.0f, 3.2f, false, false, true});
+    // The planes of the military base. Wings are three steps wide, each a little further back.
+    auto wings = [&](std::vector<VehicleModel::Piece>& p, float x, float y, float body, std::initializer_list<glm::vec3> steps, float fill) {      // steps: chord, thickness, width
+        for (float side : {-1.0f, 1.0f}) {
+            float z = body, back = x;
+            for (glm::vec3 s : steps) {
+                p.push_back({"Wing", {back - s.x * 0.5f, y, side * (z + s.z * 0.5f)}, s, M::Steel, kPaint, fill, z == body});
+                z += s.z;
+                back -= s.z * 0.45f;
+            }
+        }
+    };
+    {
+        std::vector<VehicleModel::Piece> p{
+            {"Bomber", {0, 2.30f, 0}, {11.0f, 1.90f, 1.90f}, M::Steel, kPaint, 0.030f, true, 0, true},
+            {"Bomber front", {6.75f, 2.30f, 0}, {2.5f, 1.70f, 1.70f}, M::Steel, kPaint, 0.025f, false, 0, true},
+            {"Bomber nose", {8.55f, 2.20f, 0}, {1.1f, 1.10f, 1.10f}, M::Steel, kDark, 0.03f, false, 0, true},
+            {"Cockpit", {6.6f, 3.35f, 0}, {1.5f, 0.40f, 1.00f}, M::Glass, kGlass, 0.06f},
+            {"Bomber tail", {-7.50f, 2.45f, 0}, {4.0f, 1.30f, 1.30f}, M::Steel, kPaint, 0.025f, false, 0, true},
+            {"Tail fin", {-8.30f, 4.50f, 0}, {2.2f, 2.80f, 0.16f}, M::Steel, kPaint, 0.06f},
+            {"Tail wing", {-8.50f, 2.45f, 2.00f}, {1.6f, 0.14f, 2.70f}, M::Steel, kPaint, 0.08f},
+            {"Tail wing", {-8.50f, 2.45f, -2.00f}, {1.6f, 0.14f, 2.70f}, M::Steel, kPaint, 0.08f}};
+        wings(p, 3.4f, 2.45f, 0.95f, {{4.2f, 0.36f, 3.6f}, {3.0f, 0.28f, 3.6f}, {2.0f, 0.20f, 3.4f}}, 0.05f);
+        for (float side : {-1.0f, 1.0f}) {
+            p.push_back({"Jet engine", {1.7f, 1.79f, side * 3.0f}, {3.0f, 0.96f, 0.96f}, M::Steel, kDark, 0.05f, false, 0, true});
+            p.push_back({"Jet engine", {0.2f, 1.86f, side * 6.4f}, {2.6f, 0.90f, 0.90f}, M::Steel, kDark, 0.05f, false, 0, true});
+        }
+        std::vector<VehicleModel::Wheel> w{{{6.6f, 0.45f, -0.3f}, 0.45f, 0.26f, true}, {{6.6f, 0.45f, 0.3f}, 0.45f, 0.26f, true}};
+        for (float x : {-1.6f, -3.1f}) for (float z : {-1.7f, 1.7f}) w.push_back({{x, 0.52f, z}, 0.52f, 0.36f, false});
+        VehicleModel v{"Bomber", "Click drops a nuclear bomb", p, w, {0.13f, 0.15f, 0.17f}, 58, 10, 1.2f, 3.5e6f, 140, {9.1f, 2.3f, 0}, {1.0f, 1.0f}, {7.6f, 3.1f, 0}, 25.0f, 8.0f};
+        v.nukes = true;
+        v.fly = Fly::Wings;
+        v.lift = 25;
+        v.turn = 0.55f;
+        v.mouth = {0.5f, 0.80f, 0};
+        m.push_back(v);
+    }
+    {
+        std::vector<VehicleModel::Piece> p{
+            {"Fighter jet", {-0.5f, 1.70f, 0}, {7.0f, 1.10f, 1.10f}, M::Steel, kPaint, 0.055f, true},
+            {"Jet front", {4.1f, 1.70f, 0}, {2.2f, 0.90f, 0.90f}, M::Steel, kPaint, 0.05f, false, 0, true},
+            {"Jet nose", {5.9f, 1.65f, 0}, {1.4f, 0.50f, 0.50f}, M::Steel, kDark, 0.06f, false, 0, true},
+            {"Canopy", {2.0f, 2.49f, 0}, {1.9f, 0.48f, 0.70f}, M::Glass, kGlass, 0.06f},
+            {"Air intake", {1.2f, 1.60f, 0.80f}, {2.8f, 0.80f, 0.50f}, M::Steel, kPaint, 0.05f},
+            {"Air intake", {1.2f, 1.60f, -0.80f}, {2.8f, 0.80f, 0.50f}, M::Steel, kPaint, 0.05f},
+            {"Tail fin", {-3.4f, 2.95f, 0.48f}, {1.5f, 1.40f, 0.10f}, M::Steel, kPaint, 0.09f},
+            {"Tail fin", {-3.4f, 2.95f, -0.48f}, {1.5f, 1.40f, 0.10f}, M::Steel, kPaint, 0.09f},
+            {"Tail wing", {-3.5f, 1.70f, 1.30f}, {1.2f, 0.10f, 1.50f}, M::Steel, kPaint, 0.10f},
+            {"Tail wing", {-3.5f, 1.70f, -1.30f}, {1.2f, 0.10f, 1.50f}, M::Steel, kPaint, 0.10f},
+            {"Nozzle", {-4.35f, 1.70f, 0}, {0.70f, 0.90f, 0.90f}, M::Steel, kDark, 0.05f, false, 0, true}};
+        wings(p, 0.0f, 1.75f, 0.55f, {{2.8f, 0.16f, 1.6f}, {1.8f, 0.12f, 1.5f}}, 0.07f);
+        std::vector<VehicleModel::Wheel> w{{{3.6f, 0.34f, 0}, 0.34f, 0.22f, true}, {{-1.2f, 0.40f, -1.1f}, 0.40f, 0.28f, false}, {{-1.2f, 0.40f, 1.1f}, 0.40f, 0.28f, false}};
+        VehicleModel v{"Fighter jet", "Click fires rockets. R drops a nuclear bomb", p, w, grey, 88, 16, 1.2f, 1.6e6f, 50, {6.6f, 1.7f, 0}, {0.8f, 0.8f}, {2.3f, 2.60f, 0}, 14.5f, 4.6f};
+        v.rockets = v.nukes = true;
+        v.fly = Fly::Wings;
+        v.lift = 30;
+        v.turn = 1.05f;
+        v.mouth = {0.5f, 0.75f, 0};
+        m.push_back(v);
+    }
+    (void)pale;
     return m;
 }
 const std::vector<VehicleModel>& models() { static const auto m = makeModels(); return m; }
@@ -154,8 +266,15 @@ ObjectDesc describe(const Piece& p, glm::vec3 paint) {
     o.tint = p.tint.x < 0 ? paint : p.tint;
     o.fill = p.fill;
     o.buoy = p.buoy;
+    if (p.round) {
+        o.shape = ShapeKind::Cylinder;
+        o.size = {p.size.y, p.size.x, p.size.z};
+        o.at.rot = glm::angleAxis(1.5707963f, glm::vec3(0, 0, 1));
+    }
     return o;
 }
+const glm::vec3 kBoom(9.0f, 11.5f, 0);                      // the tip of the crane's boom, seen from its turntable
+constexpr float kCables[] = {5.5f, 8.0f, 10.6f};
 glm::quat yawed(float a) { return glm::angleAxis(a, glm::vec3(0, 1, 0)); }
 } // namespace
 
@@ -182,15 +301,17 @@ void addCar(Destruction& d, glm::vec3 at, bool alongX, glm::vec3 paint, VehicleK
     }
 }
 
-bool Garage::spawn(VehicleKind kind, glm::vec3 at, float yaw) {
+bool Garage::spawn(VehicleKind kind, glm::vec3 at, float yaw, bool parked) {
     const VehicleModel& m = vehicleModel(kind);
     const glm::quat q = yawed(yaw);
     glm::vec3 lo(1e9f), hi(-1e9f);
     for (const Piece& p : m.pieces) { lo = glm::min(lo, p.at - p.size * 0.5f); hi = glm::max(hi, p.at + p.size * 0.5f); }
     for (const auto& [id, spot] : physics_.inside(at + q * ((lo + hi) * 0.5f), (hi - lo) * 0.5f, q, kNoObject))
         if (const Object& o = physics_.objects()[id]; !o.desc.dynamic || o.mass > 60) return false;   // it can stand on crumbs, not on much else
-    if (static_cast<int>(vehicles_.size()) >= kMaxSpawned) {                               // the oldest empty one makes room
-        const int old = driving_ == 0 ? 1 : 0;
+    int old = -1, many = 0;
+    for (int i = static_cast<int>(vehicles_.size()) - 1; i >= 0; --i) if (!vehicles_[static_cast<size_t>(i)].parked) { ++many; if (i != driving_) old = i; }
+    if (!parked && many >= kMaxSpawned && old >= 0) {                                      // the oldest empty one makes room
+        if (const ObjectId b = vehicles_[static_cast<size_t>(old)].ball; b != kNoObject) destruction_.remove(b);
         for (ObjectId id : physics_.bodyMembers(vehicles_[static_cast<size_t>(old)].frame)) destruction_.remove(id);
         vehicles_.erase(vehicles_.begin() + old);
         if (driving_ > old) --driving_;
@@ -199,7 +320,7 @@ bool Garage::spawn(VehicleKind kind, glm::vec3 at, float yaw) {
     std::vector<ObjectId> ids;
     for (const Piece& p : m.pieces) {
         ObjectDesc o = describe(p, m.paint);
-        o.at = {at + q * p.at, q};
+        o.at = {at + q * p.at, q * o.at.rot};
         if (p.tough) o.armour = m.armour;
         const ObjectId id = destruction_.part(o);
         if (id == kNoObject) return false;
@@ -209,7 +330,23 @@ bool Garage::spawn(VehicleKind kind, glm::vec3 at, float yaw) {
     Vehicle v;
     v.model = &m;
     v.frame = ids[0];
+    v.turn = glm::inverse(describe(m.pieces[0], m.paint).at.rot);
     v.wheels.resize(m.wheels.size());
+    v.parked = parked;
+    if (m.crane) {
+        v.cable = kCables[1];
+        ObjectDesc b;
+        b.name = "Wrecking ball";
+        b.shape = ShapeKind::Sphere;
+        b.size = glm::vec3(1.3f);
+        b.mat = M::Steel;
+        b.fill = 0.6f;                                       // about 5 tonnes
+        b.tint = glm::vec3(0.30f);
+        const glm::vec3 tip = at + q * (kBoom + glm::vec3(0, m.mouth.y, 0));
+        b.at.pos = tip - glm::vec3(0, v.cable + 0.65f, 0);
+        v.ball = physics_.add(b);
+        if (v.ball != kNoObject) physics_.tie(v.ball, tip, v.cable);
+    }
     vehicles_.push_back(v);
     for (ObjectId id : ids) destruction_.adopt(id);          // while they still stand apart
     return true;
@@ -302,11 +439,19 @@ void Garage::step() {
         Vehicle& v = vehicles_[i];
         const Object* o = physics_.get(v.frame);
         const bool on = static_cast<int>(i) == driving_, there = o && modelOf(*o) == v.model;
-        if (there && o->damage < o->desc.armour) { drive(v, on); ++i; continue; }
+        if (there && o->damage < o->desc.armour) {
+            if (v.model->fly == VehicleModel::Fly::Rotor) hover(v, on);
+            else if (v.model->fly == VehicleModel::Fly::Wings) glide(v, on);
+            else drive(v, on);
+            if (v.model->crane) swing(v, on);
+            ++i;
+            continue;
+        }
+        if (v.ball != kNoObject) physics_.untie(v.ball);
         if (there) {                                                                       // beaten up beyond what it can take
             const glm::vec3 at = o->curr.pos;
             destruction_.remove(v.frame);
-            destruction_.explode(at, 1.5f, true);
+            destruction_.explode(at, v.model->fly == VehicleModel::Fly::Wings ? 30.0f : v.model->fly == VehicleModel::Fly::Rotor ? 8.0f : 1.5f, true);
             if (on) wreck_ = at;
         } else if (on) wreck_ = o ? o->curr.pos : physics_.objects()[v.frame].curr.pos;
         vehicles_.erase(vehicles_.begin() + static_cast<long>(i));
@@ -345,7 +490,13 @@ void Garage::drive(Vehicle& v, bool on) {
     v.steer += std::clamp(-in.steer * most - v.steer, -3.0f * dt, 3.0f * dt);
     const float spin = m.tracks && !in.brake ? -in.steer * 1.2f * (in.gas < 0 ? -1.0f : 1.0f) : 0;       // radians a second, on the spot
     v.boosting = in.boost && in.gas > 0;
-    const float target = in.gas * (in.gas > 0 ? m.topSpeed * (v.boosting ? 1.45f : 1.0f) : m.topSpeed * 0.45f), power = m.pull * (v.boosting ? 2.0f : 1.0f);
+    if (m.cannon) {                                                                        // the turret turns to where the driver looks
+        const glm::vec3 to = glm::inverse(q) * in.look;
+        const float want = on ? std::atan2(-to.z, to.x) : v.aim, up2 = on ? std::asin(std::clamp(to.y, -1.0f, 1.0f)) : v.rise;
+        v.aim += std::clamp(std::remainder(want - v.aim, 6.2831853f), -2.6f * dt, 2.6f * dt);
+        v.rise += std::clamp(std::clamp(up2, -0.12f, 0.60f) - v.rise, -1.2f * dt, 1.2f * dt);
+    }
+    const float target = in.gas * (in.gas > 0 ? m.topSpeed * (v.boosting ? 1.45f : 1.0f) : m.fly == VehicleModel::Fly::Wings ? 4.0f : m.topSpeed * 0.45f), power = m.pull * (v.boosting ? 2.0f : 1.0f);
     constexpr float kRest = 0.12f, kReach = 0.35f;                                         // how far the springs give under its own weight, and where the rays start
     v.grounded = false;
     if (m.boat && deep > -0.5f && up.y > 0.3f) {                                           // the screw pushes, the keel keeps it from sliding sideways
@@ -442,5 +593,183 @@ void Garage::shove(const Vehicle& v) {
     const float push = physics_.bodyMass(v.frame) * 9.81f * (v.model->tracks ? 1.6f : 0.8f) * (v.boosting ? 1.5f : 1.0f);
     for (const auto& [id, at] : front(v, 1, 0.12f))
         if (destruction_.isStanding(id) && !destruction_.pull(id, ahead, push)) destruction_.hit(id, at, ahead, push * 0.04f, 1.0f);
+}
+
+// ---------------------------------------------------------------- in the air
+
+glm::vec3 Garage::velocity(const Vehicle& v) const {
+    const Object& o = physics_.objects()[v.frame];
+    return o.alive ? toGlm(const_cast<Physics&>(physics_).bodies().GetLinearVelocity(o.body)) : glm::vec3(0);
+}
+float Garage::height(const Vehicle& v) const {
+    const glm::vec3 at = place(v, {0, 0.3f, 0}, 1);
+    const auto h = physics_.probe(at, {0, -1, 0}, 300, v.frame);
+    return h ? h->distance - 0.3f : std::max(0.0f, at.y);    // beyond the map there is nothing to hit
+}
+
+void Garage::turnTo(Vehicle& v, glm::quat want, float quick) {
+    glm::quat d = want * glm::inverse(rotation(v, 1));
+    if (d.w < 0) d = -d;
+    glm::vec3 w = glm::vec3(d.x, d.y, d.z) * 2.0f * quick;
+    if (const float l = glm::length(w); l > 3.5f) w *= 3.5f / l;
+    physics_.bodies().SetAngularVelocity(physics_.objects()[v.frame].body, toJolt(w));
+}
+
+// It was given a speed in the last step. When it has lost much of that by now, it flew into something.
+bool Garage::crash(Vehicle& v) {
+    const float lost = glm::distance(velocity(v), v.going);
+    if (v.going == glm::vec3(0) || lost < 5) return false;
+    if (Object* o = physics_.get(v.frame)) o->damage += 0.5f * physics_.bodyMass(v.frame) * lost * lost * 0.6f;
+    v.stunned = 25;
+    v.going = glm::vec3(0);
+    return true;
+}
+
+void Garage::hover(Vehicle& v, bool on) {
+    constexpr float dt = Physics::kStep;
+    JPH::BodyInterface& bi = physics_.bodies();
+    const VehicleModel& m = *v.model;
+    const Object& o = physics_.objects()[v.frame];
+    if (!o.desc.dynamic) return;
+    v.power = std::clamp(v.power + (on ? 0.7f : -0.35f) * dt, 0.0f, 1.0f);
+    v.rotor = std::fmod(v.rotor + v.power * 24 * dt, 6.2831853f);
+    const bool drowned = water && water->depth(o.curr.pos) > 0.4f;
+    v.flooded = drowned;
+    v.grounded = physics_.probe(place(v, {0, 0.25f, 0}, 1), {0, -1, 0}, 0.45f, v.frame).has_value();
+    v.away = false;
+    if (on && !bi.IsActive(o.body)) bi.ActivateBody(o.body);
+    if (!bi.IsActive(o.body)) return;
+    if (crash(v) || v.stunned > 0) { --v.stunned; return; }
+    if (v.power < 0.75f || drowned || (v.grounded && !(on && input.brake))) { v.going = glm::vec3(0); v.bank = 0; return; }
+    const DriveInput in = on ? input : DriveInput{};
+    const glm::vec3 ahead = rotation(v, 1) * glm::vec3(1, 0, 0), now = velocity(v);
+    const float yaw = std::atan2(-ahead.z, ahead.x);
+    glm::vec3 want = yawed(yaw) * glm::vec3(in.gas * (in.gas > 0 ? m.topSpeed : 16.0f), 0, 0);
+    want.y = ((in.brake ? 1.0f : 0.0f) - (in.boost ? 1.0f : 0.0f)) * 11.0f;
+    if (!on) want.y = -9;                                    // nobody at the controls
+    if (in.boost && !in.brake) want.y = -std::clamp(1.0f + height(v) * 1.1f, 1.5f, 11.0f);             // slower and slower as the ground comes up
+    if (o.curr.pos.y > kCeiling) want.y = std::min(want.y, 0.0f);
+    if (o.curr.pos.x < kSkyLo.x || o.curr.pos.x > kSkyHi.x || o.curr.pos.z < kSkyLo.y || o.curr.pos.z > kSkyHi.y) {
+        v.away = true;
+        want += glm::normalize(glm::vec3((kSkyLo.x + kSkyHi.x) * 0.5f - o.curr.pos.x, 0, (kSkyLo.y + kSkyHi.y) * 0.5f - o.curr.pos.z)) * 45.0f;
+    }
+    glm::vec3 push = want - now;
+    if (const float l = glm::length(push), most = 13 * dt; l > most) push *= most / l;
+    v.going = now + push;
+    bi.SetLinearVelocity(o.body, toJolt(v.going + glm::vec3(0, physics_.settings().gravity * dt, 0)));  // the gravity of this step is made up for
+    // It leans into the way it speeds up, as real ones do.
+    const float fast = glm::dot(now, ahead);
+    const float dive = std::clamp(-0.006f * fast - 0.16f * in.gas, -0.42f, 0.30f), turn = -in.steer * m.turn;
+    v.bank += (in.steer * std::clamp(0.10f + std::abs(fast) * 0.014f, 0.0f, 0.5f) - v.bank) * 4 * dt;
+    v.cruise = yaw + turn * 0.16f;
+    turnTo(v, yawed(v.cruise) * glm::angleAxis(dive, glm::vec3(0, 0, 1)) * glm::angleAxis(v.bank, glm::vec3(1, 0, 0)), 6);
+    if (on && std::abs(fast) > 3) ram(v, fast);
+}
+
+// A plane rolls on its wheels like a car until it is fast enough. From then on it flies to where the driver looks.
+void Garage::glide(Vehicle& v, bool on) {
+    constexpr float dt = Physics::kStep;
+    JPH::BodyInterface& bi = physics_.bodies();
+    const VehicleModel& m = *v.model;
+    const Object& o = physics_.objects()[v.frame];
+    if (!o.desc.dynamic) return;
+    v.power = std::clamp(v.power + (on ? 0.8f : -0.5f) * dt, 0.0f, 1.0f);
+    v.away = false;
+    const glm::quat q = rotation(v, 1);
+    const glm::vec3 ahead = q * glm::vec3(1, 0, 0), now = velocity(v);
+    const float speed = glm::length(now), fast = glm::dot(now, ahead);
+    const bool flying = v.cruise > 0;
+    if (!flying) {
+        const DriveInput keep = input;
+        if (on) { input.brake = input.gas < 0 && fast > 1; input.boost = false; }            // Space and Shift are for the air
+        drive(v, on);
+        input = keep;
+        if (on && v.grounded && fast > m.lift && (input.look.y > 0.02f || input.brake || fast > m.lift * 1.35f)) { v.cruise = fast; v.going = glm::vec3(0); v.bank = 0; }
+        return;
+    }
+    if (!bi.IsActive(o.body)) { v.cruise = 0; return; }
+    if (crash(v) || v.stunned > 0) { if (--v.stunned <= 0 && glm::length(velocity(v)) < m.lift * 0.6f) v.cruise = 0; return; }
+    const DriveInput in = on ? input : DriveInput{};
+    const float room = height(v);
+    // Speed: W faster, S slower, and it keeps what it has.
+    const float slowest = m.lift * 0.86f;
+    v.cruise = std::clamp(v.cruise + (on ? in.gas * m.pull * 0.9f : -3.0f) * dt, on ? slowest : 8.0f, m.topSpeed);
+    glm::vec3 to = on ? in.look : glm::normalize(glm::vec3(ahead.x, -0.35f, ahead.z));
+    to.y = std::clamp(to.y + (in.brake ? 0.55f : 0.0f) - (in.boost ? 0.45f : 0.0f), -0.70f, 0.70f);
+    if (o.curr.pos.y > kCeiling) to.y = std::min(to.y, -0.05f);
+    if (o.curr.pos.x < kSkyLo.x || o.curr.pos.x > kSkyHi.x || o.curr.pos.z < kSkyLo.y || o.curr.pos.z > kSkyHi.y) {
+        v.away = true;
+        to = {(kSkyLo.x + kSkyHi.x) * 0.5f - o.curr.pos.x, 0, (kSkyLo.y + kSkyHi.y) * 0.5f - o.curr.pos.z};
+        to = glm::normalize(to) + glm::vec3(0, 0.05f, 0);
+    }
+    const bool slow = v.cruise < m.lift * 1.12f;
+    if (on && room < 14 && slow && to.y < 0) to.y = std::max(to.y, -0.05f - 0.012f * room);  // the last metres of a landing are gentle
+    to = glm::normalize(to);
+    // The nose comes round at a limited rate, and the wings lean into the turn.
+    const glm::vec3 dir = glm::length(now) > 1 ? glm::normalize(now) : ahead;
+    const float off = std::acos(std::clamp(glm::dot(dir, to), -1.0f, 1.0f)), rate = m.turn * std::min(1.0f, off * 3.0f);
+    glm::vec3 next = to;
+    if (off > rate * dt) {
+        glm::vec3 axis = glm::cross(dir, to);
+        axis = glm::length(axis) > 1e-4f ? glm::normalize(axis) : glm::vec3(0, 1, 0);
+        next = glm::angleAxis(rate * dt, axis) * dir;
+    }
+    const float side = std::remainder(std::atan2(-to.z, to.x) - std::atan2(-dir.z, dir.x), 6.2831853f);
+    v.bank += (std::clamp(-side * 1.8f, -0.95f, 0.95f) * std::min(1.0f, room / 12) - v.bank) * 2.5f * dt;
+    v.going = next * (speed + std::clamp(v.cruise - speed, -9 * dt, 9 * dt));
+    bi.SetLinearVelocity(o.body, toJolt(v.going + glm::vec3(0, physics_.settings().gravity * dt, 0)));
+    float climb = std::asin(std::clamp(next.y, -1.0f, 1.0f)) + (slow ? 0.07f : 0.0f);
+    if (room < 5 && climb < 0.03f) climb = 0.03f;            // the back wheels first
+    turnTo(v, yawed(std::atan2(-next.z, next.x)) * glm::angleAxis(climb, glm::vec3(0, 0, 1)) * glm::angleAxis(v.bank, glm::vec3(1, 0, 0)), 7);
+    v.grounded = false;
+    for (auto& w : v.wheels) { w.before = w.drop; w.drop = std::max(w.drop - 0.5f * dt, 0.0f); }
+    if (room < 0.25f && next.y < 0.02f && std::abs(v.bank) < 0.35f && slow) { v.cruise = 0; v.going = glm::vec3(0); return; }          // down
+    ram(v, glm::length(v.going));
+}
+
+// ---------------------------------------------------------------- the wrecking crane
+
+glm::vec3 Garage::boom() { return kBoom; }
+glm::vec3 Garage::boomTip(const Vehicle& v) const {
+    return place(v, v.model->mouth, 1) + rotation(v, 1) * yawed(v.aim) * kBoom;
+}
+float Garage::reel() {
+    if (driving_ < 0) return 0;
+    Vehicle& v = vehicles_[static_cast<size_t>(driving_)];
+    if (!v.model->crane) return 0;
+    int i = 0;
+    while (i < 3 && std::abs(kCables[i] - v.cable) > 0.1f) ++i;
+    v.cable = kCables[(i + 1) % 3];
+    if (Object* b = physics_.get(v.ball)) {
+        physics_.untie(v.ball);
+        const glm::vec3 tip = boomTip(v), way = glm::normalize(b->curr.pos - tip);
+        if (glm::distance(b->curr.pos, tip) > v.cable + 0.65f) {                           // wound in: the ball comes up at once, if nothing is in its way
+            const glm::vec3 to = tip + way * (v.cable + 0.65f);
+            physics_.bodies().SetPosition(b->body, toJolt(to), JPH::EActivation::Activate);
+            b->prev.pos = b->curr.pos = to;
+        }
+        physics_.tie(v.ball, tip, v.cable);
+        physics_.bodies().ActivateBody(b->body);
+    }
+    return v.cable;
+}
+void Garage::swing(Vehicle& v, bool on) {
+    constexpr float dt = Physics::kStep;
+    Object* b = physics_.get(v.ball);
+    if (!b) { v.ball = kNoObject; return; }
+    if (on) {
+        const glm::vec3 to = glm::inverse(rotation(v, 1)) * input.look;
+        if (std::hypot(to.x, to.z) > 0.2f) v.aim += std::clamp(std::remainder(std::atan2(-to.z, to.x) - v.aim, 6.2831853f), -0.85f * dt, 0.85f * dt);
+    }
+    const glm::vec3 tip = boomTip(v);
+    for (const Physics::Rope& r : physics_.ropes()) if (r.object == v.ball) { if (glm::distance(r.anchor, tip) > 0.004f) physics_.moveAnchor(v.ball, tip); break; }
+    if (on && input.swing) {
+        glm::vec3 way(input.look.x, 0, input.look.z);
+        way = glm::length(way) > 0.1f ? glm::normalize(way) : glm::vec3(1, 0, 0);
+        JPH::BodyInterface& bi = physics_.bodies();
+        bi.ActivateBody(b->body);
+        const float has = glm::dot(toGlm(bi.GetLinearVelocity(b->body)), way);
+        bi.AddLinearVelocity(b->body, toJolt(way * std::clamp(13.0f - has, 0.0f, 8.0f)));
+    }
 }
 } // namespace fr

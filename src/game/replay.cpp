@@ -160,13 +160,14 @@ void App::replay(float dt, const Input& in) {
 
     const Canvas page = beginPage(dt);
     drawReplay();
+    drawFlash(show_->tick().clouds, showCam_.pos);
     ImGui::Render();
     alpha_ = show_->share();
     items_.clear();
     dust_.clear();
     collect(items_, alpha_);
     const Recorder::Tick& t = show_->tick();
-    drawDisasters(items_, dust_, t.tornado, t.meteors, show_->at() / Recorder::kRate, showCam_.pos);
+    drawDisasters(items_, dust_, {t.tornado, t.meteors, t.nukes, t.clouds, t.scars}, show_->at() / Recorder::kRate, showCam_.pos);
     shown_.collect(items_, dust_, showCam_.pos);
     showGloom_ += ((t.tornado ? 1.0f : 0.0f) - showGloom_) * (1 - std::exp(-2 * dt));
     paint(showCam_, page, showGloom_);

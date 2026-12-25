@@ -56,6 +56,7 @@ void Destruction::clear() {
     hinges_.clear();
     parts_.clear(); freeParts_.clear(); joints_.clear(); freeJoints_.clear(); partOf_.clear();
     torn_.clear(); debris_.clear(); resting_.clear(); puffs_.clear(); squashed_.clear(); noises_.clear();
+    nuclear_.clear();
     sites_.assign(1, {}); plans_.clear(); planJoints_.clear(); fuses_.clear();
     turn_ = 0;
     rng_.seed(7);
@@ -1070,6 +1071,30 @@ void Destruction::explode(glm::vec3 at, float kg, bool fuel) {
     splitBodies();
 }
 
+void Destruction::blow(const std::vector<Blow>& all, glm::vec3 from) {
+    for (const Blow& b : all) {
+        const Object* o = physics_.get(b.id);
+        if (!o || (!o->desc.dynamic && !o->desc.structural)) continue;
+        const glm::vec3 at = o->curr.pos, dir = safeDir(at - from + glm::vec3(0, 3, 0));
+        if (b.gone && o->desc.armour <= 0) {
+            if (b.id % 7 == 0) puff(at, dir * 3.0f, 1.4f, 6, o->desc.mat);
+            if (o->desc.dynamic) physics_.bodies().ActivateBody(o->body);
+            remove(b.id);
+            continue;
+        }
+        // The big things are pushed less than the wide and light ones.
+        const glm::vec3 e = extentOf(*o);
+        const float face = std::max({e.x * e.y, e.y * e.z, e.x * e.z}), v = std::min(b.push, 900.0f * b.push * face / std::max(o->mass, 1.0f));
+        if (o->desc.dynamic && v > 0.4f) {
+            if (o->shared) physics_.bodies().AddImpulse(o->body, toJolt(dir * v * o->mass), toJolt(at));
+            else physics_.bodies().AddLinearVelocity(o->body, toJolt(dir * v));
+        }
+        take(b.id, b.energy * std::min(1.0f, face), nearestOn(*o, from), dir, std::min(14.0f, b.push));
+    }
+    release();
+    splitBodies();
+}
+
 bool Destruction::cut(ObjectId id, glm::vec3 at) {
     const Object* o = physics_.get(id);
     if (!o || (!o->desc.dynamic && !o->desc.structural)) return false;
@@ -1306,7 +1331,8 @@ void Destruction::blasts() {
         const glm::vec3 at = o->curr.pos;
         const float kg = o->desc.blast;
         remove(id);
-        explode(at, kg, true);
+        if (kg >= kNuclear) nuclear_.push_back(at);
+        else explode(at, kg, true);
     }
 }
 

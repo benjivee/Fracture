@@ -1,7 +1,7 @@
 // Inside the buildings with real key presses: the door, the stairs, charges planted upstairs, a lift.
 import {open,ready} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const {b,g}=await open(undefined,900,520); let bad=0;
-await ready(g); await g.evaluate(()=>localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n')); await g.reload(); await ready(g); await g.mouse.click(400,200); await wait(500);
+await ready(g); await g.evaluate(()=>localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n')); await g.reload(); await ready(g); await g.click('#go'); await wait(500);
 const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[]))), so=async()=>JSON.parse(await g.evaluate(()=>FractureSound.state()));
 const check=(n,ok,...x)=>{ console.log(ok?'ok  ':'FAIL',n,...x.map(v=>typeof v==='string'?v:JSON.stringify(v))); if(!ok) bad++; };
 const until=async(f,get=st,ms=25000)=>{ const t=Date.now(); let s; do { s=await get(); if(f(s)) return s; await wait(150);} while(Date.now()-t<ms); return s; };

@@ -30,12 +30,16 @@ public:
         std::vector<Physics::Rope> ropes;
         std::optional<Disasters::Tornado> tornado;
         std::vector<Disasters::Meteor> meteors;
+        std::vector<Disasters::Nuke> nukes;
+        std::vector<Disasters::Cloud> clouds;
+        std::vector<glm::vec3> scars;
         Walker walker;
         int lost = 0;                                        // parts of buildings that were not whole
         bool fresh = false;                                  // the world was built again: `made` is all of it
         size_t bytes() const {
             return sizeof(Tick) + 64 + poses.size() * sizeof(Pose) + made.size() * sizeof(made[0]) + cues.size() * sizeof(Cue) + (gone.size() + burning.size()) * sizeof(ObjectId)
-                 + ropes.size() * sizeof(Physics::Rope) + meteors.size() * sizeof(Disasters::Meteor) + own;
+                 + ropes.size() * sizeof(Physics::Rope) + meteors.size() * sizeof(Disasters::Meteor)
+                 + nukes.size() * sizeof(Disasters::Nuke) + clouds.size() * sizeof(Disasters::Cloud) + scars.size() * sizeof(glm::vec3) + own;
         }
         size_t own = 0;                                      // bytes of the list of vehicles, when this is the first to use it
     };

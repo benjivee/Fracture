@@ -1,8 +1,9 @@
-FRACTURE 0.19.0 - Everything open from the start
+FRACTURE 0.20.0 - The military base
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
-The other buttons there: pick a place on the map to start at, the challenges, and full screen.
+The other buttons there open the map, the challenges and full screen. The game only starts when you choose a place or a challenge; close them and you are back on the home page.
+To leave free play: Tab, "Exit free play, go to the home page". The world waits as you left it until you press Play again.
 Or open the file index.html in Chrome. It is the whole game and also works without internet.
 
 If it runs slowly: Tab, Graphics, Low, and move Sharpness down. Full screen is in the menu.
@@ -19,6 +20,20 @@ In a challenge the map only shows the way. Travelling belongs to free play.
 PAUSE
 The game stands still while the map, the Q screen, the menu (Tab) or the challenges are open, and goes on where it was when you close it.
 
+THE MILITARY BASE
+North-east of the city: M, Military base. Or drive north on the avenue past the school.
+A runway with two bombers and three fighter jets, helicopters, tanks, a wrecking crane, hangars, a control tower, a bomb store, barracks and more. All of it can be destroyed.
+Look at a plane, a helicopter, a tank or the crane and press E to get in. Q also has the tank, the helicopter and the crane, anywhere.
+Planes
+- W faster, S slower. Hold W along the runway, look up a little when it is fast enough, and it takes off.
+- It flies where you look. A and D turn too, Space goes up, Shift goes down.
+- Bomber: Click drops a nuclear bomb. Fighter jet: Click fires rockets, R drops the bomb. The ring on the ground shows where it will land. Be high up and keep going! The next one is ready a while later.
+- To land: slow down with S, come in low over the runway and hold S. Flying into a building wrecks both. At the edge of the map a plane turns back by itself.
+Helicopter: Space up, Shift down, W A S D along, it turns to where you look. Click fires rockets.
+Tank: W A S D drives, the turret follows your eyes, Click fires.
+Wrecking crane: drive with W A S D and swing the ball by turning. The arm follows your eyes, Click pushes the ball, R changes the length of the cable.
+The bombs in the bomb store are real too. Hit one hard, and run first.
+
 WEATHER
 Clear, cloudy, rain, storm, fog and snow. It changes by itself every two or three minutes.
 Tab, World: pick the weather you want, stop the changes, or make the wind up to five times as strong.
@@ -29,7 +44,7 @@ Tab, World: pick the weather you want, stop the changes, or make the wind up to 
 
 CAMERA
 C goes from your own eyes to behind you, then to the front looking back at you, and round again. It works in vehicles too.
-Crouch has moved from C to V. In the water V dives.
+In the water Ctrl or V dives.
 
 NEW REGIONS
 From the main street of the city, take one of the two avenues that go through the city wall. Or press M and click a place.
@@ -66,7 +81,8 @@ GOLDEN GEARS: 15 are hidden, five in each new region and five in the city and th
 
 CONTROLS (left hand on W A S D, right hand on the trackpad)
 W A S D ............ walk            Shift ... sprint
-Space .............. jump            V ....... crouch
+Space .............. jump            Ctrl .... crouch. Tap it, and tap again to stand up. V does it too, while you hold it.
+                     Careful: Ctrl held together with W is the browser's key for closing the page. While you play it asks first.
 Trackpad ........... look around. The arrow keys do it too.
 Click or F ......... use the tool in hand, throw what you hold
 J .................. challenges and awards (also at the top of Q)
@@ -84,7 +100,7 @@ T .................. slow motion     Hold G .. rebuild everything, or start the 
 Tab or Esc ......... menu            H ....... show FPS
 
 VEHICLES (free play)
-Look at a car and press E to get in, E again to get out. Q has a button for each of the five vehicles: you start in the seat.
+Look at a car and press E to get in, E again to get out. Q has a button for each of eight vehicles: you start in the seat.
 Four stand at the city gate: racer, ram truck, bulldozer, rocket truck.
 W A S D ............ drive           Shift ... more speed        Space ... brake
 Click or F ......... rockets (rocket truck)
@@ -114,6 +130,10 @@ Public buildings: hospital, school with a gym, police station, fire station, tra
 All of them can be knocked down and rebuilt. Police cars, ambulances, fire trucks and buses are parked there: press E to drive one.
 
 TRY THIS
+- Take a bomber over downtown, drop the bomb, and press C to look back at it.
+- Shoot one of the bombs in the bomb store with the rifle, from as far away as you can.
+- Swing the wrecking ball through the shops.
+- Land a helicopter on the roof of Meridian tower.
 - Take a boat out to the freighter, stick charges on its hull just below the water, get away and press B.
 - Push containers off the quay with the bulldozer and watch them float.
 - Blow up one tank of the fuel depot.

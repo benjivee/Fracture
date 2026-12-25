@@ -19,5 +19,5 @@ s=await until(s=>Math.hypot(s.replayCam[0]-walked[0],s.replayCam[2]-walked[1])<0
 await key('c'); for(let i=0;i<12;i++) await key('x',80); await wait(1200); await shot('rec-r1'); s=await st(); check('C circles what falls',s.replayView===0,s.replay);
 s=await until(s=>s.replay>=s.replayEnd,120000); check('it runs to its end, past the rebuild',s.replay>=s.replayEnd,s.replay/30); await shot('rec-r2');
 await key('b'); s=await st(); check('B goes on to the biggest collapse',s.showing===-1,s.showing); await wait(600); await shot('rec-r3'); await key('q'); s=await st(); check('Q leaves it',s.replay<0&&s.menu===0); a=s;
-await press(0); await wait(2500); await press(0); s=await st(); check('a second one is kept beside the first',s.tapes===2); await key('q'); await wait(400); await key('y'); s=await st(); check('Y shows the newest one first',s.showing===1,s.showing); await key('q');
+await press(0); await until(s=>s.tapeSeconds>1); await press(0); s=await st(); check('a second one is kept beside the first',s.tapes===2); await key('q'); await wait(400); await key('y'); s=await st(); check('Y shows the newest one first',s.showing===1,s.showing); await key('q');
 console.log(bad?bad+' failed':'all passed'); await b.close(); process.exit(bad?1:0);

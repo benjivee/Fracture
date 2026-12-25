@@ -1,7 +1,7 @@
 // Harbor Bay and Green Valley with real key presses: names, the sea, a boat, swimming, a golden gear.
 import {open,ready} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const {b,g}=await open(undefined,900,520); let bad=0;
-await ready(g); await g.evaluate(()=>localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n')); await g.reload(); await ready(g); await g.mouse.click(400,200); await wait(500);
+await ready(g); await g.evaluate(()=>localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n')); await g.reload(); await ready(g); await g.click('#go'); await wait(500);
 const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[]))), so=async()=>JSON.parse(await g.evaluate(()=>FractureSound.state()));
 const check=(n,ok,...x)=>{ console.log(ok?'ok  ':'FAIL',n,...x.map(v=>typeof v==='string'?v:JSON.stringify(v))); if(!ok) bad++; };
 const until=async(f,get=st,ms=25000)=>{ const t=Date.now(); let s; do { s=await get(); if(f(s)) return s; await wait(150);} while(Date.now()-t<ms); return s; };
@@ -22,5 +22,5 @@ check('off the boat the player swims',s.swimming===1||s.swimming===true,s.y); aw
 q=await until(s=>s.heard.Splash>0,so,5000); check('splash',q.heard.Splash>0);
 await g.keyboard.down('v'); s=await until(s=>s.y<-5,st,20000); await g.screenshot({path:'g3.png'}); await g.keyboard.up('v'); check('V dives',s.y<-5,s.y);
 await go('Lighthouse'); const m=(await st()).money; s=await walk(338.5,250,0.7); s=await until(s=>s.gears===1,st,4000); check('a golden gear by the lighthouse, with money',s.gears===1&&s.money===m+150,s.gears,s.money); await g.screenshot({path:'g4.png'});
-await g.reload(); await ready(g); await g.mouse.click(400,200); await wait(600); s=await st(); check('it is kept',s.gears===1,s.gears);
+await g.reload(); await ready(g); await g.click('#go'); await wait(600); s=await st(); check('it is kept',s.gears===1,s.gears);
 await b.close(); console.log(bad?bad+' failed':'all passed'); process.exit(bad?1:0);

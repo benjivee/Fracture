@@ -1,6 +1,7 @@
 // Getting in and out of vehicles, driving them, and how their wheels, tracks and launchers look.
 #include "game/app.h"
 #include "game/look.h"
+#include "game/military.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -70,15 +71,37 @@ void App::parkVehicles() {
     garage_->spawn(VehicleKind::Bulldozer, {107.5f, 0.02f, 35.0f}, 0);
     garage_->spawn(VehicleKind::RamTruck, {107.0f, 0.02f, 29.0f}, 0);
     garage_->spawn(VehicleKind::RocketTruck, {114.8f, 0.02f, 35.0f}, 0);
+    parkMilitary(*garage_);
     whole_.resize(destruction_->sites().size());             // each one is a small site of its own
     recount_ = 0;
+}
+
+void App::dropNuke() {
+    const Garage::Vehicle& v = *garage_->driven();
+    if (garage_->height(v) < 6) { say("Take off first. The bomb needs room to fall"); return; }
+    if (disasters_->dropNuke(garage_->place(v, v.model->mouth - glm::vec3(0, 0.9f, 0), 1), garage_->velocity(v))) say("Nuclear bomb away");
+    else if (clock_ > nextShot_) { say("The next bomb is not ready yet"); nextShot_ = clock_ + 1; }
 }
 
 void App::driveInput(const Input& in, float dt) {
     const Garage::Vehicle& v = *garage_->driven();
     if (in.grab) { getOut(); return; }
-    garage_->input = menu_ ? DriveInput{} : DriveInput{in.move.move.y, in.move.move.x, in.move.jump, in.move.sprint};
-    if (in.turn) {
+    const VehicleModel& m = *v.model;
+    using Fly = VehicleModel::Fly;
+    const bool swing = m.crane && (in.throwIt || garage_->input.swing);
+    garage_->input = menu_ ? DriveInput{} : DriveInput{in.move.move.y, in.move.move.x, in.move.jump, in.move.sprint, player_->gaze(1).forward, swing};
+    if (m.fly != Fly::No) {
+        if (v.away && messageTime_ <= 0) say("The edge of the map. Turning back");
+        if (m.fly == Fly::Wings && v.cruise > 0) {
+            // A and D turn the view, and the plane follows it. Its nose keeps the height the driver looks at.
+            player_->look(-in.move.move.x * m.turn * 1.15f * dt, 0);
+        }
+        if (in.turn && m.nukes) dropNuke();
+        if (in.throwIt && m.nukes && !m.rockets) dropNuke();
+    } else if (in.turn && m.crane) {
+        const float c = garage_->reel();
+        say(c < 7 ? "Short cable: the ball swings high" : c < 9 ? "Middle cable" : "Long cable: the ball hangs low");
+    } else if (in.turn) {
         if ((garage_->rotation(v, 1) * glm::vec3(0, 1, 0)).y < 0.7f) { garage_->upright(); say("Back on its wheels"); }
         else say("R  puts it back on its wheels after a roll");
     }
@@ -86,14 +109,25 @@ void App::driveInput(const Input& in, float dt) {
     // The camera swings round behind the vehicle, unless the player is looking about.
     if (in.look != glm::vec2(0)) lookedAt_ = clock_;
     const float fast = garage_->speed(v);
-    if (clock_ - lookedAt_ > 0.9f && std::abs(fast) > 1.5f) {
+    if (clock_ - lookedAt_ > 0.9f && std::abs(fast) > 1.5f && !m.cannon && !m.crane && (m.fly != Fly::Wings || v.cruise <= 0)) {
         const float ease = 1 - std::exp(-2.6f * dt);
         const float off = std::remainder(headingOf(garage_->rotation(v, 1) * kForward) - player_->yaw(), 6.2831853f);
         player_->look(off * ease, (-0.20f - player_->pitch()) * ease * 0.5f);
     }
+    if (m.cannon && (in.throwIt || in.use) && clock_ > nextShot_) {
+        const Camera c = player_->gaze(1);
+        const glm::vec3 from = garage_->place(v, m.mouth, 1) + garage_->rotation(v, 1) * glm::angleAxis(v.aim, glm::vec3(0, 1, 0)) * glm::angleAxis(v.rise, glm::vec3(0, 0, 1)) * glm::vec3(5.6f, 0, 0);
+        const auto hit = physics_->probe(c.pos + c.forward * 2.0f, c.forward, 220, v.frame);
+        const glm::vec3 dir = glm::normalize((hit ? hit->point : c.pos + c.forward * 220.0f) - from);
+        arsenal_->shell(from, dir, 7 * arsenal_->power, 120);
+        effects_.flash(from, 1.6f);
+        for (int k = 0; k < 6; ++k) effects_.smoke(from + dir * (0.4f * static_cast<float>(k)), dir * 5.0f, 0.7f, {0.45f, 0.43f, 0.40f, 0.5f}, 1.4f);
+        shake_ = std::max(shake_, 0.5f);
+        nextShot_ = clock_ + 1.1f;
+    }
     if (v.model->rockets && (in.throwIt || in.use)) {
         const Camera c = player_->gaze(1);
-        const glm::vec3 from = garage_->place(v, kMouth, 1);
+        const glm::vec3 from = garage_->place(v, m.fly == Fly::No ? kMouth : glm::vec3(m.nose.x + 0.6f, m.nose.y - 0.3f, 0), 1);
         const auto hit = physics_->probe(c.pos + c.forward * 2.0f, c.forward, 150, v.frame);
         const glm::vec3 dir = glm::normalize((hit ? hit->point : c.pos + c.forward * 150.0f) - from);
         arsenal_->setAim(from + dir * 1.5f);
@@ -157,7 +191,7 @@ void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Veh
         const VehicleModel& m = *v.model;
         const glm::quat q = glm::slerp(frame.prev.rot, frame.curr.rot, alpha) * v.turn;
         const float far = glm::distance(frame.curr.pos, eye);
-        if (far > 180) continue;
+        if (far > (m.fly != VehicleModel::Fly::No || m.crane ? 420.0f : 180.0f)) continue;
         auto spot = [&](glm::vec3 at) { return glm::mix(frame.prev.pos, frame.curr.pos, alpha) + q * (at - m.pieces[0].at); };
         for (size_t i = 0; i < m.wheels.size(); ++i) {
             const auto& w = m.wheels[i];
@@ -178,7 +212,7 @@ void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Veh
             for (int k = 0; k < 2; ++k) for (int i = 0; i < plates; ++i) {
                 float s = std::fmod(static_cast<float>(i) * all / static_cast<float>(plates) + v.run[k] * -1.0f, all);
                 if (s < 0) s += all;
-                glm::vec3 at(0, 0, k ? m.wheels[0].wide * 0.5f + 0.73f : -(m.wheels[0].wide * 0.5f + 0.73f));
+                glm::vec3 at(0, 0, std::abs(m.wheels[0].at.z) * (k ? 1.0f : -1.0f));
                 float a = 0;
                 if (s < straight) at += glm::vec3(x0 + s, 0.03f, 0);                                        // along the ground
                 else if (s < straight + round) { a = (s - straight) / r; at += glm::vec3(x1 + std::sin(a) * r, r - std::cos(a) * r + 0.03f, 0); }
@@ -187,7 +221,45 @@ void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Veh
                 item(MeshId::Box, spot(at), q * glm::angleAxis(a, glm::vec3(0, 0, 1)), {all / static_cast<float>(plates) * 0.86f, 0.07f, 0.52f}, glm::vec3(0.075f), Surface::PaintedSmooth);
             }
         }
-        if (m.rockets) {
+        if (m.fly == VehicleModel::Fly::Rotor) {
+            const glm::vec3 hub = spot(m.mouth), tail = spot({-6.9f, 2.95f, -0.16f});
+            item(MeshId::Cylinder, hub - q * glm::vec3(0, 0.12f, 0), q, {0.24f, 0.5f, 0.24f}, metal * 0.4f, Surface::PaintedSmooth);
+            for (int k = 0; k < 4; ++k) {
+                const float a = v.rotor + 1.5707963f * static_cast<float>(k);
+                const glm::quat r = q * glm::angleAxis(a, glm::vec3(0, 1, 0)) * glm::angleAxis(0.05f * v.power - 0.03f * (1 - v.power), glm::vec3(0, 0, 1));
+                item(MeshId::Box, hub + r * glm::vec3(2.7f, 0.12f, 0), r, {5.2f, 0.05f, 0.30f}, glm::vec3(0.05f), Surface::PaintedSmooth);
+            }
+            for (int k = 0; k < 2; ++k) item(MeshId::Box, tail, q * glm::angleAxis(v.rotor * 2 + 1.5707963f * static_cast<float>(k), glm::vec3(0, 0, 1)), {1.7f, 0.14f, 0.04f}, glm::vec3(0.05f), Surface::PaintedSmooth);
+        }
+        if (m.cannon) {                                      // the turret and its gun
+            const glm::quat r = q * glm::angleAxis(v.aim, glm::vec3(0, 1, 0)), g = r * glm::angleAxis(v.rise, glm::vec3(0, 0, 1)), along = glm::angleAxis(1.5707963f, glm::vec3(0, 0, 1));
+            const glm::vec3 at = spot(m.mouth);
+            item(MeshId::SoftBox, at, r, {3.0f, 0.75f, 2.4f}, m.paint, Surface::PaintedSmooth);
+            item(MeshId::SoftBox, at + r * glm::vec3(1.6f, -0.02f, 0), g, {0.9f, 0.55f, 0.9f}, m.paint * 0.8f, Surface::PaintedSmooth);
+            item(MeshId::Cylinder, at + g * glm::vec3(3.5f, 0, 0), g * along, {0.20f, 4.0f, 0.20f}, m.paint * 0.8f, Surface::PaintedSmooth);
+            item(MeshId::Cylinder, at + g * glm::vec3(5.4f, 0, 0), g * along, {0.30f, 0.5f, 0.30f}, glm::vec3(0.06f), Surface::PaintedSmooth);
+            item(MeshId::Cylinder, at + r * glm::vec3(-0.5f, 0.45f, 0.5f), r, {0.75f, 0.2f, 0.75f}, m.paint * 0.7f, Surface::PaintedSmooth);
+            item(MeshId::Cylinder, at + r * glm::vec3(-1.2f, 1.1f, -0.8f), r, {0.03f, 1.6f, 0.03f}, glm::vec3(0.05f), Surface::PaintedSmooth);
+        }
+        if (m.crane) {                                       // what stands on the turntable: cab, engine, boom
+            const glm::quat r = q * glm::angleAxis(v.aim, glm::vec3(0, 1, 0));
+            const glm::vec3 at = spot(m.mouth), tip = at + r * Garage::boom(), foot = at + r * glm::vec3(1.0f, 0.4f, 0), up = glm::normalize(tip - foot);
+            item(MeshId::SoftBox, at + r * glm::vec3(-0.6f, 0.75f, 0), r, {3.6f, 1.4f, 2.2f}, m.paint, Surface::PaintedSmooth);
+            item(MeshId::SoftBox, at + r * glm::vec3(-2.7f, 0.65f, 0), r, {0.9f, 1.2f, 2.5f}, glm::vec3(0.07f), Surface::PaintedSmooth);
+            item(MeshId::SoftBox, at + r * glm::vec3(0.6f, 0.95f, -1.55f), r, {1.6f, 1.8f, 0.9f}, m.paint * 1.1f, Surface::PaintedSmooth);
+            item(MeshId::Box, at + r * glm::vec3(1.42f, 1.15f, -1.55f), r, {0.03f, 1.0f, 0.75f}, glm::vec3(0.05f, 0.07f, 0.09f), Surface::PaintedSmooth);
+            const float len = glm::distance(tip, foot);
+            const glm::quat b = r * glm::angleAxis(std::atan2(Garage::boom().y - 0.4f, Garage::boom().x - 1.0f), glm::vec3(0, 0, 1));
+            for (float y : {-0.35f, 0.35f}) for (float z : {-0.35f, 0.35f}) item(MeshId::Box, (tip + foot) * 0.5f + b * glm::vec3(0, y, z), b, {len, 0.11f, 0.11f}, m.paint, Surface::PaintedSmooth);
+            const int bars = far > 70 ? 6 : 12;
+            for (int k = 0; k < bars; ++k) for (float z : {-0.35f, 0.35f})
+                item(MeshId::Box, foot + up * (len * (static_cast<float>(k) + 0.5f) / static_cast<float>(bars)) + b * glm::vec3(0, 0, z), b * glm::angleAxis(k % 2 ? 0.62f : -0.62f, glm::vec3(0, 0, 1)), {1.3f, 0.06f, 0.06f}, m.paint * 0.8f, Surface::PaintedSmooth);
+            item(MeshId::Cylinder, tip, b * flat, {0.7f, 0.25f, 0.7f}, glm::vec3(0.08f), Surface::PaintedSmooth);
+            const glm::vec3 mast = at + r * glm::vec3(-2.2f, 3.4f, 0);                     // cables that hold the boom
+            for (float z : {-0.6f, 0.6f}) for (auto [p0, p1] : {std::pair{at + r * glm::vec3(-2.2f, 1.2f, z), mast}, {mast, tip}})
+                item(MeshId::Cylinder, (p0 + p1) * 0.5f, glm::rotation(glm::vec3(0, 1, 0), glm::normalize(p1 - p0)), {0.05f, glm::distance(p0, p1), 0.05f}, glm::vec3(0.10f), Surface::PaintedSmooth);
+        }
+        if (m.rockets && m.fly == VehicleModel::Fly::No) {
             glm::vec3 dir = q * kForward;
             if (&v == garage_->driven()) dir = player_->gaze(alpha).forward;
             const glm::quat r = facing(dir);
@@ -215,7 +287,43 @@ void App::drawDriving() {
     d->AddText(font_, 14, {a.x + 18, a.y + 48}, col(kQuiet), "Condition");
     d->AddRectFilled({a.x + 92, a.y + 53}, {b.x - 18, a.y + 60}, col(kInk, 0.14f), 3);
     d->AddRectFilled({a.x + 92, a.y + 53}, {a.x + 92 + (b.x - 18 - a.x - 92) * left, a.y + 60}, left > 0.35f ? col(kAccent) : IM_COL32(230, 40, 30, 255), 3);
-    d->AddText(font_, 14, {a.x + 18, a.y + 76}, col(kQuiet), v.model->rockets ? "Click  rocket   |   Shift  boost" : "Shift  boost   |   Space  brake");
-    if (v.model->rockets) d->AddCircle({sz.x * 0.5f, sz.y * 0.5f}, 9, col(kInk, 0.9f), 28, 1.6f);
+    using Fly = VehicleModel::Fly;
+    const VehicleModel& m = *v.model;
+    const bool up = m.fly == Fly::Wings && v.cruise > 0;
+    const char* keys = m.fly == Fly::Wings ? up ? "W faster  S slower  Space up  Shift down" : "Hold W, then look up to take off" : m.fly == Fly::Rotor ? "Space up  |  Shift down  |  Click rocket"
+                     : m.crane ? "Click  push the ball   |   R  cable" : m.cannon ? "Click  fire   |   Shift  boost" : m.rockets ? "Click  rocket   |   Shift  boost" : "Shift  boost   |   Space  brake";
+    d->AddText(font_, 14, {a.x + 18, a.y + 76}, col(kQuiet), keys);
+    const ImVec2 mid(sz.x * 0.5f, sz.y * 0.5f);
+    if (m.armed() || up) d->AddCircle(mid, 9, col(kInk, 0.9f), 28, 1.6f);
+    if (m.fly != Fly::No) {                                  // how high, and what the bombs are doing
+        char h[96];
+        const bool ready = disasters_->armed();
+        std::snprintf(h, sizeof h, m.nukes ? "%.0f m up   |   Nuclear bomb: %s" : "%.0f m up", static_cast<double>(std::max(0.0f, garage_->height(v))), !ready ? "getting ready" : m.rockets ? "R" : "Click");
+        const ImVec2 t = font_->CalcTextSizeA(17, 9999, 0, h);
+        d->AddRectFilled({mid.x - t.x * 0.5f - 14, sz.y - 62}, {mid.x + t.x * 0.5f + 14, sz.y - 28}, col(kPanel, 0.75f), 7);
+        d->AddText(font_, 17, {mid.x - t.x * 0.5f, sz.y - 54}, m.nukes && ready ? col(kAccent) : col(kInk), h);
+        if (up && v.cruise < m.lift) centred(d, font_, 16, {mid.x, sz.y - 92}, col(kInk), "Slow enough to land. Look down gently over the runway");
+    }
+}
+
+// A ring on the ground under the place where a bomb dropped now would hit.
+void App::drawAim(std::vector<DrawItem>& out) const {
+    const Garage::Vehicle& v = *garage_->driven();
+    if (!v.model->nukes || !disasters_->armed() || garage_->height(v) < 8) return;
+    const auto at = disasters_->fallsTo(garage_->place(v, v.model->mouth - glm::vec3(0, 0.9f, 0), alpha_), garage_->velocity(v));
+    if (!at) return;
+    for (int i = 0; i < 36; ++i) {
+        const float a = 6.2831853f / 36 * static_cast<float>(i);
+        for (float r : {5.0f, Disasters::kFireball}) {
+            DrawItem d;
+            d.pos = *at + glm::vec3(std::cos(a) * r, 0.5f, std::sin(a) * r);
+            d.rot = glm::angleAxis(-a, glm::vec3(0, 1, 0));
+            d.size = {r * 0.07f, 0.12f, r * 0.12f};
+            d.surface = static_cast<int>(Surface::PaintedSmooth);
+            d.tint = {1.0f, 0.25f, 0.05f};
+            d.glow = 5;
+            out.push_back(d);
+        }
+    }
 }
 } // namespace fr

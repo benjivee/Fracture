@@ -6,8 +6,8 @@ await wait(500); const f=g.frames().find(f=>f.url().endsWith('/game')); await re
 const st=async()=>JSON.parse(await f.evaluate(()=>Module.ccall('fr_state','string',[],[])));
 const turn=(b,a)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const press=async(k,ms=150)=>{ await g.keyboard.down(k); await wait(ms); await g.keyboard.up(k); await wait(250); };
-await g.mouse.click(300,200); await wait(600); await f.evaluate(()=>{Module.ccall('fr_scene',null,['string'],['yard']);Module.ccall('fr_unfreeze',null,[],[]);}); await wait(600);
-ok('cover closes on click', await f.evaluate(()=>{const c=document.getElementById('cover'); return !c||c.hidden;}));
+await (await f.$('#go')).click(); await wait(600); await f.evaluate(()=>{Module.ccall('fr_scene',null,['string'],['yard']);Module.ccall('fr_unfreeze',null,[],[]);}); await wait(600);
+ok('Play closes the home page', await f.evaluate(()=>{const c=document.getElementById('cover'); return !c||c.hidden;}));
 ok('pointer captured', await f.evaluate(()=>!!document.pointerLockElement));
 let a=await st(),c; 
 await press('w',1500); c=await st(); ok('W walks forward', Math.hypot(c.x-a.x,c.z-a.z)>1, JSON.stringify([a.x,a.z,c.x,c.z]));

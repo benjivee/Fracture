@@ -1,6 +1,10 @@
-# Browser build 0.19.0 test report (2026-12-24)
+# Browser build 0.20.0 test report (2026-12-25)
 
 ## Passed
+- 8 new simulation tests for the military base: its 18 buildings stand still, none loaded above 80%; both kinds of plane take off, turn, land and roll to a stop; the helicopter goes up, along, round and down;
+  a jet that flies into the control tower breaks it and blows up; a nuclear bomb lands within its ring and flattens what is around it; a hard knock sets off a bomb in the store; the crane swings its ball through a wall.
+- `base.mjs`: the same machines with real key presses in Chrome: a take-off, a climb, a turn to the city and the bomb, a tank that hits the headquarters, a helicopter and the crane.
+- `home.mjs` also: the map and the challenges opened from the home page lead back there when closed, free play can be left and taken up again in the same spot, and Ctrl crouches with a tap or while held.
 - Jobs, money and research are gone, and with them the 18 tests that played the jobs. The goals of the challenges went up, because every tool now has its full strength.
 - 2 new simulation tests for recordings: one of 82 seconds, with two buildings blown up and a rebuild in between, matches the world at its start, in the middle and at its end; and the biggest
   collapse is kept from two seconds before the blast until eight seconds after the last thing broke. 70 seconds with one building blown up fill 2% of the room for recordings.
@@ -36,7 +40,7 @@
 - `sound.mjs`: silent before Play, then the right sound for footsteps, hammer, gun, charges, falling pieces and engines. The output was recorded:
   the loudest sample while a building is blown up is 0.64 of the limit, so nothing clips. Mute is silent and is remembered.
 - With Chrome slowed down four times, a frame takes as long as before sound was added, also while the tallest tower falls.
-- 88 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All 41 buildings stand still, none of their parts carries more than 78% of what it can.
+- 96 simulation tests in all. What breaks reports the right material to be heard, and a still city reports nothing. All buildings stand still, none of their parts carries more than 78% of what it can.
 - Each new building downtown is blown up at its base, has to come down, and is then built up again with the repair gun.
   The tallest tower (144 m) falls over sideways: after 30 seconds what is left is under 60 m high and reaches more than 40 m from its foot.
 - `downtown.mjs`: visiting the new places, blowing a hole in the police station with charges, rebuilding it, and driving a parked fire truck,
@@ -60,6 +64,9 @@
 - A real Chromebook or any real graphics chip. This machine draws in software, so its frame rate says nothing about yours.
 
 ## Known limits
+- The game cannot stop Ctrl+W from closing the page. While you play, the browser asks first. In full screen the file index.html can keep the key to itself, the shared link cannot.
+- After a nuclear bomb the game runs in slow motion for some seconds: up to about 4500 pieces move at once. Everything within about 60 m is flattened, buildings up to 115 m away are damaged.
+- Planes fly simply: they do not stall into a spin, and wings do not come off one by one.
 - The water stays level: there are no waves that lift a boat, and the brook does not flow.
 - The freighter does not fill up slowly. When its hull is holed it lets go of the blocks that hold it and falls apart as it sinks.
 - The lower half of anything in the water is not tinted, and under water the whole picture gets a green cover.

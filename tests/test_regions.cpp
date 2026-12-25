@@ -39,7 +39,7 @@ TEST_CASE("both regions stand still, and nothing in them is overloaded") {
         if (q.centre.z <= District::kCityHi.y && q.centre.z >= District::kCityLo.y) continue;
         total += q.planned;
         if (!q.small) std::printf("  %-18s %4d parts, load %.2f\n", q.name.c_str(), q.planned, double(q.worst));
-        if (q.name != "Cars" && q.name != "Boats" && q.name != "Furniture") CHECK_MESSAGE(q.standing == q.planned, q.name);
+        if (q.name != "Cars" && q.name != "Boats" && q.name != "Furniture" && q.name != "Army trucks") CHECK_MESSAGE(q.standing == q.planned, q.name);
         CHECK_MESSAGE(q.standing == before[i], q.name);
         CHECK_MESSAGE(q.worst < 0.80f, q.name);
         if (q.worst >= 0.8f) for (ObjectId k = 0; k < s.p.objects().size(); ++k) if (s.d.siteOf(k) == static_cast<int>(i) && s.d.load(k) > 0.7f) { const Object& o = s.p.objects()[k]; std::printf("    %s at %.1f %.1f %.1f: %.2f\n", o.desc.name, double(o.curr.pos.x - q.centre.x), double(o.curr.pos.y - q.centre.y), double(o.curr.pos.z - q.centre.z), double(s.d.load(k))); }
@@ -125,13 +125,13 @@ TEST_CASE("the windmill turns until it falls, and the bell can be rung") {
     s.city.moving(a);
     s.run(1);
     s.city.moving(b);
-    REQUIRE(a.size() == 8);
+    REQUIRE(a.size() == 16);                                 // the sails, and the radar of the base
     CHECK(glm::distance(a[0].pos, b[0].pos) > 0.2f);
     s.d.explode({146, 1, -134}, 25);
     s.d.explode({146, 1, -130}, 25);
-    for (int i = 0; i < 80 && !b.empty(); ++i) { s.run(0.1f); b.clear(); s.city.moving(b); }
+    for (int i = 0; i < 80 && b.size() > 8; ++i) { s.run(0.1f); b.clear(); s.city.moving(b); }
     s.run(0.05f);
-    CHECK(b.empty());
+    CHECK(b.size() == 8);
     CHECK(s.find("Mill sail", {146, 0, -132}) != kNoObject);
     const ObjectId button = s.find("Button", {301, 1, -262});
     REQUIRE(s.city.hint(button));

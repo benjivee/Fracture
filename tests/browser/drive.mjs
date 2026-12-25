@@ -14,7 +14,7 @@ const walk=async(x,z,near)=>{await at(x,1.4,z); await g.keyboard.down('w'); awai
 const shot=async n=>g.screenshot({path:n+'.png'});
 let c;
 if(part=='1'){
- await goto('City gate'); await wait(2500); c=await st(); ok(c.vehicles==4,'four vehicles wait at the gate',c.vehicles); await shot('v0');
+ await goto('City gate'); await wait(2500); c=await st(); ok(c.vehicles>=4,'vehicles wait at the gate',c.vehicles); await shot('v0');
  await walk(112.6,32,2.2); await at(114.5,.9,29.6); await shot('v1'); await key('e'); c=await st(); ok(c.driving=='Racer','E gets in',c.driving+' '+c.aim); await shot('v2');
  await g.keyboard.down('w'); await g.keyboard.down('d'); await wait(900); await g.keyboard.up('d'); await g.keyboard.down('a'); await wait(700); await g.keyboard.up('a'); c=await until(c=>c.speed>9,20000); await shot('v3'); await g.keyboard.up('w'); ok(c.speed>9,'W drives',c.speed.toFixed(1));
  await g.keyboard.down('Space'); c=await until(c=>Math.abs(c.speed)<.5,30000); await g.keyboard.up('Space'); ok(Math.abs(c.speed)<.5,'Space brakes',c.speed.toFixed(1)+' at '+c.x.toFixed(0)+' '+c.z.toFixed(0)+' condition '+c.condition);
@@ -22,8 +22,8 @@ if(part=='1'){
  const p=await st(); await g.keyboard.down('w'); await wait(1500); await g.keyboard.up('w'); c=await st(); ok(Math.hypot(c.x-p.x,c.z-p.z)>.7,'and walks on');
 }
 if(part=='2'){
- await goto('Workshop'); await wait(800); await key('q'); await wait(600); await shot('w0'); c=await st(); ok(c.picker,'the picker is open');
- await g.mouse.move(Number(process.argv[3]||1090),Number(process.argv[4]||285),{steps:3}); await wait(500); await g.mouse.down(); await wait(300); await g.mouse.up(); await wait(1500); c=await st(); ok(c.vehicles==5&&!c.menu,'the picker brings a vehicle',c.message); await shot('w1');
+ await goto('Workshop'); await wait(800); await key('q'); await wait(600); await shot('w0'); c=await st(); const had=c.vehicles; ok(c.picker,'the picker is open');
+ await g.mouse.move(Number(process.argv[3]||1090),Number(process.argv[4]||285),{steps:3}); await wait(500); await g.mouse.down(); await wait(300); await g.mouse.up(); await wait(1500); c=await st(); ok(c.vehicles==had+1&&!c.menu,'the picker brings a vehicle',c.message); await shot('w1');
  c=await until(c=>c.driving!='',5000); ok(c.driving!='','and puts the player in it',c.driving+' yaw '+c.yaw.toFixed(2)); await shot('w2');
  const w=(await st()).whole; await turn((await st()).yaw,-.1); await g.keyboard.down('w'); c=await until(c=>c.near=='Workshop'&&c.whole<c.planned-8,60000); await shot('w3'); ok(c.whole<c.planned-3,'driving into the workshop breaks it',c.whole+'/'+c.planned+' condition '+c.condition.toFixed(2)); await wait(6000); await shot('w4'); await g.keyboard.up('w');
 }

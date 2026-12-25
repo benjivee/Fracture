@@ -99,6 +99,7 @@ void App::startChallenge(const Challenge& j) {
     if (n) { to = to / static_cast<float>(n) - j.from; yaw = std::atan2(-to.x, -to.z); }
     player_->teleport(j.from, yaw, 0.06f);
     count();
+    fromHome_ = false;
     setMenu(false);
     say(goalText(j));
 }
@@ -356,7 +357,7 @@ void App::drawBoard() {
         ImGui::EndChild();
     }
     ImGui::Dummy({0, 2});
-    if (choice(work_.active() ? "Back to the challenge" : "Back to free play", false, {full, 0})) setMenu(false);
+    if (choice(work_.active() ? "Back to the challenge" : fromHome_ ? "Back to the home page" : "Back to free play", false, {full, 0})) setMenu(false);
     ImGui::End();
 }
 

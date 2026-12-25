@@ -1,12 +1,14 @@
 # FRACTURE
 
 A destruction and physics sandbox that runs in the browser, written in C++ without a game engine and compiled to WebAssembly.
-This version has four regions: an industrial district, a city, Harbor Bay and Green Valley. Over 60 buildings, up to 144 m tall, stand because their parts hold each other up,
+This version has five regions: an industrial district, a city, Harbor Bay, Green Valley and a military base. Over 75 buildings, up to 144 m tall, stand because their parts hold each other up,
 with cars, trees and street lights between them.
 Downtown has skyscrapers, a hospital, a school, police and fire stations, a mall, a cinema, a train station, a hotel and a stadium.
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
 
-Five vehicles can be driven: a racer, the parked cars, a ram truck, a bulldozer and a rocket truck. They go through walls, as far as their weight and steel allow.
+Ten kinds of vehicle can be driven or flown: a racer, the parked cars, a ram truck, a bulldozer, a rocket truck, a wrecking crane, a tank, a helicopter, a fighter jet and a bomber. They go through walls, as far as their weight and steel allow.
+
+The military base has a runway, hangars, a control tower and a bomb store. The bomber drops nuclear bombs: a fireball, a pressure wave that runs through the city, and a mushroom cloud that stands for most of a minute.
 
 There are 23 tools: from hammer, jackhammer, cutter and laser to guns, rockets, bombs, boosters, a winch and a flamethrower. Timber burns and the fire spreads.
 
@@ -22,12 +24,16 @@ There is weather: rain, storms with lightning, fog and snow. Wind pushes loose t
 Everything can be heard: walls, glass, steel, blasts, engines, fire and the city. Every sound is computed when the page loads, there are no recordings.
 
 Harbor Bay has water that things float or sink in, boats to drive, cranes, containers and a freighter that goes down when its hull is holed.
-Green Valley has a farm, a windmill, a forest, a brook with bridges and a village. 15 golden gears are hidden in all four regions.
+Green Valley has a farm, a windmill, a forest, a brook with bridges and a village. 15 golden gears are hidden in the other four regions.
 
 Most city buildings can be walked through: stairs lead from floor to floor, there are rooms with doorways and furniture, and every floor of the towers has rooms, furniture, light and a lift.
 Plant charges inside, or knock the stairs out from under yourself. All of it breaks like the rest.
 
 Every tool is there from the start, at full strength. Five challenges with stars and 17 awards are there for those who want a goal.
+
+![A nuclear bomb over the city](docs/pictures/nuke.jpg)
+
+![The military base](docs/pictures/base.jpg)
 
 ![The tallest tower comes down](docs/pictures/tower-falls.jpg)
 
@@ -94,7 +100,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
     node tests/browser/srv.mjs &
     node tests/browser/play.mjs
 
-`drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `challenge.mjs` plays the challenges, `home.mjs` presses the buttons of the start screen, `city.mjs` plays through the city, `downtown.mjs` visits the new part of it and brings its tallest tower down, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
+`drive.mjs 1`, `2` and `3` drive the vehicles, `arms.mjs` fires every new tool, `challenge.mjs` plays the challenges, `base.mjs bomber`, `tank`, `heli` and `crane` use the machines of the military base, `home.mjs` presses the buttons of the start screen and leaves free play again, `city.mjs` plays through the city, `downtown.mjs` visits the new part of it and brings its tallest tower down, `district.mjs` tries every machine and new tool, `tools.mjs` breaks the building with every tool, `collapse-cost.mjs` measures a collapse on a slowed processor,
 `disasters.mjs` starts every disaster, `replay.mjs` watches one again, `record.mjs` starts, stops and watches a recording, `map.mjs` travels by map, `pause.mjs` checks that menus stop the world, `interiors.mjs` climbs stairs, plants charges inside and rides a lift, `regions.mjs` drives a boat, swims and finds a gear, `weather.mjs` checks the weather, `sound.mjs` checks what is heard and how loud, `menu.mjs` checks the menu and saved settings, `cpu.mjs` measures processor time, `shots.mjs start third steel` saves pictures.
 
 ## Where things are
@@ -110,7 +116,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/audio` | The mixer: distance, direction, slow motion, and what is left out when too much happens at once |
 | `src/player` | Walking, jumping, crouching, swimming, the three cameras |
 | `src/tools` | `toolbox` lists the tools and their sets, `arsenal` has guns, rockets, bombs, boosters, winch, laser and flames, `breaker` the hammer, charges and cutter |
-| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of challenges and awards, `work` runs a challenge, `board` shows them. `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
+| `src/game` | Main loop, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of challenges and awards, `work` runs a challenge, `board` shows them. `military` builds the base, `nuke` has the nuclear bombs, `garage` and `driving` everything that drives and flies, `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
 | `src/render` | WebGL 2 renderer |
 | `shaders` | Lighting, sky, generated material textures |
 | `tests` | Simulation tests; `tests/browser` plays the page |

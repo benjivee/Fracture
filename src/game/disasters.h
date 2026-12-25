@@ -1,6 +1,6 @@
 #pragma once
 // Tornado, earthquake and meteors. They use the same forces as everything else: wind that pushes and tears, ground that sways under the
-// load solver, and blasts. How they look and sound is in armoury.cpp and hearing.cpp.
+// load solver, and blasts. The nuclear bombs that planes drop are here as well (nuke.cpp). How they look and sound is in armoury.cpp and hearing.cpp.
 #include "destruction/fire.h"
 
 namespace fr {
@@ -12,6 +12,19 @@ public:
     struct Tornado { glm::vec3 at{0}, goal{0}; float left = 0, age = 0; std::vector<int> visited; };
     struct Quake { glm::vec3 at{0}; float left = 0, age = 0; };
     struct Meteor { glm::vec3 pos{0}, prev{0}, vel{0}; float size = 1, wait = 0; int holes = 0; bool heard = false; };   // size: metres across
+
+    // A nuclear bomb: it falls like any bomb. Then a fireball burns away what is close, a wave runs outwards and breaks what is further off,
+    // and a cloud stands over the place for a while.
+    static constexpr float kFireball = 24, kRuin = 58, kWave = 115, kWaveSpeed = 62, kCloud = 50;    // metres, metres a second, seconds
+    struct Nuke { glm::vec3 pos{0}, prev{0}, vel{0}; };
+    struct Cloud { glm::vec3 at{0}; float age = 0; };
+    bool dropNuke(glm::vec3 from, glm::vec3 vel);            // false while the last one is still at work
+    void burst(glm::vec3 at);                                // one goes off here and now
+    bool armed() const { return nukes_.empty() && waves_.empty() && rest_ <= 0; }
+    std::optional<glm::vec3> fallsTo(glm::vec3 from, glm::vec3 vel) const;           // where one would land
+    const std::vector<Nuke>& nukes() const { return nukes_; }
+    const std::vector<Cloud>& clouds() const { return clouds_; }
+    const std::vector<glm::vec3>& scars() const { return scars_; }                   // burnt ground
 
     Disasters(Physics& p, Destruction& d, Fire& f) : physics_(p), destruction_(d), fire_(f) {}
     std::string start(Kind k, glm::vec3 target, glm::vec3 player);     // returns what to tell the player
@@ -33,6 +46,9 @@ private:
     void sway();
     void fall();
     void land(const Meteor& m, glm::vec3 at);
+    void nuclear();
+    struct Wave { glm::vec3 at; float reach = 0; std::vector<std::pair<float, ObjectId>> all; size_t next = 0; };    // all: what stood around, nearest first
+    void run(Wave& w);
     float random() { return static_cast<float>(rng_()) / 4294967296.0f; }
     Physics& physics_;
     Destruction& destruction_;
@@ -40,6 +56,11 @@ private:
     std::optional<Tornado> tornado_;
     std::optional<Quake> quake_;
     std::vector<Meteor> meteors_;
+    std::vector<Nuke> nukes_;
+    std::vector<Wave> waves_;
+    std::vector<Cloud> clouds_;
+    std::vector<glm::vec3> scars_;
+    float rest_ = 0;                                         // seconds until the next bomb is armed
     std::vector<ObjectId> near_;                             // what the tornado can reach now
     int tick_ = 0;
     std::mt19937 rng_{41};

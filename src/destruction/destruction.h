@@ -72,6 +72,11 @@ public:
     // Damage. Energies are in joules, `dir` is the direction of the blow.
     bool hit(ObjectId id, glm::vec3 at, glm::vec3 dir, float energy, float push = 0);
     void explode(glm::vec3 at, float kilograms, bool fuel = false);
+    // A shock wave reaching many things in the same step: each takes its own energy, or is burnt away on the spot.
+    struct Blow { ObjectId id; float energy, push; bool gone; };
+    void blow(const std::vector<Blow>& all, glm::vec3 from);
+    static constexpr float kNuclear = 500;              // anything that goes off with this much is left to the disasters: takeNuclear()
+    std::vector<glm::vec3> takeNuclear() { return std::exchange(nuclear_, {}); }
     bool cut(ObjectId id, glm::vec3 at);                // steel: severs the nearest joint; the rest: cuts through
     bool pull(ObjectId id, glm::vec3 dir, float newtons);  // drags at a standing part; true when it comes off
     void burnUp(ObjectId id);                           // fire has eaten it
@@ -211,6 +216,7 @@ private:
     std::vector<Puff> puffs_;
     std::vector<Noise> noises_;
     std::vector<Blast> blastsDone_;
+    std::vector<glm::vec3> nuclear_;
     std::mt19937 rng_{7};
     bool dirty_ = false;
     std::vector<ObjectId> squashed_;                         // rubber that is still springing back

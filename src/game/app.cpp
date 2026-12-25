@@ -83,7 +83,32 @@ void App::save() const {
     web::store("fracture-settings", f.str());
 }
 
+void App::start() {
+    started_ = true;
+    sound_.start();
+    if (std::exchange(atHome_, false)) setMenu(false);
+}
+void App::openFromHome(bool map) {
+    started_ = true;
+    sound_.start();
+    atHome_ = fromHome_ = false;
+    if (map) openMap(); else openBoard(Board::List);
+    fromHome_ = true;
+}
+// The world stays as it is, paused behind the home page. A challenge ends, since nobody is playing it.
+void App::goHome() {
+    fromHome_ = false;
+    if (show_) closeReplay();
+    leaveChallenge();
+    setMenu(true);
+    quick_ = map_ = false;
+    board_ = Board::None;
+    started_ = false;
+    atHome_ = true;
+    web::home();
+}
 void App::setMenu(bool open) {
+    if (!open && fromHome_) { goHome(); return; }                         // closed without choosing anything
     if (open && show_) closeReplay();
     user_.weather = static_cast<int>(weather_->kind());
     user_.weatherChanges = weather_->changes;
@@ -169,7 +194,12 @@ void App::onKey(const std::string& k, bool down) {
                                                         {"ArrowRight", ImGuiKey_RightArrow}, {"Enter", ImGuiKey_Enter}, {"Space", ImGuiKey_Space}};
         for (auto& [name, key] : nav) if (k == name) ImGui::GetIO().AddKeyEvent(key, down);
     }
-    if (!down) { down_.erase(k); return; }
+    const bool ctrl = k.starts_with("Control");
+    if (!down) {
+        if (ctrl && down_.count(k) && ImGui::GetTime() - duckedAt_ > 0.35) ducked_ = false;           // it was held, so letting go stands up
+        down_.erase(k);
+        return;
+    }
     if (!down_.insert(k).second) return;                                  // already down: the keyboard is repeating
     tapped_.insert(k);                                                    // so that a tap shorter than a frame still counts
     if (k == "Tab" || k == "Escape") next_.menu = true;
@@ -180,6 +210,8 @@ void App::onKey(const std::string& k, bool down) {
     if (k.size() == 6 && k.starts_with("Digit") && k[5] >= '1' && k[5] <= '6') next_.toolKey = k[5] - '1';
     if (k == "KeyH" || k == "F3") next_.stats = true;
     if (menu_) return;
+    if (ctrl) { ducked_ = !ducked_; duckedAt_ = ImGui::GetTime(); }       // a tap is enough: Ctrl held with W would close the tab
+    if (k == "Space" || k.starts_with("Shift")) ducked_ = false;
     if (k == "KeyE") next_.grab = true;
     if (k == "KeyF") next_.throwIt = true;
     if (k == "KeyR") next_.turn = true;
@@ -217,7 +249,8 @@ Input App::readInput(float dt) {
     auto held = [&](const char* k) { return on(k) ? 1.0f : 0.0f; };
     in.move.move = {held("KeyD") - held("KeyA"), held("KeyW") - held("KeyS")};
     in.move.sprint = on("ShiftLeft") || on("ShiftRight");
-    in.move.crouch = on("KeyV");
+    if (show_ || garage_->driven()) ducked_ = false;                 // in a replay and at the wheel only a held key counts
+    in.move.crouch = ducked_ || on("KeyV") || on("ControlLeft") || on("ControlRight");
     in.move.jump = on("Space");
     in.rotateHeld = on("KeyR");
     in.use = on("KeyF") || on("Mouse");
@@ -376,6 +409,7 @@ void App::frame(float dt, const Input& in) {
         player_->water = water_->level(player_->feet(1));
         if (!garage_->driven()) player_->step(in.move);
         garage_->step();
+        garage_->input.swing = false;
         grabber_->step(aim(1), player_->yaw());
         if (!riding) arsenal_->setAim(player_->eye(1) + player_->gaze(1).rot * glm::vec3(0.30f, -0.26f, -0.9f));
         arsenal_->step(holding || menu_ || riding ? Tool::Hands : tool_, aim(1), in.use && !menu_);
@@ -437,14 +471,16 @@ void App::frame(float dt, const Input& in) {
 
     const Canvas page = beginPage(dt);
     if (started_) drawHud(dt);
-    if (menu_) drawMenu();
+    drawFlash(disasters_->clouds(), player_->eye(1));
+    if (menu_ && !atHome_) drawMenu();
     ImGui::Render();
     items_.clear();
     dust_.clear();
     collect(items_, alpha_);
     Camera cam = player_->camera(alpha_, glm::radians(user_.fov) * 0.72f);
     if (shake_ > 0) cam.pos += cam.rot * glm::vec3(std::sin(clock_ * 71), std::sin(clock_ * 57 + 1), 0) * 0.07f * std::min(1.4f, shake_ * shake_);
-    drawDisasters(items_, dust_, disasters_->tornado(), disasters_->meteors(), clock_, player_->eye(1));
+    drawDisasters(items_, dust_, {disasters_->tornado(), disasters_->meteors(), disasters_->nukes(), disasters_->clouds(), disasters_->scars()}, clock_, player_->eye(1));
+    if (!menu_ && garage_->driven()) drawAim(items_);
     effects_.collect(items_, dust_, cam.pos);                             // sorts all the dust
     if (!menu_ && started_ && !garage_->driven()) drawTool(items_, cam);
     drawBolts(items_);
@@ -845,7 +881,7 @@ std::string App::state() const {
     std::ostringstream o;
     const auto hit = pick(*physics_, aim(1), 8);
     o << "{\"aim\":\"" << (hit ? physics_->objects()[hit->object].desc.name : "") << "\",\"far\":" << (hit ? glm::distance(hit->point, player_->eye(1)) : 0.0f) << ",\"x\":" << f.x << ",\"y\":" << f.y << ",\"z\":" << f.z << ",\"yaw\":" << player_->yaw() << ",\"pitch\":" << player_->pitch()
-      << ",\"third\":" << static_cast<int>(player_->view()) << ",\"clock\":" << clock_ << ",\"menu\":" << menu_ << ",\"picker\":" << quick_ << ",\"page\":" << static_cast<int>(page_) << ",\"slow\":" << slow_
+      << ",\"third\":" << static_cast<int>(player_->view()) << ",\"clock\":" << clock_ << ",\"home\":" << !started_ << ",\"crouch\":" << player_->crouching() << ",\"menu\":" << menu_ << ",\"picker\":" << quick_ << ",\"page\":" << static_cast<int>(page_) << ",\"slow\":" << slow_
       << ",\"held\":" << grabber_->held() << ",\"spawned\":" << physics_->spawnedCount() << ",\"moving\":" << physics_->movingCount()
       << ",\"item\":" << item_ << ",\"material\":" << mat_ << ",\"fps\":" << fps_ << ",\"share\":" << autoShare_ << ",\"scale\":" << user_.gfx.renderScale
       << ",\"msaa\":" << user_.gfx.msaa << ",\"physMs\":" << physMs_ << ",\"standing\":" << destruction_->standing() << ",\"load\":" << destruction_->worstLoad() << ",\"tool\":" << static_cast<int>(tool_) << ",\"charges\":" << breaker_->charges().size() << ",\"stats\":" << user_.showStats << ",\"near\":\"" << (near_ >= 0 ? destruction_->sites()[static_cast<size_t>(near_)].name : "") << "\",\"whole\":" << (near_ >= 0 ? whole_[static_cast<size_t>(near_)] : 0)
@@ -853,7 +889,7 @@ std::string App::state() const {
       << ",\"burning\":" << fire_->burning() << ",\"cables\":" << arsenal_->cables().size() << ",\"replay\":" << (show_ ? show_->at() : -1.0f) << ",\"replayEnd\":" << (show_ ? show_->end() : 0.0f) << ",\"replayBest\":" << (show_ && showing_ == kBest) << ",\"showing\":" << showing_ << ",\"tapes\":" << recorder_.tapes().size() << ",\"taping\":" << recorder_.taping() << ",\"tapeSeconds\":" << recorder_.tapeSeconds() << ",\"tapeFull\":" << recorder_.tapeFull() << ",\"replayView\":" << static_cast<int>(showView_) << ",\"replaySpeed\":" << showSpeed_ << ",\"paused\":" << paused_ << ",\"replayCam\":[" << showCam_.pos.x << "," << showCam_.pos.y << "," << showCam_.pos.z << "],\"bestLost\":" << (recorder_.best() ? recorder_.best()->lost : 0) << ",\"replayAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : replayAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"gone\":" << [&] { int n = 0; for (int g : destruction_->missing()) n += g; return n; }() << ",\"disasterAt\":" << [&] { std::string at = "["; for (const glm::ivec2& p : disasterAt_) at += (at.size() > 1 ? "," : "") + std::to_string(p.x) + "," + std::to_string(p.y); return at + "]"; }() << ",\"disaster\":\"" << (disasters_->tornado() ? "Tornado" : disasters_->quake() ? "Earthquake" : !disasters_->meteors().empty() ? "Meteor" : "") << "\"" << mapState() << ",\"boosters\":" << arsenal_->boosters().size() << ",\"busy\":" << arsenal_->busy() << ",\"reeling\":" << arsenal_->reeling()
       << ",\"challenge\":\"" << (work_.challenge() ? work_.challenge()->id : "") << "\",\"challengeState\":" << static_cast<int>(work_.state()) << ",\"done\":" << work_.done() << ",\"used\":" << work_.used() << ",\"challengeTime\":" << work_.time()
       << ",\"stars\":" << career_.stars() << ",\"board\":" << static_cast<int>(board_) << ",\"tab\":" << static_cast<int>(boardTab_) << ",\"chosen\":\"" << chosen_ << "\",\"felled\":" << career_.felled.size()
-      << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"region\":\"" << region_ << "\",\"swimming\":" << player_->swimming() << ",\"gears\":" << career_.found.size() << ",\"vehicles\":" << garage_->vehicles().size() << "}";
+      << ",\"awards\":" << std::count_if(awards().begin(), awards().end(), [&](auto& a) { return career_.has(a.id); }) << ",\"hammer\":" << breaker_->hammerForce << ",\"kept\":" << kept_ << ",\"height\":" << (garage_->driven() ? garage_->height(*garage_->driven()) : 0.0f) << ",\"flying\":" << (garage_->driven() && garage_->driven()->cruise > 0) << ",\"nukes\":" << disasters_->nukes().size() << ",\"clouds\":" << disasters_->clouds().size() << ",\"cloudAge\":" << (disasters_->clouds().empty() ? 0.0f : disasters_->clouds().back().age) << ",\"armed\":" << disasters_->armed() << ",\"driving\":\"" << (garage_->driven() ? garage_->driven()->model->name : "") << "\",\"speed\":" << (garage_->driven() ? garage_->speed(*garage_->driven()) : 0) << ",\"condition\":" << (garage_->driven() ? garage_->health(*garage_->driven()) : 0) << ",\"weather\":\"" << Weather::kNames[static_cast<int>(weather_->kind())] << "\",\"rain\":" << weather_->now().rain << ",\"snow\":" << weather_->now().snow << ",\"fog\":" << weather_->now().fog << ",\"wet\":" << weather_->now().wet << ",\"weatherChanges\":" << weather_->changes << ",\"region\":\"" << region_ << "\",\"swimming\":" << player_->swimming() << ",\"gears\":" << career_.found.size() << ",\"vehicles\":" << garage_->vehicles().size() << "}";
     return o.str();
 }
 
@@ -864,7 +900,7 @@ void App::scene(const std::string& full) {
     frozen_ = false;
     started_ = true;
     autoShare_ = 1;
-    menu_ = quick_ = map_ = false;
+    menu_ = quick_ = map_ = atHome_ = fromHome_ = false;
     messageTime_ = 0;
     hour_ = 9.4f;
     tool_ = Tool::Hammer;
@@ -886,6 +922,12 @@ void App::scene(const std::string& full) {
         for (int k = 0; k < static_cast<int>(WeatherKind::Count); ++k) if (full.substr(0, cut) == Weather::kNames[k]) weather_->set(static_cast<WeatherKind>(k), true);
     for (const auto& p : district_->places()) if (name == p.name || name == std::string("scan ") + p.name) { stand(p.at, p.yaw, p.pitch + 0.04f); if (name != p.name) tool_ = Tool::Scanner; }
     if (float x, y, z, yaw, pitch; std::sscanf(name.c_str(), "spot %f %f %f %f %f", &x, &y, &z, &yaw, &pitch) == 5) stand({x, y, z}, yaw, pitch);
+    // "nuke x z seconds" is what stands over that spot so long after a nuclear bomb went off there, seen from the valley.
+    if (float x, z, after; std::sscanf(name.c_str(), "nuke %f %f %f", &x, &z, &after) == 3) {
+        stand({60, 0.1f, -230}, std::atan2(60 - x, -230 - z), 0.17f);
+        disasters_->burst({x, 1, z});
+        for (int i = 0; i < static_cast<int>(after * 60); ++i) { disasters_->step(); physics_->step(); destruction_->step(); }
+    }
     if (name == "third") { player_->setView(Player::View::Behind); MoveInput m; m.move = {0.3f, 1}; skip(40, m); }
     if (name == "materials") stand({0, 0.05f, -0.8f}, 0, -0.18f);
     if (name == "steel") stand({-6, 0.05f, -1.5f}, 0.62f, -0.02f);

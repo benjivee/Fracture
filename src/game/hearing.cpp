@@ -127,10 +127,16 @@ void App::hear(float dt) {
         const float turns = light ? 0.62f + 0.55f * (gears - gear) + 0.17f * gear : 0.70f + 0.62f * std::min(share, 1.4f);
         const float idle = d.model->tracks ? 0.12f * std::abs(garage_->input.steer) : 0;
         engine_ += (turns + 0.14f * gas + idle - engine_) * std::min(1.0f, dt * 7);
-        sound_.hum(light ? Loop::Engine : Loop::Diesel, 0.26f + 0.20f * gas + (d.boosting ? 0.10f : 0.0f), engine_ * (d.model == &vehicleModel(VehicleKind::Racer) ? 1.2f : 1.0f));
+        if (d.model->fly == VehicleModel::Fly::Rotor) {      // the beat of the blades
+            sound_.hum(Loop::Drill, 0.30f * d.power, 0.35f + 0.25f * d.power);
+            sound_.hum(Loop::Booster, 0.16f * d.power, 0.55f + 0.004f * fast);
+        } else if (d.model->fly == VehicleModel::Fly::Wings) {
+            sound_.hum(Loop::Booster, 0.12f + 0.34f * d.power * (0.4f + 0.6f * std::min(1.0f, share + gas * 0.4f)), 0.75f + 0.8f * share);
+            sound_.hum(Loop::Wind, 0.12f + 0.35f * share, 0.9f + 0.5f * share);
+        } else sound_.hum(light ? Loop::Engine : Loop::Diesel, 0.26f + 0.20f * gas + (d.boosting ? 0.10f : 0.0f), engine_ * (d.model == &vehicleModel(VehicleKind::Racer) ? 1.2f : 1.0f));
         if (d.model->tracks) { const float run = std::max(fast, std::abs(garage_->input.steer) * 2.0f); if (run > 0.4f) sound_.hum(Loop::Tracks, std::min(0.35f, 0.12f + run * 0.03f), 0.5f + run * 0.12f); }
-        else if (garage_->input.brake && fast > 5 && d.grounded) sound_.hum(Loop::Skid, std::min(0.35f, fast * 0.02f), 0.9f + fast * 0.01f);
-        if (fast > 8) sound_.hum(Loop::Wind, std::min(0.22f, (fast - 8) * 0.009f), 1.1f);
+        else if (d.model->fly == VehicleModel::Fly::No && garage_->input.brake && fast > 5 && d.grounded) sound_.hum(Loop::Skid, std::min(0.35f, fast * 0.02f), 0.9f + fast * 0.01f);
+        if (fast > 8 && d.model->fly == VehicleModel::Fly::No) sound_.hum(Loop::Wind, std::min(0.22f, (fast - 8) * 0.009f), 1.1f);
         const bool siren = d.model == &vehicleModel(VehicleKind::PoliceCar) || d.model == &vehicleModel(VehicleKind::Ambulance) || d.model == &vehicleModel(VehicleKind::FireTruck);
         if (d.boosting && siren) sound_.hum(Loop::Siren, 0.30f);
         else if (d.boosting) sound_.hum(Loop::Booster, 0.28f, 1.2f);

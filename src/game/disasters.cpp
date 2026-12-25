@@ -59,11 +59,21 @@ void Disasters::clear() {
     tornado_.reset();
     quake_.reset();
     meteors_.clear();
+    nukes_.clear();
+    waves_.clear();
+    clouds_.clear();
+    scars_.clear();
+    rest_ = 0;
     near_.clear();
     destruction_.still();
 }
 
 glm::vec3 Disasters::wind(glm::vec3 at) const {
+    for (const Wave& w : waves_) {                           // a short gust as the wave of a nuclear bomb goes by
+        const glm::vec3 v = at - w.at;
+        const float d = std::max(1.0f, glm::length(v)), behind = w.reach - d;
+        if (behind > 0 && behind < 22 && d < kWave) return v / d * std::min(46.0f, 1500 / d) + glm::vec3(0, 260 / d, 0);
+    }
     if (!tornado_) return glm::vec3(0);
     const glm::vec3 v(at.x - tornado_->at.x, 0, at.z - tornado_->at.z);
     const float r = std::max(0.01f, glm::length(v));
@@ -79,6 +89,8 @@ glm::vec3 Disasters::wind(glm::vec3 at) const {
 float Disasters::shaking(glm::vec3 at) const {
     float s = 0;
     if (quake_) s = std::min({1.0f, quake_->age / 2, quake_->left / 3}) * std::clamp(1.35f - flat(at - quake_->at) / kQuakeReach, 0.0f, 1.0f);
+    for (const Wave& w : waves_) s = std::max(s, std::clamp(1.5f - flat(at - w.at) / 260, 0.0f, 1.0f));
+    for (const Cloud& c : clouds_) s = std::max(s, 0.5f * std::clamp(1 - c.age / 7, 0.0f, 1.0f) * std::clamp(1.3f - flat(at - c.at) / 300, 0.0f, 1.0f));
     if (tornado_) s = std::max(s, 0.45f * std::clamp(1.2f - flat(at - tornado_->at) / 40, 0.0f, 1.0f));
     return s;
 }
@@ -88,6 +100,7 @@ void Disasters::step() {
     if (tornado_) whirl();
     if (quake_) sway();
     if (!meteors_.empty()) fall();
+    nuclear();
 }
 
 void Disasters::whirl() {

@@ -457,6 +457,16 @@ void Physics::tie(ObjectId id, glm::vec3 anchor, float length) {
     ropeJoints_.push_back(c);
 }
 
+void Physics::untie(ObjectId id) {
+    for (size_t i = 0; i < ropes_.size();) {
+        if (ropes_[i].object != id) { ++i; continue; }
+        system_.RemoveConstraint(ropeJoints_[i]);
+        ropes_.erase(ropes_.begin() + static_cast<long>(i));
+        ropeJoints_.erase(ropeJoints_.begin() + static_cast<long>(i));
+    }
+    if (Object* o = get(id)) bodies().ActivateBody(o->body);
+}
+
 void Physics::moveAnchor(ObjectId id, glm::vec3 anchor) {
     for (size_t i = 0; i < ropes_.size(); ++i) {
         if (ropes_[i].object != id || ropes_[i].anchor == anchor) continue;

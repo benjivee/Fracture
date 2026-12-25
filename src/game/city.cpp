@@ -49,16 +49,15 @@ void District::cityGround() {
     for (float s : kStreets) roads_.push_back({{s == 32 ? kWest : kAvenues[0], s - kRoad}, {kCityHi.x, s + kRoad}});
     // A low wall along the edge, and a skyline behind it that cannot be reached or broken.
     auto wall = [&](glm::vec3 at, glm::vec3 size) { fixed("City wall", at, size, M::Concrete, -1, glm::vec3(0.85f)); };
-    for (float z : {kCityLo.y, kCityHi.y}) for (auto [a, b] : {std::pair{kWest, 160.0f}, {172.0f, 272.0f}, {284.0f, kCityHi.x}})      // open where two avenues go on
+    for (float z : {kCityLo.y, kCityHi.y}) for (auto [a, b] : {std::pair{kWest, 160.0f}, {172.0f, 272.0f}, {284.0f, 384.0f}, {z > 0 ? 384.0f : 396.0f, kCityHi.x}})      // open where avenues go on
         wall({(a + b) * 0.5f, 1.3f, z}, {b - a, 2.6f, 0.4f});
     wall({kCityHi.x, 1.3f, 7}, {0.4f, 2.6f, 174});
     wall({kWest, 1.3f, -58}, {0.4f, 2.6f, 44});
     wall({kWest, 1.3f, 86}, {0.4f, 2.6f, 16});
     const glm::vec3 tints[] = {{0.50f, 0.54f, 0.58f}, {0.62f, 0.52f, 0.42f}, {0.44f, 0.50f, 0.54f}, {0.66f, 0.64f, 0.60f}, {0.52f, 0.40f, 0.34f}};
     for (int i = 0; i < 13; ++i) {
-        const float x = 112 + 28 * static_cast<float>(i), h = 20 + (i > 6 ? 14 : 9) * static_cast<float>((i * 3) % 5);
-        if (x < 355) continue;                               // Green Valley and Harbor Bay begin there
-        hall({x, 0, -98}, {20, h, 18}, tints[i % 5]);
+        const float x = 112 + 28 * static_cast<float>(i);
+        if (x < 355) continue;                               // Harbor Bay is there
         hall({x - 6, 0, 112}, {21, 14 + 8 * static_cast<float>((i * 2) % 5), 18}, tints[(i + 2) % 5]);
     }
     for (int i = 0; i < 6; ++i) hall({kCityHi.x + 20, 0, -66 + 30 * static_cast<float>(i)}, {20, 24 + 10 * static_cast<float>((i * 2) % 4), 21}, tints[(i + 1) % 5]);

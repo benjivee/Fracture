@@ -145,6 +145,8 @@ public:
     void clear();
     void tie(ObjectId id, glm::vec3 anchor, float length);   // hangs an object on a rope
 
+    void untie(ObjectId id);
+
     void settle(bool asleep = true);                         // puts every object to sleep, or wakes it
     void step();                                             // exactly one fixed step
     void apply(const PhysicsSettings& s);

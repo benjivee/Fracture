@@ -6,7 +6,7 @@
 
 namespace fr {
 struct VehicleModel {
-    struct Piece { const char* name; glm::vec3 at, size; MaterialId mat; glm::vec3 tint; float fill = 1; bool tough = false; float buoy = 0; };   // forward is +x, right is +z, 0 is the ground. A tint below 0 takes the paint
+    struct Piece { const char* name; glm::vec3 at, size; MaterialId mat; glm::vec3 tint; float fill = 1; bool tough = false; float buoy = 0; bool round = false; };   // forward is +x, right is +z, 0 is the ground. A tint below 0 takes the paint. round: a tube lying along the vehicle
     struct Wheel { glm::vec3 at; float radius, wide; bool steers; };
     const char* name;
     const char* about;
@@ -21,11 +21,21 @@ struct VehicleModel {
     glm::vec3 eye;                                           // the view from inside
     float back, up;                                          // where the following camera hangs
     bool tracks = false, rockets = false, boat = false;
+    enum class Fly { No, Rotor, Wings } fly = Fly::No;
+    float lift = 0, turn = 0;                                // aircraft: metres a second it needs to stay up, and radians a second it can turn
+    bool cannon = false, nukes = false, crane = false;
+    glm::vec3 mouth{0};                                      // where what it fires comes out, or the pivot of what turns on top of it
+    bool armed() const { return rockets || cannon || nukes; }
 };
-enum class VehicleKind { Racer, Car, RamTruck, Bulldozer, RocketTruck, Count, PoliceCar = Count, Ambulance, FireTruck, Bus, Boat };   // up to Count they are on the Q screen, the others stand in the city
+enum class VehicleKind { Racer, Car, RamTruck, Bulldozer, RocketTruck, Crane, Tank, Helicopter, Count, PoliceCar = Count, Ambulance, FireTruck, Bus, Boat, Bomber, Jet };   // up to Count they are on the Q screen, the others stand in the city
 const VehicleModel& vehicleModel(VehicleKind k);
 
-struct DriveInput { float gas = 0, steer = 0; bool brake = false, boost = false; };   // steer: 1 = right
+struct DriveInput {
+    float gas = 0, steer = 0;                                // steer: 1 = right
+    bool brake = false, boost = false;                       // in the air: up and down
+    glm::vec3 look{1, 0, 0};                                 // where the driver looks: turrets, cranes and planes turn that way
+    bool swing = false;                                      // the wrecking ball gets a push, once
+};
 
 class Garage {
 public:
@@ -38,6 +48,15 @@ public:
         std::vector<Wheel> wheels;
         float steer = 0, run[2] = {0, 0};                    // run: how far each track has travelled
         bool boosting = false, grounded = false, flooded = false;
+        float aim = 0, rise = 0;                             // of what turns on top, against the vehicle, radians
+        float rotor = 0, power = 0;                          // where the rotor stands, and how fast it or the engine runs, 0 to 1
+        float bank = 0, cruise = 0;                          // a plane: how it leans, and the speed it keeps
+        glm::vec3 going{0};                                  // the speed it was given in the last step
+        int stunned = 0;                                     // steps it tumbles after flying into something
+        ObjectId ball = kNoObject;
+        float cable = 0;
+        bool parked = false;                                 // belongs where it stands: never makes room for another
+        bool away = false;                                   // over the edge of the map
         int calm = 0;                                        // steps without moving, with nobody in it
         int over = 0;                                        // steps spent lying on its side
     };
@@ -45,11 +64,18 @@ public:
     void clear() { vehicles_.clear(); driving_ = -1; }
 
     // Puts a new one down with its wheels at height at.y. yaw 0 faces +x. False when something stands there.
-    bool spawn(VehicleKind k, glm::vec3 at, float yaw);
+    bool spawn(VehicleKind k, glm::vec3 at, float yaw, bool parked = false);
     ObjectId frameOf(ObjectId part) const;                   // the frame of the vehicle this is part of, if it can be driven
     bool enter(ObjectId frame);
     glm::vec3 leave();                                       // returns a free spot beside it, for the driver's feet
     void upright();                                          // back on its wheels
+    float reel();                                            // the next length of the crane's cable; returns it
+    static glm::vec3 boom();                                 // the tip of the crane's boom, seen from its turntable
+    glm::vec3 boomTip(const Vehicle& v) const;
+    float height(const Vehicle& v) const;                    // of an aircraft above what is below it, up to 300 m
+    glm::vec3 velocity(const Vehicle& v) const;
+    static constexpr glm::vec2 kSkyLo{-190, -430}, kSkyHi{780, 430};                       // planes turn back here
+    static constexpr float kCeiling = 230;
     DriveInput input;
     const Water* water = nullptr;                            // engines stop in deep water, and boats need it
     float road = 1;                                          // grip of the ground: less when it is wet or white
@@ -65,6 +91,11 @@ public:
 
 private:
     void drive(Vehicle& v, bool on);
+    void hover(Vehicle& v, bool on);
+    void glide(Vehicle& v, bool on);
+    void swing(Vehicle& v, bool on);
+    bool crash(Vehicle& v);
+    void turnTo(Vehicle& v, glm::quat want, float quick);
     std::vector<std::pair<ObjectId, glm::vec3>> front(const Vehicle& v, float way, float reach) const;
     void ram(const Vehicle& v, float fast);
     void shove(const Vehicle& v);

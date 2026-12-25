@@ -1,7 +1,9 @@
 // Disasters as the player meets them: starting them, and how they look and sound. What they do is in disasters.cpp.
 #include "game/app.h"
 #include <algorithm>
+#include <imgui.h>
 #include <cmath>
+#include <glm/gtx/quaternion.hpp>
 
 namespace fr {
 void App::startDisaster(Disasters::Kind k) {
@@ -38,7 +40,10 @@ void App::showDisasters(float dt) {
     }
 }
 
-void App::drawDisasters(std::vector<DrawItem>& out, std::vector<Dust>& dust, const std::optional<Disasters::Tornado>& t, const std::vector<Disasters::Meteor>& meteors, float time, glm::vec3 eye) const {
+void App::drawDisasters(std::vector<DrawItem>& out, std::vector<Dust>& dust, const Doom& x, float time, glm::vec3 eye) const {
+    drawNuclear(out, dust, x, eye);
+    const auto& t = x.tornado;
+    const auto& meteors = x.meteors;
     for (const Disasters::Meteor& m : meteors) if (m.wait <= 0) {
         DrawItem d;
         d.mesh = MeshId::Rock;
@@ -83,8 +88,89 @@ void App::drawDisasters(std::vector<DrawItem>& out, std::vector<Dust>& dust, con
     }
 }
 
+// The bombs on their way down, and what stands over the place afterwards. All of the cloud follows from its age, so a replay can run it backwards.
+void App::drawNuclear(std::vector<DrawItem>& out, std::vector<Dust>& dust, const Doom& x, glm::vec3 eye) const {
+    auto item = [&](MeshId mesh, glm::vec3 pos, glm::quat rot, glm::vec3 size, glm::vec3 tint, float glow = 0) {
+        DrawItem d;
+        d.mesh = mesh;
+        d.pos = pos;
+        d.rot = rot;
+        d.size = size;
+        d.tint = tint;
+        d.glow = glow;
+        d.surface = static_cast<int>(Surface::PaintedSmooth);
+        out.push_back(d);
+    };
+    for (const Disasters::Nuke& n : x.nukes) {
+        const glm::vec3 at = glm::mix(n.prev, n.pos, alpha_), way = glm::normalize(n.vel + glm::vec3(0, -6, 0));
+        const glm::quat q = glm::rotation(glm::vec3(0, 1, 0), way);
+        item(MeshId::Cylinder, at, q, {0.9f, 2.2f, 0.9f}, {0.24f, 0.27f, 0.14f});
+        item(MeshId::Sphere, at + way * 1.1f, q, {0.9f, 1.1f, 0.9f}, {0.62f, 0.05f, 0.03f});
+        for (float a : {0.0f, 1.5707963f}) item(MeshId::Box, at - way * 1.35f, q * glm::angleAxis(a, glm::vec3(0, 1, 0)), {1.5f, 0.7f, 0.06f}, {0.12f, 0.13f, 0.10f});
+    }
+    for (glm::vec3 s : x.scars) {                            // burnt ground, darkest in the middle
+        const float grown = x.clouds.empty() ? 1.0f : std::min(1.0f, x.clouds.back().age * 1.5f);
+        if (glm::distance(s, eye) < 420) for (int i = 0; i < 3; ++i) {
+            const float r = Disasters::kFireball * (0.95f - 0.27f * static_cast<float>(i)) * grown;
+            item(MeshId::Cylinder, s + glm::vec3(0, 0.128f + 0.012f * static_cast<float>(i), 0), {1, 0, 0, 0}, {2 * r, 0.02f, 2 * r}, glm::vec3(0.075f - 0.022f * static_cast<float>(i)));
+        }
+    }
+    for (const Disasters::Cloud& c : x.clouds) {
+        const float a = c.age, end = std::clamp((Disasters::kCloud - a) / 16, 0.0f, 1.0f), ease = 1 - std::exp(-a / 6.5f);
+        const float hot = std::exp(-a / 3.2f), rise = 12 + 126 * ease, cap = 17 + 43 * ease;
+        auto fr = [](float v) { return v - std::floor(v); };
+        auto puff = [&](glm::vec3 at, float size, glm::vec3 colour, float alpha, float turn) { if (alpha > 0.01f) dust.push_back({at, size, {colour, alpha * end}, turn}); };
+        if (a < 1.6f) {                                      // the fireball itself
+            const float r = 7 + 34 * (1 - std::exp(-a * 3.5f));
+            item(MeshId::Sphere, c.at + glm::vec3(0, r * 0.35f, 0), {1, 0, 0, 0}, glm::vec3(r * 1.7f * std::min(1.0f, (1.6f - a) * 2.0f)), {1.0f, 0.72f, 0.36f}, 60 * std::exp(-a * 1.2f));
+        }
+        const glm::vec3 smoke(0.30f, 0.26f, 0.23f), fire(5.0f, 1.7f, 0.35f);
+        // The cap: a ring that rolls over itself.
+        for (int i = 0; i < 170; ++i) {
+            const float k = static_cast<float>(i), round = k * 2.399963f, roll = fr(k * 0.7549f) * 6.2831853f + a * 0.8f, thick = cap * 0.42f;
+            const float out2 = cap * 0.62f + std::cos(roll) * thick, up = std::sin(roll) * thick * 0.85f;
+            const float heat = std::clamp(hot * (1.25f - 0.5f * std::sin(roll)), 0.0f, 1.0f);
+            puff(c.at + glm::vec3(std::cos(round) * out2, rise + up, std::sin(round) * out2), cap * (0.44f + 0.22f * fr(k * 0.37f)), glm::mix(smoke * (0.85f + 0.55f * std::sin(roll) + 0.25f * (fr(k * 0.43f) - 0.5f)), fire * (0.4f + hot), heat), 0.80f * std::min(1.0f, a * 1.5f), round + a * 0.1f);
+        }
+        for (int i = 0; i < 60; ++i) {                       // and its domed top
+            const float k = static_cast<float>(i), round = k * 2.399963f, r = cap * 0.70f * std::sqrt((k + 0.5f) / 60), dome = 0.30f + 0.28f * (1 - r / cap);
+            puff(c.at + glm::vec3(std::cos(round) * r, rise + cap * dome, std::sin(round) * r), cap * (0.42f + 0.2f * fr(k * 0.37f)), glm::mix(smoke * (1.2f + 0.3f * fr(k * 0.43f)), fire * 0.5f, hot * 0.6f), 0.75f * std::min(1.0f, a * 1.5f), round);
+        }
+        for (int i = 0; i < 64; ++i) {                       // the stem, drawn up into it
+            const float k = static_cast<float>(i), h = fr(k / 64 + a * 0.05f), round = k * 2.399963f + a * 0.25f;
+            const float r = 5 + 6 * std::pow(1 - h, 3.0f) * (1 + ease) + 5 * h * h, heat = hot * h;
+            puff(c.at + glm::vec3(std::cos(round) * r * 0.6f, h * rise, std::sin(round) * r * 0.6f), r * 1.9f, glm::mix(smoke * (0.75f + 0.35f * fr(k * 0.43f)), fire * 0.4f, heat), 0.72f * std::min(1.0f, a), round);
+        }
+        const float ring = std::min(Disasters::kWave * 1.05f, 8 + a * Disasters::kWaveSpeed), fade = std::clamp(1.4f - a / 5, 0.0f, 1.0f);
+        if (fade > 0) for (int i = 0; i < 84; ++i) {         // the wall of dust that runs along the ground
+            const float k = static_cast<float>(i), round = k * 6.2831853f / 84, r = ring - 7 * fr(k * 0.618f);
+            puff(c.at + glm::vec3(std::cos(round) * r, 2.5f + 4 * fr(k * 0.37f), std::sin(round) * r), 9 + 0.05f * ring, {0.50f, 0.45f, 0.38f}, 0.50f * fade, round);
+        }
+        for (int i = 0; i < 50; ++i) {                       // what stays on the ground
+            const float k = static_cast<float>(i), round = k * 2.399963f, r = (18 + 34 * ease) * std::sqrt((k + 0.5f) / 50);
+            puff(c.at + glm::vec3(std::cos(round) * r, 2 + 4 * fr(k * 0.61f), std::sin(round) * r), 15, smoke * 0.9f, 0.42f * std::min(1.0f, a * 0.7f) * std::clamp(1.6f - a / 22, 0.0f, 1.0f), round + a * 0.05f);
+        }
+    }
+}
+
+void App::drawFlash(const std::vector<Disasters::Cloud>& clouds, glm::vec3 eye) {
+    float white = 0;
+    for (const Disasters::Cloud& c : clouds) white = std::max(white, std::min(0.92f, 1.15f * std::exp(-c.age * 1.7f)) * std::clamp(1.25f - glm::distance(c.at, eye) / 700, 0.15f, 1.0f));
+    if (white > 0.01f) ImGui::GetForegroundDrawList()->AddRectFilled({0, 0}, ImGui::GetIO().DisplaySize, ImGui::ColorConvertFloat4ToU32({1.0f, 0.97f, 0.90f, white}));
+}
+
 void App::hearDisasters() {
     const glm::vec3 me = player_->eye(1);
+    for (const Disasters::Nuke& n : disasters_->nukes()) if (n.vel.y < 0) sound_.hum(Loop::Booster, n.pos, 0.45f, 0.5f + 0.012f * -n.vel.y, 40.0f);
+    if (const size_t n = disasters_->clouds().size(); n != clouds_) {
+        if (n > clouds_) {                                   // much deeper and longer than any other bang
+            const glm::vec3 at = disasters_->clouds().back().at;
+            sound_.play(Snd::Blast, at, 1.6f, 0.42f, 260);
+            sound_.play(Snd::Thunder, at, 1.3f, 0.45f, 260);
+            sound_.play(Snd::Thunder, me, 0.8f, 0.60f, 100);
+        }
+        clouds_ = n;
+    }
     if (const float s = disasters_->shaking(me); s > 0) sound_.hum(Loop::Rumble, std::min(1.0f, s * 0.95f), 0.62f + 0.2f * s);
     if (const auto& t = disasters_->tornado()) {
         const float grown = std::min({1.0f, t->age / 3, t->left / 2});

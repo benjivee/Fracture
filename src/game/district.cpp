@@ -49,6 +49,7 @@ void District::build() {
     roads_.clear();
     door_ = {};
     crane_ = {};
+    radar_ = {};
     belt_ = {};
     pools_.clear();
     mill_ = {};
@@ -71,6 +72,7 @@ void District::build() {
     city();
     harbour();
     valley();
+    base();
     destruction_.settle();
 
     // The warehouse door runs along the outside of the wall.

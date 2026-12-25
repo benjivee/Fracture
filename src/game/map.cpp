@@ -54,6 +54,7 @@ void App::travel(const District::Place& p) {
     if (!to) { say("There is no room to stand there"); return; }
     const bool beside = glm::distance(to->at, p.at) > 0.5f;
     player_->teleport(to->at, to->yaw, to->pitch);
+    fromHome_ = false;
     setMenu(false);
     if (beside && *p.name) say(std::string(p.name) + (p.indoors ? " is gone or blocked. This is the ground beside it" : " is blocked. This is beside it"));
     else if (*p.name) say(p.name);

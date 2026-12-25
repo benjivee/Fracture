@@ -18,6 +18,7 @@ EMSCRIPTEN_KEEPALIVE void fr_button(int b, int down) { if (gApp) gApp->onButton(
 EMSCRIPTEN_KEEPALIVE void fr_wheel(float notches) { if (gApp) gApp->onWheel(notches); }
 EMSCRIPTEN_KEEPALIVE void fr_menu(int open) { if (gApp) gApp->setMenu(open); }
 EMSCRIPTEN_KEEPALIVE void fr_start() { if (gApp) gApp->start(); }
+EMSCRIPTEN_KEEPALIVE void fr_open(int map) { if (gApp) gApp->openFromHome(map); }   // from the home page
 EMSCRIPTEN_KEEPALIVE void fr_blur() { if (gApp) gApp->releaseKeys(); }
 EMSCRIPTEN_KEEPALIVE const char* fr_state() { static std::string s; s = gApp ? gApp->state() : "{}"; return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE void fr_unfreeze() { if (gApp) gApp->unfreeze(); }

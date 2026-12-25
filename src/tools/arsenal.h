@@ -11,6 +11,7 @@ public:
     static constexpr float kPlace = 8, kLaserReach = 70, kFlameReach = 9;
     Arsenal(Physics& p, Destruction& d, Fire& f) : physics_(p), destruction_(d), fire_(f) {}
     void clear();
+    void shell(glm::vec3 from, glm::vec3 dir, float kg, float speed) { rockets_.push_back({from, dir * speed, 0, kg}); shots_.push_back(Tool::Cannon); kick_ = 1; }     // of a tank
     void setAim(glm::vec3 muzzle) { muzzle_ = muzzle; }      // where shots seem to come from
 
     // The use key went down. Returns what to tell the player, or nothing.

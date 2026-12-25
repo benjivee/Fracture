@@ -48,7 +48,9 @@ public:
     void onWheel(float notches);
     void releaseKeys();
     void setMenu(bool open);
-    void start() { started_ = true; sound_.start(); }           // the player pressed Play
+    void start();                                               // the player pressed Play
+    void openFromHome(bool map);                                // the map or the challenges, without playing yet
+    void goHome();                                              // leaves the game for the home page, and holds the world still
     void scene(const std::string& name);
     void unfreeze() { frozen_ = false; }
     std::string state() const;                   // JSON, read by the browser tests
@@ -105,7 +107,18 @@ private:
     // disaster_view.cpp
     void startDisaster(Disasters::Kind k);
     void showDisasters(float dt);
-    void drawDisasters(std::vector<DrawItem>& out, std::vector<Dust>& dust, const std::optional<Disasters::Tornado>& t, const std::vector<Disasters::Meteor>& meteors, float time, glm::vec3 eye) const;
+    struct Doom {                                // what the disasters look like at one moment, in the game or in a replay
+        const std::optional<Disasters::Tornado>& tornado;
+        const std::vector<Disasters::Meteor>& meteors;
+        const std::vector<Disasters::Nuke>& nukes;
+        const std::vector<Disasters::Cloud>& clouds;
+        const std::vector<glm::vec3>& scars;
+    };
+    void drawDisasters(std::vector<DrawItem>& out, std::vector<Dust>& dust, const Doom& x, float time, glm::vec3 eye) const;
+    void drawNuclear(std::vector<DrawItem>& out, std::vector<Dust>& dust, const Doom& x, glm::vec3 eye) const;
+    void drawFlash(const std::vector<Disasters::Cloud>& clouds, glm::vec3 eye);          // the white light of it, over the whole screen
+    void drawAim(std::vector<DrawItem>& out) const;                                      // where a bomb would land
+    void dropNuke();
     void hearDisasters();
     void disasterButtons(float full);            // in hud.cpp
     // replay.cpp
@@ -170,6 +183,8 @@ private:
     std::unique_ptr<Disasters> disasters_;
     float gloom_ = 0;                            // how much a tornado darkens the sky
     size_t meteors_ = 0;
+    size_t clouds_ = 0;
+    float nextShot_ = 0;                         // of the gun of a vehicle, on the clock of the game
     std::array<glm::ivec2, 5> disasterAt_{};     // where the buttons are, for the browser tests
     Recorder recorder_;
     std::optional<Playback> show_;               // the replay on the screen
@@ -206,6 +221,9 @@ private:
     ImFont* font_ = nullptr;
 
     bool loading_ = true, started_ = false, frozen_ = false, menu_ = false, slow_ = false, quick_ = false;     // quick_: the open menu is the small picker
+    bool atHome_ = false, fromHome_ = false;                      // on the home page after playing; a screen opened from there
+    bool ducked_ = false;                                       // a tap on Ctrl crouches until the next one
+    double duckedAt_ = 0;
     Page page_ = Page::Tools;
     int item_ = 0, mat_ = 2;
     float scale_ = 1.0f, hour_ = 9.4f, clock_ = 0, bank_ = 0, alpha_ = 1, fps_ = 60, worst_ = 0, physMs_ = 0;

@@ -1,6 +1,6 @@
 #pragma once
 // The world: the Industrial District with its streets, buildings, machines you can use and loose goods, and the city
-// that joins it in the east (city.cpp). Harbor Bay and Green Valley lie south and north of the city (regions.cpp). The Stage 1 and 2 test yard is one of the blocks of the district.
+// that joins it in the east (city.cpp). Harbor Bay and Green Valley lie south and north of the city (regions.cpp), the Military Base in the north east (military.cpp). The Stage 1 and 2 test yard is one of the blocks of the district.
 #include "game/building.h"
 #include "game/region_buildings.h"
 #include "game/water.h"
@@ -34,12 +34,12 @@ public:
     std::optional<glm::vec3> takeRing() { return std::exchange(rang_, std::nullopt); }     // the church bell
     static const std::vector<glm::vec3>& finds();            // golden gears hidden about the map
     static const char* regionAt(glm::vec3 p);
-    static const std::array<Area, 4>& areas();
+    static const std::array<Area, 5>& areas();
     // Travelling (travel.cpp). `landing`: free ground at or beside a spot, with a view of it. `arrive`: a place, or free ground
     // beside it when it has fallen or is blocked.
     std::optional<Place> landing(glm::vec2 to, float yaw = 0) const;
     std::optional<Place> arrive(const Place& p) const;
-    static constexpr glm::vec2 kLo{-44, -290}, kHi{452, 292};               // the whole map
+    static constexpr glm::vec2 kLo{-44, -290}, kHi{640, 292};               // the whole map
     static constexpr glm::vec2 kCityLo{96, -80}, kCityHi{452, 94};
     static constexpr glm::vec2 kDistrictLo{-44, -36}, kDistrictHi{96, 78};
 
@@ -54,6 +54,8 @@ private:
     void sea(glm::vec2 lo, glm::vec2 hi, float level);
     void harbour();
     void valley();
+    void base();                                             // military.cpp
+    void drawRadar(std::vector<DrawItem>& out) const;
     void stepRegions();
     void ground();
     void streets();
@@ -75,6 +77,7 @@ private:
     std::vector<Road> roads_;
     std::vector<Water::Pool> pools_;
     struct Mill { ObjectId axle = kNoObject; glm::vec3 at{0}; float turn = 0, speed = 0.4f; } mill_;
+    Mill radar_;
     Freighter ship_{-1, {}};
     ObjectId bell_ = kNoObject, ring_ = kNoObject;
     std::vector<ObjectId> stops(ObjectId id) const;

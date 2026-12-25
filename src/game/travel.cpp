@@ -2,9 +2,10 @@
 #include "game/district.h"
 
 namespace fr {
-const std::array<District::Area, 4>& District::areas() {
-    static const std::array<Area, 4> all{{{"Industrial District", kDistrictLo, kDistrictHi, {0.21f, 0.18f, 0.15f}}, {"Metro City", kCityLo, kCityHi, {0.17f, 0.19f, 0.22f}},
-                                          {"Harbor Bay", {96, 94}, {342, kHi.y}, {0.20f, 0.20f, 0.19f}}, {"Green Valley", {96, kLo.y}, {342, -80}, {0.13f, 0.21f, 0.11f}}}};
+const std::array<District::Area, 5>& District::areas() {
+    static const std::array<Area, 5> all{{{"Industrial District", kDistrictLo, kDistrictHi, {0.21f, 0.18f, 0.15f}}, {"Metro City", kCityLo, kCityHi, {0.17f, 0.19f, 0.22f}},
+                                          {"Harbor Bay", {96, 94}, {342, kHi.y}, {0.20f, 0.20f, 0.19f}}, {"Green Valley", {96, kLo.y}, {342, -80}, {0.13f, 0.21f, 0.11f}},
+                                          {"Military Base", {342, kLo.y}, {kHi.x, -80}, {0.17f, 0.19f, 0.13f}}}};
     return all;
 }
 

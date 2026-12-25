@@ -1,6 +1,6 @@
 // The city: the way in, the stairs, a tower, a car, the petrol pumps and the repair gun, with real key presses.
 import {open,ready} from './lib.mjs'; const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const {b,g}=await open('http://localhost:8123/game',900,520); await ready(g); await g.evaluate(()=>localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n')); await g.reload(); await ready(g); await g.mouse.click(400,200); await wait(500);
+const {b,g}=await open('http://localhost:8123/game',900,520); await ready(g); await g.evaluate(()=>localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n')); await g.reload(); await ready(g); await g.click('#go'); await wait(500);
 let bad=0; const check=(n,ok,...v)=>{ if(!ok) bad++; console.log(ok?'PASS':'FAIL',n,JSON.stringify(v)); };
 const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
 const press=async(k,ms=120)=>{ await g.keyboard.press(k,{delay:ms}); await wait(250); };

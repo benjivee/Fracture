@@ -44,13 +44,13 @@ TEST_CASE("the district stands still") {
     for (ObjectId i = 0; i < w.p.objects().size(); ++i) if (w.p.objects()[i].alive && w.d.load(i) > 0.7f) { const Object& o = w.p.objects()[i]; std::printf("    %s at %.1f %.1f %.1f load %.2f\n", o.desc.name, double(o.curr.pos.x), double(o.curr.pos.y), double(o.curr.pos.z), double(w.d.load(i))); }
     w.run(60);
     w.report("after a minute");
-    for (auto& s : w.d.sites()) if (s.name != "Cars" && s.name != "Furniture" && s.name != "Boats" && s.name != "Service vehicles" && s.name != "Train") { CHECK(s.standing == s.planned); CHECK(s.worst < 0.8f); }
+    for (auto& s : w.d.sites()) if (s.name != "Cars" && s.name != "Furniture" && s.name != "Boats" && s.name != "Service vehicles" && s.name != "Army trucks" && s.name != "Train") { CHECK_MESSAGE(s.standing == s.planned, s.name); CHECK_MESSAGE(s.worst < 0.8f, s.name); }
     CHECK(w.p.movingCount() == 0);
     // Nothing starts inside something else: waking it all up changes nothing.
     w.p.settle(false);
     w.run(20);
     w.report("woken up");
-    for (auto& s : w.d.sites()) if (s.name != "Cars" && s.name != "Furniture" && s.name != "Boats" && s.name != "Service vehicles" && s.name != "Train") CHECK(s.standing == s.planned);
+    for (auto& s : w.d.sites()) if (s.name != "Cars" && s.name != "Furniture" && s.name != "Boats" && s.name != "Service vehicles" && s.name != "Army trucks" && s.name != "Train") CHECK(s.standing == s.planned);
 }
 TEST_CASE("each district building comes down when its base is blown out, and can be repaired") {
     for (const char* name : {"Factory", "Warehouse", "Workshop", "Chimney", "Water tower"}) {
@@ -174,7 +174,7 @@ TEST_CASE("the tallest tower falls over instead of sinking into its own rubble")
     const glm::vec3 c = w["Meridian tower"].centre;
     CHECK(w.top(s) > 140);
     for (glm::vec3 at : {glm::vec3(-7, 1.5f, -7), glm::vec3(0, 1.5f, -7), glm::vec3(-7, 1.5f, 0)}) w.d.explode(c + at, 12);
-    w.run(30);
+    for (int i = 0; i < 8; ++i) { w.run(5); std::printf("  after %d s %.0f m high\n", (i + 1) * 5, double(w.top(s))); }
     float far = 0;                                           // how far from its foot parts of it have come down
     for (ObjectId i = 0; i < w.p.objects().size(); ++i) if (const Object& o = w.p.objects()[i]; o.alive && w.d.siteOf(i) == s) far = std::max(far, glm::length(glm::vec2(o.curr.pos.x - c.x, o.curr.pos.z - c.z)));
     std::printf("  %.1f m high, reaches %.0f m from its foot, slowest step %.1f ms, mean %.2f ms\n", static_cast<double>(w.top(s)), static_cast<double>(far), w.slowest, w.total / 1800);

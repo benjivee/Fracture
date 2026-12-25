@@ -40,6 +40,7 @@ TEST_CASE("every vehicle drives, steers and stops") {
     for (int i = 0; i < static_cast<int>(VehicleKind::Count); ++i) {
         const VehicleModel& m = vehicleModel(static_cast<VehicleKind>(i));
         CAPTURE(m.name);
+        if (m.fly != VehicleModel::Fly::No) continue;         // test_military.cpp
         Road r;
         REQUIRE(r.get(static_cast<VehicleKind>(i), kStreet, 0));
         const float rest = r.at().y;

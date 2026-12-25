@@ -28,7 +28,7 @@ SOFTWARE.
 <head>
 <meta charset="utf-8">
 <title>FRACTURE</title>
-<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Walk a city and an industrial district and bring down glass towers, flats, shops, a city hall, a factory, a chimney and more, blow up cars and petrol pumps, with a sledgehammer, a jackhammer, a laser, guns, a cannon, rockets, grenades, bombs, an air strike, boosters, a winch, a flamethrower, a gravity gun or a wrecking crane: each collapses according to the supports that are left. Drive a ram truck, a bulldozer or a rocket truck through them. Repair them, scan them, or build your own. Pick up, throw and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Travel by map, start disasters, and record and replay what falls. Challenges with stars and awards. Realistic daylight look, played with a keyboard and trackpad.">
+<meta name="claude:search" content="FRACTURE is a first and third person 3D physics sandbox that runs in the browser. Walk a city, an industrial district and a military base and bring down glass towers, flats, shops, a city hall, a factory, a chimney and more, blow up cars and petrol pumps, with a sledgehammer, a jackhammer, a laser, guns, a cannon, rockets, grenades, bombs, an air strike, boosters, a winch, a flamethrower, a gravity gun or a wrecking crane: each collapses according to the supports that are left. Drive a ram truck, a bulldozer or a tank through them, fly a helicopter or a jet, or drop a nuclear bomb from a bomber. Repair them, scan them, or build your own. Pick up, throw and spawn objects made of concrete, steel, wood, brick, glass, stone, plastic and rubber, and change gravity. Travel by map, start disasters, and record and replay what falls. Challenges with stars and awards. Realistic daylight look, played with a keyboard and trackpad.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -39,7 +39,7 @@ html,body{margin:0;height:100%;background:#15181b;color:#f1f0ec;font:16px/1.5 Ro
 /* Not quite opaque, so that Chrome always mixes the game into the page. Otherwise it may hand the game straight to the screen,
    and each time it switches between the two ways, the last picture of the page, the start screen, can flash up. */
 #canvas{opacity:.999}
-#cover{position:fixed;inset:0;display:flex;flex-direction:column;padding:clamp(20px,5vw,64px);background:linear-gradient(to top,rgba(12,14,16,.94),rgba(12,14,16,.45) 60%,rgba(12,14,16,.15));cursor:pointer;overflow:auto}
+#cover{position:fixed;inset:0;display:flex;flex-direction:column;padding:clamp(20px,5vw,64px);background:linear-gradient(to top,rgba(12,14,16,.94),rgba(12,14,16,.45) 60%,rgba(12,14,16,.15));overflow:auto}
 #cover[hidden]{display:none}
 h1{margin:auto 0 0;font-size:clamp(44px,9vw,104px);line-height:.95;font-weight:800;letter-spacing:-.02em}
 #cover p{margin:10px 0 0;max-width:58ch}
@@ -69,8 +69,8 @@ kbd{min-width:26px;padding:2px 7px;border:1px solid rgba(255,255,255,.28);border
   <div id="bar"><i></i></div>
   <div id="start">
     <button id="go" disabled>Loading</button>
-    <button class="more" data-key="KeyM" hidden>Pick a place on the map</button>
-    <button class="more" data-key="KeyJ" hidden>Challenges</button>
+    <button class="more" data-open="map" hidden>Pick a place on the map</button>
+    <button class="more" data-open="challenges" hidden>Challenges</button>
     <button class="more" id="wide" hidden>Full screen</button>
   </div>
   <dl id="keys">
@@ -85,7 +85,7 @@ kbd{min-width:26px;padding:2px 7px;border:1px solid rgba(255,255,255,.28);border
     <div><dt><kbd>R</kbd></dt><dd>set off charges, reel in</dd></div>
     <div><dt><kbd>Z</kbd></dt><dd>spawn an object</dd></div>
     <div><dt><kbd>Space</kbd><kbd>Shift</kbd></dt><dd>jump, sprint</dd></div>
-    <div><dt><kbd>V</kbd></dt><dd>crouch, dive</dd></div>
+    <div><dt><kbd>Ctrl</kbd><kbd>V</kbd></dt><dd>crouch, dive: tap Ctrl</dd></div>
     <div><dt><kbd>T</kbd></dt><dd>slow motion</dd></div>
     <div><dt><kbd>Y</kbd></dt><dd>watch the last minute again</dd></div>
     <div><dt><kbd>Hold G</kbd></dt><dd>rebuild everything</dd></div>
@@ -106,30 +106,36 @@ var Module = (() => {
     if (!on) { if (document.pointerLockElement) document.exitPointerLock(); return; }
     try { const p = canvas.requestPointerLock({ unadjustedMovement: false }); if (p && p.catch) p.catch(() => {}); } catch (e) {}
   };
-  // `first`: a key to press at once, such as the one that opens the map. That screen needs the pointer free.
-  const start = first => {
+  // `screen`: open only the map or the challenges. The game begins when a place or a challenge is chosen there.
+  const start = screen => {
     if (!ready || broken || playing) return;
     playing = true;
     cover.remove();                                                  // gone from the page, not only hidden: nothing is left to flash up
     canvas.focus();
-    call('fr_start');
-    if (first) { key(first, 1); key(first, 0); } else capture(true);
+    if (screen) call('fr_open', screen === 'map' ? 1 : 0); else { call('fr_start'); if (!want) capture(true); }
   };
-  cover.addEventListener('click', e => { if (!e.target.closest('#start')) start(); });
   go.addEventListener('click', () => start());
-  for (const b of document.querySelectorAll('[data-key]')) b.addEventListener('click', () => start(b.dataset.key));
+  for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => start(b.dataset.open));
   const wide = $('wide');
   wide.addEventListener('click', () => Module.fullscreen(!document.fullscreenElement));
-  document.addEventListener('fullscreenchange', () => { wide.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; });
+  document.addEventListener('fullscreenchange', () => {
+    // In full screen Chrome can hand Ctrl+W to the game, though not to a game inside another page.
+    if (document.fullscreenElement) navigator.keyboard?.lock?.(['KeyW']).catch(() => {}); else navigator.keyboard?.unlock?.();
+    wide.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen';
+  });
 
   // Esc lets go of the pointer before the game sees the key, so that opens the menu.
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && want && playing) { want = false; call('fr_menu', 1); } });
 
+  const crouched = /^(Control|Key[WASD]$|Space$|Shift)/;
+  // No page can stop Ctrl+W from closing its tab, but it can have the browser ask first.
+  addEventListener('beforeunload', e => { if (playing && want) { e.preventDefault(); e.returnValue = ''; } });
   const ours = /^(Tab|Space|Arrow|Bracket|Quote|Slash|Backspace|F3$)/;
   addEventListener('keydown', e => {
     if (!playing) { if ((e.code === 'Enter' || e.code === 'Space') && !document.activeElement?.closest('#start')) start(); return; }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;                  // leave browser shortcuts alone
-    if (ours.test(e.code)) e.preventDefault();
+    // Ctrl crouches, so walking and jumping go on while it is down. Every other browser shortcut is left alone.
+    if (e.metaKey || e.altKey || (e.ctrlKey && !crouched.test(e.code))) return;
+    if (e.ctrlKey || ours.test(e.code)) e.preventDefault();
     if (!e.repeat) key(e.code, 1);
   });
   addEventListener('keyup', e => key(e.code, 0));
@@ -165,13 +171,14 @@ var Module = (() => {
 
   return {
     canvas, captureMouse: capture, fail,
+    home: () => { if (broken) return; playing = false; capture(false); document.body.append(cover); go.focus(); },
     fullscreen: on => { const p = on ? document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }) : document.exitFullscreen(); p?.catch?.(() => {}); },
     progress: p => {
       $('bar').firstElementChild.style.width = p * 100 + '%';
       if (p < 1) return;
       ready = true;
       $('bar').hidden = true;
-      note.textContent = 'A city, an industrial district, a harbour and a green valley, made of parts that hold each other up. Knock them out, blow them up or cut them, and watch what falls. Then rebuild it all.';
+      note.textContent = 'A city, a harbour, a green valley, an industrial district and a military base, made of parts that hold each other up. Knock them out, blow them up or cut them, and watch what falls. Then rebuild it all.';
       go.disabled = false; go.textContent = 'Play';
       for (const b of document.querySelectorAll('.more')) b.hidden = b === wide && !document.fullscreenEnabled;
     },

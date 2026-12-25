@@ -8,7 +8,7 @@ const press=async(k,ms=120)=>{ await g.keyboard.down(k); await wait(ms); await g
 const setKey=[1,1,2,4,2,6,6,6];  // the number key of each tool's set; pressing it again takes the next tool
 const tool=async n=>{ for(let i=0;i<7&&(await st()).tool!==n;i++) await press(String(setKey[n])); };
 const until=async(c,ms)=>{ for(let t=0;t<ms;t+=300){ if(c(await st())) return true; await wait(300);} return false; };
-await g.mouse.click(200,100); await wait(500);
+await (await f.$('#go')).click(); await wait(500);
 const yard=async()=>{ await f.evaluate(()=>{Module.ccall('fr_scene',null,['string'],['yard']);Module.ccall('fr_unfreeze',null,[],[]);}); await wait(600); }; await yard(); const all=(await st()).standing;
 let a=await st(); ok('building stands at the start',a.standing===all&&a.tool===2,JSON.stringify([a.standing,a.load,a.tool]));
 await g.keyboard.down('w'); await until(s=>s.x<-7.9,15000); await g.keyboard.up('w'); await wait(500);

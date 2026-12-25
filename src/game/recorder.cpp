@@ -9,7 +9,7 @@ static void pack(const glm::quat& q, int16_t* to) {
 }
 static bool same(const std::vector<Garage::Vehicle>& a, const std::vector<Garage::Vehicle>& b) {
     return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const Garage::Vehicle& x, const Garage::Vehicle& y) {
-        return x.frame == y.frame && x.steer == y.steer && x.run[0] == y.run[0] && x.run[1] == y.run[1] && x.boosting == y.boosting
+        return x.frame == y.frame && x.steer == y.steer && x.run[0] == y.run[0] && x.run[1] == y.run[1] && x.boosting == y.boosting && x.aim == y.aim && x.rise == y.rise && x.rotor == y.rotor && x.power == y.power
             && std::equal(x.wheels.begin(), x.wheels.end(), y.wheels.begin(), y.wheels.end(), [](const auto& p, const auto& q) { return p.drop == q.drop && p.before == q.before && p.spin == q.spin; });
     });
 }
@@ -108,6 +108,10 @@ void Recorder::step(const Physics& p, const Destruction& d, const Fire& f, const
         t->meteors.push_back(m);
         t->meteors.back().prev = m.pos - m.vel * (static_cast<float>(kEvery) * Physics::kStep);
     }
+    t->nukes = x.nukes();
+    for (auto& n : t->nukes) n.prev = n.pos - n.vel * (static_cast<float>(kEvery) * Physics::kStep);
+    t->clouds = x.clouds();
+    t->scars = x.scars();
     t->walker = w;
     t->cues = std::exchange(cues, {});
     if (number_ % 10 == 0) { lost_ = 0; for (int n : d.missing()) lost_ += n; }
@@ -256,7 +260,7 @@ void Recorder::study(Clip& clip) {
     int cause = first;
     for (int i = std::max(0, first - 6 * kRate); i < first; ++i) {
         const Tick& k = *t[static_cast<size_t>(i)];
-        if (k.meteors.empty() && !k.tornado && std::none_of(k.cues.begin(), k.cues.end(), [](const Cue& q) { return q.kind == Cue::Flash || q.blast; })) continue;
+        if (k.meteors.empty() && k.nukes.empty() && k.clouds.empty() && !k.tornado && std::none_of(k.cues.begin(), k.cues.end(), [](const Cue& q) { return q.kind == Cue::Flash || q.blast; })) continue;
         cause = i;
         break;
     }
