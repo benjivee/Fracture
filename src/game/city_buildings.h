@@ -13,11 +13,19 @@ struct FrameSpec {
     glm::vec3 steel, panel;
 };
 void buildFrameHouse(Destruction& d, const FrameSpec& s, glm::vec3 at, float front = 1);   // columns, beams and floors: towers, garage, building site
-void buildFlats(Destruction& d, const char* name, glm::vec3 at, int cells, int storeys, glm::vec3 paint, float front = 1);   // concrete walls carry the floors
-void buildShops(Destruction& d, const char* name, glm::vec3 at, int units, glm::vec3 brick, float front = 1);
+struct RowLook {                                             // what makes one row of flats or shops different from the next
+    float bend = 0;                                          // radians from one end to the other
+    float shift = 0;                                         // every second house stands this much further back
+    std::vector<int> less;                                   // so many storeys fewer, for each house
+    int roof = 0;                                            // see Roof in shapes.h
+    float high = 1.8f;                                       // and how high it is
+    glm::vec3 tiles{0.30f, 0.12f, 0.08f};
+};
+void buildFlats(Destruction& d, const char* name, glm::vec3 at, int cells, int storeys, glm::vec3 paint, float front = 1, const RowLook& look = {});   // concrete walls carry the floors
+void buildShops(Destruction& d, const char* name, glm::vec3 at, int units, glm::vec3 brick, float front = 1, const RowLook& look = {});
 void buildCityHall(Destruction& d, glm::vec3 at, float front = 1);
 void buildClockTower(Destruction& d, glm::vec3 at);
-void buildPetrolStation(Destruction& d, glm::vec3 at, float front = 1);      // the pumps explode
+void buildPetrolStation(Destruction& d, glm::vec3 at, float front = 1, int look = 0);      // the pumps explode
 void buildFootbridge(Destruction& d, glm::vec3 at);          // crosses a road that runs along x
 
 // The high buildings and public buildings of downtown (downtown.cpp).
@@ -34,7 +42,8 @@ struct TowerSpec {
     bool beds = false;                                       // a hotel: bedrooms in place of offices
 };
 void buildTower(Destruction& d, const TowerSpec& s, glm::vec3 at);
-void buildTwinTowers(Destruction& d, const TowerSpec& s, glm::vec3 at, float apart, int bridge);
+struct TwinSpec { const char* name; int sides; float outer, inner; int levels; float level; glm::vec3 paint; };
+void buildTwinTowers(Destruction& d, const TwinSpec& s, glm::vec3 at, float apart, int bridge);      // two round towers and a bridge
 void buildHospital(Destruction& d, glm::vec3 at, float front = 1);
 void buildSchool(Destruction& d, glm::vec3 at, float front = 1);
 void buildPoliceStation(Destruction& d, glm::vec3 at, float front = 1);

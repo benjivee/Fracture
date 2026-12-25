@@ -172,13 +172,14 @@ TEST_CASE("the tallest tower falls over instead of sinking into its own rubble")
     World w;
     const int s = w.site("Meridian tower");
     const glm::vec3 c = w["Meridian tower"].centre;
-    CHECK(w.top(s) > 140);
+    const float before = w.top(s);
+    CHECK(before > 140);
     for (glm::vec3 at : {glm::vec3(-7, 1.5f, -7), glm::vec3(0, 1.5f, -7), glm::vec3(-7, 1.5f, 0)}) w.d.explode(c + at, 12);
     for (int i = 0; i < 8; ++i) { w.run(5); std::printf("  after %d s %.0f m high\n", (i + 1) * 5, double(w.top(s))); }
     float far = 0;                                           // how far from its foot parts of it have come down
     for (ObjectId i = 0; i < w.p.objects().size(); ++i) if (const Object& o = w.p.objects()[i]; o.alive && w.d.siteOf(i) == s) far = std::max(far, glm::length(glm::vec2(o.curr.pos.x - c.x, o.curr.pos.z - c.z)));
     std::printf("  %.1f m high, reaches %.0f m from its foot, slowest step %.1f ms, mean %.2f ms\n", static_cast<double>(w.top(s)), static_cast<double>(far), w.slowest, w.total / 1800);
-    CHECK(w.top(s) < 72);                                    // half of it
+    CHECK(w.top(s) < before * 0.5f);
     CHECK(far > 40);
 }
 TEST_CASE("what breaks can be heard: noises come with the right material, and quiet stays quiet") {

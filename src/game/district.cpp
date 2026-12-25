@@ -1,3 +1,5 @@
+#include "game/kit.h"
+#include "game/shapes.h"
 #include "game/district.h"
 #include "game/city_buildings.h"
 #include "game/structures.h"
@@ -64,6 +66,7 @@ void District::build() {
     surroundings();
     destruction_.site("Office", yard.building);
     office = buildTwoStorey(destruction_, yard.building);
+    { Kit k{destruction_, yard.building}; addRoof(k, Roof::Mansard, {0, Building::kBase + 2 * Building::kStorey, 0}, 8.6f, 8.6f, 2.4f, {0.16f, 0.22f, 0.26f}, false, 2); }
     buildFactory(destruction_, {57, 0, 4});
     const WarehouseDoor w = buildWarehouse(destruction_, {-22, 0, 57});
     buildBrickHouse(destruction_, "Workshop", {3, 0, 50}, 8, 5);

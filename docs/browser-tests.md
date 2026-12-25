@@ -1,9 +1,14 @@
-# Browser build 0.29.0 test report (2026-12-25)
+# Browser build 0.30.0 test report (2026-12-25)
 
 ## Passed
+- Every building has a shape of its own now. New: `test_shapes.cpp` measures the relief of 123 of them from above and compares each with all others, turned and mirrored too: no two are alike.
+  It found look-alike hangars and sheds, which were changed.
+- All 115 simulation tests passed, three after mending what they found: two places in towers where a visitor would have stood in a desk, and a test that asked for a fixed height of a tower that is higher now.
+- All 17 browser checks passed on this version. `interiors.mjs` now walks into the police station, climbs its stairs and blows it up from inside, and rides the lift in the round Meridian tower.
+- Found and mended on the way: roofs, domes and signs too heavy for what carried them, 44 parts that were fixed to nothing, furniture that stood in the columns of round towers.
 - New bodies for the airliner, the bomber, the fighter jet, the helicopter, the tank and the wrecking crane, looked at from close up and from afar. What the physics knows about them has not changed:
   all 114 simulation tests passed.
-- `base.mjs` flies the bomber and the helicopter and uses the tank and the crane with real key presses. All 17 browser checks passed, two of them (replay, record) on a second run after the machine had been too busy with other work.
+- `base.mjs` flies the bomber and the helicopter and uses the tank and the crane with real key presses. For 0.29.0 the browser checks ran on 0.28.0 by mistake; they were repeated on 0.30.0, which has the same machines.
 - Every piece of these machines was checked to have a shape, with no broken numbers in it. That found a list of triangles read from memory that was already given back; mended.
 - Craters: 5 new simulation tests. They are dug in every region and grow with the blast; people and cars get in and out, things roll in; a street light falls over when its footing is gone;
   many craters stay cheap and recordings know them; a meteor leaves one. All 114 simulation tests passed.

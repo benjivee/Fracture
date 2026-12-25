@@ -67,25 +67,25 @@ TEST_CASE("buildings with rooms stand still, and so does what is in them") {
     }
 }
 
-TEST_CASE("the stairs of an office block can be climbed from the door to the roof") {
+TEST_CASE("the stairs of an office block can be climbed from the door to the top floor") {
     Town t;
     Player me(t.p);
-    const int b = t.site("Bank");
-    const glm::vec3 c = t.d.sites()[size_t(b)].centre;                       // 3 by 3 bays of 4.4 m, its front faces +z
-    auto at = [&](float x, float z) { return glm::vec2(c.x + x, c.z - z); };
-    me.teleport({c.x, 0.2f, c.z + 9}, 0);
-    CHECK(walk(t, me, at(0, -4.4f)) < 0.2f);                                 // in through the front door
-    me.teleport({c.x - 6.3f, 0.2f, c.z - 3.2f}, 0);
-    for (int f = 0; f < 4; ++f) {
+    const int b = t.site("Police station");
+    const glm::vec3 c = t.d.sites()[size_t(b)].centre;                       // 3 by 2 bays of 5 m, its front faces -z
+    auto at = [&](float x, float z) { return glm::vec2(c.x + x, c.z + z); };
+    me.teleport({c.x, 0.2f, c.z - 6.4f}, 0);
+    CHECK(walk(t, me, at(0, -2.5f)) < 0.2f);                                 // in through the front door
+    me.teleport({c.x - 7, 0.2f, c.z + 1.6f}, 0);
+    for (int f = 0; f < 2; ++f) {
         const bool odd = f % 2;
-        const float foot = odd ? 2.0f : -6.3f, head = odd ? -2.0f : -2.4f;   // where this flight starts and ends along x
-        walk(t, me, at(foot, 2.9f), 4);
-        walk(t, me, at(foot, 5.2f), 4);
-        const float left = walk(t, me, at(head, 5.2f), 6);
-        std::printf("  flight %d: at %.1f, %.1f, height %.2f\n", f, double(me.feet(1).x - c.x), double(c.z - me.feet(1).z), double(me.feet(1).y));
+        const float foot = odd ? 2.0f : -7.0f, head = odd ? -2.0f : -3.0f;   // where this flight starts and ends along x
+        walk(t, me, at(foot, 1.6f), 4);
+        walk(t, me, at(foot, 3.6f), 4);
+        const float left = walk(t, me, at(head, 3.6f), 6);
+        std::printf("  flight %d: at %.1f, %.1f, height %.2f\n", f, double(me.feet(1).x - c.x), double(me.feet(1).z - c.z), double(me.feet(1).y));
         CHECK(left < 0.3f);
-        walk(t, me, at(head, 2.9f), 4);
-        CHECK(me.feet(1).y > 3.1f * float(f + 1) + 0.05f);
+        walk(t, me, at(head, 1.6f), 4);
+        CHECK(me.feet(1).y > 3.3f * float(f + 1) + 0.05f);
     }
 }
 
@@ -170,7 +170,7 @@ TEST_CASE("the first flight of stairs works in every kind of building") {
     const struct { const char* name; float front; glm::vec2 before, foot, head; float up; } all[] = {
         {"Factory", 1, {-5.6f, 1.4f}, {-5.6f, 2.9f}, {-2.5f, 2.9f}, 3.1f},
         {"Police station", 1, {-7.0f, 1.6f}, {-7.0f, 3.6f}, {-3.0f, 3.6f}, 3.3f},
-        {"Hospital", -1, {-14.5f, 2.0f}, {-14.5f, 4.3f}, {-9.6f, 4.3f}, 3.4f},
+        {"Hospital", -1, {-14.5f, 5.0f}, {-14.5f, 7.3f}, {-9.6f, 7.3f}, 3.4f},
         {"School", -1, {-16.0f, 1.8f}, {-16.0f, 4.0f}, {-11.5f, 4.0f}, 3.4f},
         {"Mill flats", 1, {0.45f, 1.9f}, {0.45f, 3.6f}, {3.5f, 3.6f}, 2.8f},
         {"North flats", -1, {0.45f, 1.9f}, {0.45f, 3.6f}, {3.5f, 3.6f}, 2.8f},

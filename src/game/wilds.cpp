@@ -1,5 +1,6 @@
 // Red Canyon at the west end of the main street, a town below a dam, and the open country around it. The hills themselves are made in
 // physics/land.cpp, the water that moves on them in slides.cpp.
+#include "game/shapes.h"
 #include "game/city_buildings.h"
 #include "game/district.h"
 #include "game/garage.h"
@@ -88,12 +89,12 @@ void District::desert() {
     buildAdobe(d, "Canyon hotel", {-168, 0, 50}, 6, 3, 2, 1, clay);
     buildAdobe(d, "Clay house 6", {-184, 0, 74}, 3, 3, 1, 1, cream);
     buildAdobe(d, "Clay house 7", {-168, 0, 78}, 3, 3, 2, 1, rose);
-    buildAdobe(d, "Desert school", {-128, 0, 74}, 5, 3, 1, 1, ochre);
+    buildAdobe(d, "Desert school", {-128, 0, 74}, 5, 3, 2, 1, ochre);
     buildAdobe(d, "Ranch", {-238, 0, 62}, 4, 3, 1, 1, clay);
     buildAdobe(d, "Ranch barn", {-256, 0, 64}, 3, 3, 1, 1, rose);
-    buildPetrolStation(d, {-124, 0, 50}, 1);
+    buildPetrolStation(d, {-124, 0, 50}, 1, 2);
     buildWaterTower(d, {-106, 0, 14});
-    buildShops(d, "Desert motel", {-108, 0, -14}, 4, {1.15f, 0.72f, 0.50f}, -1);
+    buildShops(d, "Desert motel", {-108, 0, -14}, 4, {1.15f, 0.72f, 0.50f}, -1, {.bend = 0.9f, .less = {1}, .roof = static_cast<int>(Roof::Vault), .high = 1.7f, .tiles = {0.52f, 0.28f, 0.16f}});
     d.site("Solar field", {-245, 0, -14}, true);
     for (int r = 0; r < 4; ++r) for (int i = 0; i < 7; ++i) addSolarPanel(d, {-274 + 6.4f * f(i), 0, -40 + 11.0f * f(r)});
     d.site("Cacti", {-240, 0, 0}, true);

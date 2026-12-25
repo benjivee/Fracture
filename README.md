@@ -4,6 +4,7 @@ A destruction and physics sandbox that runs in the browser, written in C++ witho
 This version has seven regions: an industrial district, a city, Harbor Bay, Green Valley, an airport, a military base and Red Canyon. The city has forty blocks now. Hills, a beach and meadows between them let one change into the next. Over 130 buildings, up to 198 m tall, stand because their parts hold each other up,
 with cars, trees and street lights between them.
 Downtown has skyscrapers, a hospital, a school, police and fire stations, a mall, a cinema, a train station, a hotel and a stadium.
+No two buildings are alike: some are round, bent, stepped, twisted or L-shaped, with domes, spires, gables, vaults and saw-tooth roofs (`src/game/shapes.cpp`). A test compares all of them from above.
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
 
 Ten kinds of vehicle can be driven or flown: a racer, the parked cars, a ram truck, a bulldozer, a rocket truck, a wrecking crane, a tank, a helicopter, a fighter jet and a bomber. They go through walls, as far as their weight and steel allow.

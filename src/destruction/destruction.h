@@ -46,6 +46,7 @@ public:
     static constexpr int kSolveWork = 2500;             // block sums a step, about 2 ms on a slow machine
     int maxDebris = 350;                                // loose pieces kept, a graphics setting
     explicit Destruction(Physics& p) : physics_(p) {}
+    const Physics& physics() const { return physics_; }
     ~Destruction() { clear(); }
 
     // Building

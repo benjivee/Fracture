@@ -22,7 +22,13 @@ void main() {
         n = normalize(aNrm / iSize.xyz);
     }
     float rough = iMisc.x;
-    if (rough > 65535.5) {                    // a box that is narrower at the top: the word says by how many sixteenths on each side
+    if (rough > 131071.5) {                   // a wedge of a round floor: wider at one end than at the other
+        float more = (float(int(rough) & 255) - 128.0) / 127.0;
+        p.x *= 1.0 - more * 2.0 * p.z / iSize.z;
+        n = normalize(n + vec3(0.0, 0.0, abs(n.x) * more * iSize.x / iSize.z));
+        rough = 1.0;
+    }
+    else if (rough > 65535.5) {                    // a box that is narrower at the top: the word says by how many sixteenths on each side
         ivec4 k = (ivec4(int(rough)) >> ivec4(0, 4, 8, 12)) & 15;
         vec4 inset = vec4(k) / 16.0 * iSize.xxzz;
         float h = p.y / iSize.y + 0.5;

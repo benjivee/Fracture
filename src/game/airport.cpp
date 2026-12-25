@@ -5,6 +5,7 @@
 #include "game/garage.h"
 #include "game/interiors.h"
 #include "game/kit.h"
+#include "game/shapes.h"
 #include "game/military.h"
 #include "game/region_buildings.h"
 #include "game/structures.h"
@@ -53,24 +54,19 @@ void buildTerminal(Destruction& d, glm::vec3 at) {
     }
     for (float s : {-1.0f, 1.0f}) for (int j = 0; j < 4; ++j) for (int q = 0; q < 2; ++q)
         k.sheet("Wall sheet", {s * half, kFloor + (f(q) + 0.5f) * kTall * 0.5f, (f(j) - 1.5f) * kDeep * 0.5f}, {0.06f, kTall * 0.5f, kDeep * 0.5f - kCol}, {0.72f, 0.75f, 0.78f});
-    for (int i = 0; i < kBays; ++i) for (int j = 0; j < 6; ++j) {
-        ObjectDesc o = Kit::desc("Roof sheet", k.place({X(i) + kBay * 0.5f, kFloor + kTall + 0.05f, (f(j) - 2.5f) * 4.2f}), {kBay, 0.10f, 4.2f}, M::Steel);
-        o.fill = 0.05f;
-        o.surface = kPaint;
-        o.tint = {0.80f, 0.82f, 0.84f};
-        k.add(o);
-    }
+    addRoof(k, Roof::Barrels, {0, kFloor + kTall, 0}, 2 * half, 2 * kDeep + 1.2f, 1.9f, {0.80f, 0.82f, 0.84f}, true, kBays);      // a roof like waves
     // What it says outside, over both doors on the street side, and above the check-in desks.
     auto sign = [&](Sign w, glm::vec3 p, glm::vec3 size, glm::vec3 paint) {
         ObjectDesc o = Kit::desc("Sign", k.place(p), size, M::Steel);
         o.surface = static_cast<int>(Surface::Lettered);
         o.word = static_cast<int>(w);
         o.tint = paint;
-        o.fill = 0.10f;
+        o.fill = 0.035f;
         o.light = 0.3f;
         k.add(o);
     };
-    sign(Sign::Airport, {0, kFloor + kTall + 0.10f + 1.25f, -kDeep + 0.3f}, {17, 2.5f, 0.24f}, kBlue);
+    k.bar("Sign beam", {0, kFloor + kTall - 0.15f, -kDeep - 0.5f}, {17, 0.3f, 0.75f}, kWhite);
+    sign(Sign::Airport, {0, kFloor + kTall + 1.25f, -kDeep - 0.75f}, {17, 2.5f, 0.24f}, kBlue);
     sign(Sign::Departures, {0, kFloor + 3.65f, -1.0f}, {9, 0.9f, 0.10f}, kDark);
     k.bar("Sign post", {-4.6f, kFloor + 2.05f, -1.0f}, {0.16f, 4.1f, 0.16f}, kSteel);
     k.bar("Sign post", {4.6f, kFloor + 2.05f, -1.0f}, {0.16f, 4.1f, 0.16f}, kSteel);
@@ -156,7 +152,7 @@ void District::airport() {
     fence({kEast, 0.6f, (kNorth + kSouth) * 0.5f}, {0.24f, 1.4f, kSouth - kNorth});
 
     buildTerminal(d, kTerminal);
-    buildControlTower(d, {514, 0, -116}, "Airport tower");
+    buildShape(d, ShapeSpec{.name = "Airport tower", .plan = ringShape(8, 1.3f, 4.2f), .levels = 7, .level = 3.6f, .skin = Skin::Glass, .paint = {0.16f, 0.30f, 0.38f}, .frame = {0.78f, 0.80f, 0.82f}, .top = Top::Mast, .wide = [](int l) { return l < 5 ? 1.0f - 0.03f * f(l) : 0.87f + 0.06f * f(l - 4); }, .mast = 3, .heavy = 1.2f}, {514, 0, -116});      // eight sides, narrow in the middle and wide at the top
     buildHangar(d, "Airport hangar", {564, 0, -124}, {0.42f, 0.50f, 0.60f});
     buildHangar(d, "Repair hangar", {600, 0, -124}, {0.60f, 0.60f, 0.58f});
     d.site("Airport fuel", {642, 0, -120});

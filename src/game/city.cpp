@@ -1,5 +1,6 @@
 // The old half of the city, east of the Industrial District: eighteen blocks of 44 m between seven avenues and three streets.
 // The western nine are the old town, the eastern nine are downtown. The new half is in east_city.cpp.
+#include "game/shapes.h"
 #include "game/city_buildings.h"
 #include "game/garage.h"
 #include "game/district.h"
@@ -18,6 +19,8 @@ constexpr int kAsphalt = static_cast<int>(Surface::Asphalt);
 constexpr int kWild = static_cast<int>(Surface::Wild);
 constexpr glm::vec3 kGrass(0, 0, 1);                         // on open ground the tint says what grows there
 template <class A> float nearest(const A& lines, float v) { float d = 1e9f; for (float l : lines) d = std::min(d, std::abs(v - l)); return d; }
+constexpr float kTurned = 3.14159265f;                       // the way in is at +z
+float f(int i) { return static_cast<float>(i); }
 } // namespace
 
 void District::cityGround() {
@@ -109,10 +112,11 @@ void District::cityStreets() {
 
 void District::downtown() {
     Destruction& d = destruction_;
+    auto shape = [&](const ShapeSpec& s, glm::vec3 at) { buildShape(d, s, at); };
     // Along the main street, on its north side.
-    buildTower(d, {"Meridian tower", 2, 2, 20, 8, 6.4f, Tower::Glass, {0.20f, 0.34f, 0.46f}, {}, 16}, {306, 0, 12});
-    buildTower(d, {"Grand hotel", 4, 2, 7, 6, 6.2f, Tower::Stone, {0.62f, 0.44f, 0.30f}, {}, 0, 1, true}, {306, 0, -11});
-    buildTwinTowers(d, {"Twin towers", 2, 2, 12, 5.5f, 6.2f, Tower::Glass, {0.36f, 0.30f, 0.20f}, {}}, {362, 0, 2}, 22, 7);
+    shape(ShapeSpec{.name = "Meridian tower", .plan = ringShape(10, 4.0f, 9.0f), .levels = 20, .level = 6.4f, .skin = Skin::Glass, .paint = {0.20f, 0.34f, 0.46f}, .top = Top::Mast, .wide = [](int l) { return l < 12 ? 1.0f : 1.0f - 0.028f * f(l - 11); }, .mast = 20}, {306, 0, 12});      // round, and slimmer from half way up
+    shape(ShapeSpec{.name = "Grand hotel", .plan = arcShape(5, 2, 5.2f, 5.6f, 0.9f), .levels = 7, .level = 6.2f, .skin = Skin::Stone, .paint = {0.62f, 0.44f, 0.30f}, .top = Top::Garden, .lift = 5, .beds = true}, {306, 0, -11});      // a crescent
+    buildTwinTowers(d, {"Twin towers", 8, 6.6f, 2.9f, 12, 6.2f, {0.36f, 0.30f, 0.20f}}, {362, 0, 2}, 22, 7);
     buildTrainStation(d, {418, 0, 14}, -1);
     for (float z : {-5.5f, -3.9f}) fixed("Rail", {418, 0.02f, z}, {46, 0.10f, 0.12f}, M::Steel, -1, glm::vec3(0.7f));
     for (int i = 0; i < 30; ++i) line({396.0f + 1.5f * static_cast<float>(i), 0.012f, -4.7f}, {0.3f, 0.03f, 2.6f}, {0.16f, 0.11f, 0.07f});
@@ -120,10 +124,10 @@ void District::downtown() {
     // South of it.
     buildPoliceStation(d, {296, 0, 47});
     buildFireStation(d, {317, 0, 47.5f});
-    buildTower(d, {"Crown building", 4, 4, 13, 6, 6.2f, Tower::Stone, {0.66f, 0.60f, 0.50f}, {3}, 14}, {362, 0, 60});
+    shape(ShapeSpec{.name = "Crown building", .plan = gridShape(4, 4, {6, 6}), .levels = 13, .level = 6.2f, .skin = Skin::Stone, .paint = {0.66f, 0.60f, 0.50f}, .top = Top::Crown, .there = [](int c, int l) { const int i = c / 4, j = c % 4, out = (i == 0 || i == 3) + (j == 0 || j == 3); return l < 3 || (l < 9 ? out < 2 : out < 1); }, .lift = 5, .heavy = 1.3f}, {362, 0, 60});      // a cross on a square foot, and a slim tower on the cross
     buildMall(d, {418, 0, 53});
     buildCinema(d, {405, 0, 74}, -1);
-    buildTower(d, {"High-rise site", 2, 2, 5, 6, 5.0f, Tower::Bare, {}, {}}, {424, 0, 74});
+    shape(ShapeSpec{.name = "High-rise site", .plan = ringShape(8, 3.0f, 6.6f), .levels = 5, .level = 5.0f, .skin = Skin::Bare, .paint = {}, .there = [](int c, int l) { return l < 4 || c >= 4; }}, {424, 0, 74});
     buildTowerCrane(d, {435, 0, 74});
     // The north.
     buildHospital(d, {304, 0, -54}, -1);
@@ -154,28 +158,28 @@ void District::city() {
     cityGround();
     cityStreets();
     Destruction& d = destruction_;
-    const glm::vec3 steel(0.12f, 0.14f, 0.16f);
+    auto shape = [&](const ShapeSpec& s, glm::vec3 at) { buildShape(d, s, at); };
     // Along the main street, on its north side.
-    buildShops(d, "Shops", {138, 0, 20}, 7, {1.0f, 0.92f, 0.85f}, -1);
-    buildFrameHouse(d, {"Bank", 3, 3, 4, 4.4f, 0.45f, Facade::Banded, steel, {0.62f, 0.50f, 0.36f}}, {128, 0, -7}, -1);
-    buildFlats(d, "Mill flats", {149, 0, -8}, 4, 4, {0.52f, 0.26f, 0.18f});
-    buildFrameHouse(d, {"Skyline tower", 3, 3, 8, 5, 0.70f, Facade::Glass, steel, {0.09f, 0.17f, 0.24f}}, {194, 0, 8}, -1);
-    buildFrameHouse(d, {"Harbour tower", 2, 2, 10, 5, 0.74f, Facade::Banded, steel, {0.16f, 0.26f, 0.34f}}, {262, 0, 15}, -1);
-    buildFrameHouse(d, {"Parking garage", 5, 3, 3, 5, 0.45f, Facade::Barrier, {0.20f, 0.20f, 0.20f}, {0.7f, 0.7f, 0.7f}}, {246, 0, -5}, -1);
+    buildShops(d, "Shops", {138, 0, 20}, 7, {1.0f, 0.92f, 0.85f}, -1, {.less = {0, 0, 1, 0, 0, 1, 0}, .high = 1.8f});
+    shape(ShapeSpec{.name = "Bank", .plan = ringShape(10, 3.2f, 7.2f), .levels = 3, .level = 3.6f, .skin = Skin::Banded, .paint = {0.62f, 0.50f, 0.36f}, .frame = {0.16f, 0.34f, 0.28f}, .top = Top::Dome, .yaw = kTurned}, {128, 0, -7});      // round, under a copper dome
+    buildFlats(d, "Mill flats", {149, 0, -8}, 4, 4, {0.52f, 0.26f, 0.18f}, 1, {.less = {1, 0, 0, 1}, .roof = static_cast<int>(Roof::Mansard), .high = 2.4f, .tiles = {0.16f, 0.17f, 0.20f}});
+    shape(ShapeSpec{.name = "Skyline tower", .plan = gridShape(3, 3, {5, 5}), .levels = 9, .level = 3.1f, .skin = Skin::Glass, .paint = {0.09f, 0.17f, 0.24f}, .top = Top::Ring, .yaw = kTurned, .there = [](int c, int l) { static constexpr int until[9] = {9, 8, 7, 4, 9, 6, 3, 4, 5}; return l < until[c]; }, .lift = 4}, {194, 0, 8});      // every bay ends at a height of its own
+    shape(ShapeSpec{.name = "Harbour tower", .plan = ringShape(6, 2.9f, 6.2f), .levels = 10, .level = 3.1f, .skin = Skin::Banded, .paint = {0.16f, 0.26f, 0.34f}, .top = Top::Cone, .yaw = kTurned}, {262, 0, 15});      // six sides and a pointed roof
+    shape(ShapeSpec{.name = "Parking garage", .plan = stadiumShape(3, 5, 7, 3), .levels = 3, .level = 3.1f, .skin = Skin::Barrier, .paint = {0.7f, 0.7f, 0.7f}, .top = Top::Plain, .yaw = kTurned, .lift = 4}, {246, 0, -5});      // round at both ends
     // South of it.
     buildCityHall(d, {138, 0, 67});
     buildClockTower(d, {122, 0, 48});
-    buildFlats(d, "Park flats", {241, 0, 50}, 5, 5, {0.20f, 0.36f, 0.40f});
-    buildFlats(d, "Garden flats", {259, 0, 73}, 5, 4, {0.62f, 0.44f, 0.14f});
+    buildFlats(d, "Park flats", {241, 0, 50}, 5, 5, {0.20f, 0.36f, 0.40f}, 1, {.bend = 0.9f, .less = {2, 1, 0, 1, 2}});
+    buildFlats(d, "Garden flats", {259, 0, 73}, 5, 4, {0.62f, 0.44f, 0.14f}, 1, {.shift = 1.2f, .roof = static_cast<int>(Roof::Shed), .high = 1.6f, .tiles = {0.20f, 0.26f, 0.22f}});
     buildFootbridge(d, {178, 0, 32});
     buildBarn(d, {195.5f, 0, 66.5f});
     // The north.
-    buildFlats(d, "North flats", {128, 0, -60}, 4, 5, {0.30f, 0.34f, 0.44f}, -1);
-    buildShops(d, "Corner shops", {147, 0, -35}, 4, {0.80f, 0.74f, 0.70f}, -1);
+    buildFlats(d, "North flats", {128, 0, -60}, 4, 5, {0.30f, 0.34f, 0.44f}, -1, {.shift = 0.8f, .less = {0, 1, 0, 2}, .roof = static_cast<int>(Roof::Across), .high = 2.2f, .tiles = {0.34f, 0.14f, 0.09f}});
+    buildShops(d, "Corner shops", {147, 0, -35}, 4, {0.80f, 0.74f, 0.70f}, -1, {.bend = 0.6f, .roof = static_cast<int>(Roof::Shed), .high = 1.5f, .tiles = {0.22f, 0.24f, 0.28f}});
     const glm::vec3 bricks[] = {{1, 0.95f, 0.9f}, {0.85f, 0.75f, 0.68f}, {1.1f, 0.9f, 0.7f}, {0.8f, 0.8f, 0.82f}};
     const char* names[] = {"House 1", "House 2", "House 3", "House 4"};
     for (int i = 0; i < 4; ++i) buildBrickHouse(d, names[i], {i % 2 ? 206 : 182, 0, i / 2 ? -40 : -64}, 6, 4, -1, bricks[i]);
-    buildFrameHouse(d, {"Building site", 3, 2, 4, 5, 0.45f, Facade::None, {0.62f, 0.30f, 0.03f}, {}}, {240, 0, -62}, -1);
+    shape(ShapeSpec{.name = "Building site", .plan = gridShape(3, 3, {5, 4.4f}, [](int i, int j) { return i != 1 || j != 0; }), .levels = 4, .level = 3.1f, .skin = Skin::Bare, .paint = {}, .frame = {0.62f, 0.30f, 0.03f}, .yaw = kTurned, .there = [](int c, int l) { return l < 3 || c > 1; }, .lift = 3}, {240, 0, -62});
     buildPetrolStation(d, {262, 0, -40}, -1);
 
     downtown();
@@ -207,7 +211,7 @@ void District::city() {
     for (int i = 0; i < 3; ++i) pallet({232.0f + 2.0f * static_cast<float>(i), 0, -48}, i == 1 ? 3 : 2);
     for (int i = 0; i < 4; ++i) drum({256.0f + 0.8f * static_cast<float>(i), 0.452f, -50.5f}, true, {0.62f, 0.05f, 0.03f});
     for (int r = 0; r < 3; ++r) for (int i = 0; i < 3; ++i) loose(2, M::Steel, {228.0f, 0.102f + 0.203f * static_cast<float>(r), -52.0f + 0.35f * static_cast<float>(i)});
-    const std::vector<Place> city{{"City gate", {100, 0.2f, 32}, -1.5708f}, {"Inside the Bank", {128, 0.2f, -0.5f}, 0, 0, true}, {"Inside the hospital", {304, 0.2f, -56.5f}, 1.3f, 0, true}, {"Tower lift", {310, 0.4f, 12.0f}, 3.14f, 0, true}, {"Tower office", {313, 64.3f, 5}, 2.4f, -0.1f, true}, {"Hotel rooms", {300.2f, 18.9f, -6}, -0.6f, -0.1f, true}, {"Downtown", {282, 0.2f, 32}, -1.45f, 0.22f}, {"Meridian tower", {312, 0.2f, 39}, 0.22f, 0.62f}, {"Twin towers", {362, 0.2f, 40}, 0, 0.45f}, {"Crown building", {350, 0.2f, 33}, -2.76f, 0.50f},
+    const std::vector<Place> city{{"City gate", {100, 0.2f, 32}, -1.5708f}, {"Inside the Bank", {128, 0.2f, -1.6f}, 0.5f, 0, true}, {"Inside the hospital", {304, 0.2f, -58.5f}, 1.3f, 0, true}, {"Tower lift", {306, 0.4f, 9.9f}, 3.14f, 0, true}, {"Tower office", {313.0f, 64.3f, 14.7f}, 1.0f, -0.1f, true}, {"Hotel rooms", {311.9f, 18.9f, -7.0f}, 0.6f, -0.1f, true}, {"Downtown", {282, 0.2f, 32}, -1.45f, 0.22f}, {"Meridian tower", {312, 0.2f, 39}, 0.22f, 0.62f}, {"Twin towers", {362, 0.2f, 40}, 0, 0.45f}, {"Crown building", {350, 0.2f, 33}, -2.76f, 0.50f},
                                   {"Hospital", {300, 0.2f, -27}, 0.10f, 0.12f}, {"School", {347, 0.2f, -28.5f}, -0.78f, 0.08f}, {"Police station", {286, 0.2f, 33}, -2.44f, 0.10f}, {"Fire station", {326, 0.2f, 33}, 2.60f, 0.12f}, {"Stadium", {418, 0.2f, -52}, 1.2f, 0.10f},
                                   {"Train station", {402, 0.2f, 33}, -0.75f, 0.10f}, {"Shopping mall", {404, 0.2f, 34}, -2.60f, 0.08f}, {"Tower crane", {446, 0.2f, 88}, 0.67f, 0.55f},
                                   {"Skyline tower", {210, 0.1f, 41}, 0.45f, 0.30f}, {"Footbridge", {192, 0.2f, 38}, 1.35f, 0.10f}, {"City square", {139, 0.1f, 46}, 3.10f, 0.08f}, {"Clock tower", {142, 0.1f, 41}, 1.92f, 0.30f},

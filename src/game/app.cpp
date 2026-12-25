@@ -641,7 +641,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha, const Camera* eye, bo
             d.size *= 1 + o.squash * 0.5f;
             d.size[k] = o.desc.size[k] * (1 - o.squash);
         }
-        if (o.desc.word > 0 && (o.desc.word < 65536 || (!o.debris && o.desc.shape == ShapeKind::Box))) d.roughness = static_cast<float>(o.desc.word);   // the shader reads the word from here
+        if (o.desc.word > 0 && (o.desc.word < 65536 || (!o.debris && (o.desc.shape == ShapeKind::Box || o.desc.shape == ShapeKind::Cylinder)))) d.roughness = static_cast<float>(o.desc.word);   // the shader reads the word from here
         const float smallest = std::min({d.size.x, d.size.y, d.size.z});
         d.bevel = o.desc.shape == ShapeKind::Box ? std::max(0.001f, std::min(m.bevel, smallest * 0.12f)) : 0;
         d.surface = o.desc.surface >= 0 ? o.desc.surface : static_cast<int>(o.desc.mat);

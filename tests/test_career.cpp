@@ -162,7 +162,7 @@ CHALLENGE("throw") { s.lob("Car body", {198, 1.65f, 32}, {170, 1.65f, 32}, 24, 1
 CHALLENGE("rebuild") { mend(s, {"Factory"}); } STARS(3)
 
 TEST_CASE("challenges are lost too, and start in a free spot") {
-    { Site s; s.begin("single"); s.blast({250, 1, -20}, 0.1f); CHECK(s.finish("a wasted charge") == 0); CHECK(s.w.why() == "Not enough came down"); }
+    { Site s; s.begin("single"); s.blast({200, 1, 32}, 0.1f); CHECK(s.finish("a wasted charge") == 0); CHECK(s.w.why() == "Not enough came down"); }
     { Site s; s.begin("rebuild"); s.seen.acted = true; s.run(95); CHECK(s.finish("no work done") == 0); CHECK(s.w.why() == "Out of time"); }
     Site s;
     s.run(1);

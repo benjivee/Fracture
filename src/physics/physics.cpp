@@ -106,6 +106,26 @@ ShapeRefC shapeOf(const ObjectDesc& d, ObjectId id) {
         auto r = s.Create();
         if (!r.HasError()) return r.Get();
     }
+    if (d.word >= 65536 && (d.shape == ShapeKind::Box || d.shape == ShapeKind::Cylinder)) {      // sloped roofs, cones and wedges: as solid as they look, see Kit::slant and Kit::wedge
+        Array<Vec3> pts;
+        auto put = [&](float x, float y, float z) {          // -1 .. 1, the same sums as in mesh.vert
+            glm::vec3 q = glm::vec3(x, y, z) * d.size * 0.5f;
+            if (d.word >= 131072) q.x *= 1 - (static_cast<float>(d.word & 255) - 128) / 127.0f * z;
+            else {
+                auto in = [&](int shift) { return static_cast<float>(d.word >> shift & 15) / 16.0f; };
+                const float h = y * 0.5f + 0.5f, u = x * 0.5f + 0.5f, v = z * 0.5f + 0.5f;
+                q.x = glm::mix(-0.5f + in(0) * h, 0.5f - in(4) * h, u) * d.size.x;
+                q.z = glm::mix(-0.5f + in(8) * h, 0.5f - in(12) * h, v) * d.size.z;
+            }
+            pts.push_back(toJolt(q));
+        };
+        for (float y : {-1.0f, 1.0f}) {
+            if (d.shape == ShapeKind::Box) for (float x : {-1.0f, 1.0f}) for (float z : {-1.0f, 1.0f}) put(x, y, z);
+            else for (int i = 0; i < 16; ++i) put(std::cos(0.392699f * static_cast<float>(i)), y, std::sin(0.392699f * static_cast<float>(i)));
+        }
+        ConvexHullShapeSettings s(pts, std::min(0.02f, std::min({d.size.x, d.size.y, d.size.z}) * 0.1f));
+        if (auto r = s.Create(); !r.HasError()) return mark(r.Get());
+    }
     return mark(makeShape(d.shape, d.size));
 }
 ObjectId tagged(const Shape* s, const SubShapeID& sub) {

@@ -15,7 +15,7 @@ await go('City gate'); s=await openIt(); check('M opens the map',s.map===1&&s.me
 const all=Object.values(s.mapPins); check('no two dots cover each other',all.every((a,i)=>all.every((c,j)=>j<=i||Math.hypot(a[0]-c[0],a[1]-c[1])>9)));
 check('all dots are on the screen',all.every(a=>a[0]>280&&a[0]<1366&&a[1]>0&&a[1]<768));
 await key('m'); s=await until(s=>!s.menu); check('M closes it',s.map===0&&s.menu===0&&dist(s,100,32)<2);
-for(const [n,x,y,z] of [['Lighthouse',337,0,236],['Village',278,0,-226],['Tower office',313,64,5],['Inside the Bank',128,0,-0.5],['Hotel rooms',300,19,-6],['Chimney',22,0,46],['School',347,0,-28.5]]){
+for(const [n,x,y,z] of [['Lighthouse',337,0,236],['Village',278,0,-226],['Tower office',313,64,14.7],['Inside the Bank',128,0,-1.6],['Hotel rooms',311.9,19,-7],['Chimney',22,0,46],['School',347,0,-28.5]]){
  s=await openIt(); p=s.mapPins[n]; await g.mouse.move(p[0],p[1],{steps:3}); s=await until(s=>s.mapPick===n,6000); const named=s.mapPick===n; if(n==='Village') await shot('map-pick'); await click(p[0],p[1]); s=await until(s=>!s.menu); await wait(500); s=await st();
  check('a click on '+n,named&&!s.menu&&dist(s,x,z)<2&&Math.abs(s.y-y)<3,s.x,s.y,s.z,s.message); }
 // Any spot, by its place in the world.

@@ -1,5 +1,7 @@
 #include "game/region_buildings.h"
 #include "game/kit.h"
+#include "game/shapes.h"
+#include <string_view>
 #include <algorithm>
 #include <cmath>
 
@@ -285,6 +287,18 @@ void buildChurch(Destruction& d, glm::vec3 at, ObjectId& bell, const char* name)
     b.surface = static_cast<int>(Surface::PaintedSmooth);
     b.tint = {0.70f, 0.48f, 0.14f};
     bell = k.add(b);
+    const bool city = std::string_view(name) == "City church";
+    if (city) {                                              // an onion of copper, a round choir behind and two small towers
+        const glm::vec3 copper(0.24f, 0.44f, 0.36f), foot(6.2f, y + 0.26f, 0);
+        const float r[] = {1.45f, 1.85f, 1.80f, 1.25f, 0.55f, 0.04f}, h[] = {0.6f, 0.6f, 0.8f, 0.9f, 1.6f};
+        for (float up = 0; const int q : {0, 1, 2, 3, 4}) { k.drum("Onion", foot + glm::vec3(0, up, 0), r[q], r[q + 1], h[q], M::Steel, copper * (q % 2 ? 0.94f : 1.0f), 0.01f); up += h[q]; }
+        for (float z : {-1.0f, 1.0f}) {
+            const glm::vec3 c(x0 - L * 0.5f + 0.2f, 0, z * (D * 0.5f + 0.9f));
+            k.footing(c, {2.2f, 0.7f, 2.2f}, kBase);
+            for (int i = 0; i < 4; ++i) k.drum("Round tower", c + glm::vec3(0, kBase + 1.6f * f(i), 0), 0.85f, 0.85f, 1.6f, M::Stone, glm::vec3(0.62f, 0.58f, 0.50f) * (i % 2 ? 0.95f : 1.0f), 0.4f);
+            addCone(k, c + glm::vec3(0, kBase + 6.4f, 0), 1.05f, 2.4f, copper, 2);
+        }
+    } else
     for (int s = 0; s < 5; ++s) k.course("Spire", {6.2f, y + 0.26f + 0.6f + 1.2f * f(s), 0}, {3.6f - 0.7f * f(s), 1.2f, 3.6f - 0.7f * f(s)}, glm::vec2(s < 4 ? 2.9f - 0.7f * f(s) : 0.1f), M::Wood, {0.16f, 0.19f, 0.22f}, 0.10f);
 }
 
@@ -306,6 +320,14 @@ void buildCabin(Destruction& d, glm::vec3 at) {
     const float top = kBase + 6 * log;
     for (int i = 0; i < 5; ++i) k.part("Rafter", {mid(i, 5) * 1.45f, top + 0.12f, 0}, {0.16f, 0.24f, D + 0.6f}, M::Wood);
     for (int s = 0; s < 3; ++s) for (float x : {-1.0f, 1.0f}) k.course("Roof", {x * 1.65f, top + 0.24f + 0.25f + 0.5f * f(s), 0}, {3.3f, 0.5f, D + 0.8f - 1.7f * f(s)}, {3.3f, s < 2 ? D - 0.9f - 1.7f * f(s) : 0.4f}, M::Wood, {0.13f, 0.20f, 0.11f}, 0.12f);
+    // A porch on tree trunks, and a chimney of stones beside the house.
+    const float zp = -D * 0.5f - 1.7f;
+    k.footing({0, 0, zp}, {L, 0.5f, 0.5f}, kBase);
+    for (float x : {-2.7f, -0.9f, 0.9f, 2.7f}) k.drum("Trunk", {x, kBase, zp}, 0.13f, 0.11f, 2.1f, M::Wood, bark * 0.5f);
+    k.part("Beam", {0, kBase + 2.2f, zp}, {L, 0.2f, 0.2f}, M::Wood);
+    for (int i = 0; i < 3; ++i) k.part("Porch roof", {mid(i, 3) * 2, kBase + 2.35f, zp + 0.75f}, {2, 0.1f, 1.88f}, M::Wood);
+    k.footing({L * 0.5f + 0.62f, 0, 0.6f}, {1.3f, 0.6f, 1.6f}, kBase);
+    for (int i = 0; i < 6; ++i) k.part("Chimney stone", {L * 0.5f + 0.62f, kBase + 0.8f * (f(i) + 0.5f), 0.6f}, {1.1f - 0.1f * f(i), 0.8f, 1.4f - 0.14f * f(i)}, M::Stone);
 }
 
 void buildTimberBridge(Destruction& d, glm::vec3 at, float span, float floor) {

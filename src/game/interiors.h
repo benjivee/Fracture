@@ -28,12 +28,12 @@ void addRooms(Kit& k, int nx, int nz, glm::vec2 corner, float bay, float y, floa
 void addLift(Kit& k, glm::vec3 at, bool inside);
 
 enum class Item { Desk, Bed, Sofa, Shelf, Table, Chair, Plant, Counter, Cabinet };
-struct Furniture { Item item; glm::vec3 at; bool alongX = true; bool turned = false; };      // turned: it faces the other way
+struct Furniture { Item item; glm::vec3 at; bool alongX = true; bool turned = false; glm::quat rot{1, 0, 0, 0}; };      // turned: it faces the other way
 void furnish(Destruction& d, glm::vec3 centre, const std::vector<Furniture>& list);    // starts a small site of its own: call it when the building is complete
 // The same for one that stands in a tower: hidden together with it, as long as the tower is whole.
 void furnishTower(Destruction& d, glm::vec3 centre, int tower, const std::vector<Furniture>& list);
 // One bay of a tower with a purpose. `mid` is its middle on the floor.
 enum class Room { Office, Meeting, Lounge, Bedroom, Archive, Lobby };
 void furnishBay(std::vector<Furniture>& out, const Kit& k, glm::vec3 mid, float bay, Room room, int variant);
-void officeFloor(std::vector<Furniture>& out, const Kit& k, int nx, int nz, glm::vec2 corner, float bay, float y, int storey, Item main);
+void officeFloor(std::vector<Furniture>& out, const Kit& k, int nx, int nz, glm::vec2 corner, float bay, float y, int storey, Item main, const std::function<bool(int, int)>& there = nullptr);
 } // namespace fr

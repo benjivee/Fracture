@@ -33,7 +33,7 @@ Grip gripFor(const ObjectDesc& a, const ObjectDesc& b, int above) {
     using M = MaterialId;
     const auto either = [&](M m) { return a.mat == m || b.mat == m; };
     const auto sheet = [](const ObjectDesc& d) { return d.mat == M::Steel && !d.profile && std::min({d.size.x, d.size.y, d.size.z}) < 0.1f; };
-    const auto hung = [](const ObjectDesc& d) { return d.surface == static_cast<int>(Surface::Punched) || d.surface == static_cast<int>(Surface::Curtain); };
+    const auto hung = [](const ObjectDesc& d) { return d.hung || d.surface == static_cast<int>(Surface::Punched) || d.surface == static_cast<int>(Surface::Curtain); };
     if (hung(a) || hung(b)) return grip::Hung;
     if (either(M::Glass)) return grip::Putty;
     if (sheet(a) || sheet(b)) return grip::Screwed;

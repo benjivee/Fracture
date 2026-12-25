@@ -1,5 +1,6 @@
 // The regions around the city: Harbor Bay south of it, with real water, and Green Valley north of it.
 // Two avenues of the city run on into both of them.
+#include "game/shapes.h"
 #include "game/city_buildings.h"
 #include "game/district.h"
 #include "physics/land.h"
@@ -101,7 +102,7 @@ void District::harbour() {
 
     buildWarehouse(d, {126, 0, 122}, "North shed");
     buildWarehouse(d, {126, 0, 145}, "South shed");
-    buildFrameHouse(d, {"Harbour office", 3, 2, 3, 4.4f, 0.42f, Facade::Banded, {0.12f, 0.14f, 0.16f}, {0.10f, 0.30f, 0.42f}}, {304, 0, 121}, -1);
+    buildShape(d, ShapeSpec{.name = "Harbour office", .plan = stadiumShape(2, 4.4f, 8.8f, 3), .levels = 3, .level = 3.6f, .skin = Skin::Banded, .paint = {0.10f, 0.30f, 0.42f}, .frame = {0.12f, 0.14f, 0.16f}, .top = Top::Mast, .lift = 0, .mast = 8}, {304, 0, 121});      // round at both ends, like a ship
     buildQuayCrane(d, "West quay crane", {206, 0, 155});
     buildQuayCrane(d, "East quay crane", {240, 0, 155});
     buildLighthouse(d, {337, 0.4f, 259});

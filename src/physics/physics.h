@@ -60,6 +60,7 @@ struct ObjectDesc {
     float light = 0;             // a lamp: glows when it is dark, while it still stands
     glm::vec3 belt{0};           // speed of a moving surface, metres a second
     int cell = -1;               // ShapeKind::Cell: which cut piece this is. ShapeKind::Land: which hill
+    bool hung = false;           // a panel or a pane that is hung in front of a building: it carries nothing
     glm::vec2 bend{0};           // steel bars: how far they are bent, radians, toward their two thin sides
     Transform at;
 };
@@ -134,7 +135,7 @@ public:
     void reshape(ObjectId id);                               // after changing desc.bend
     float bodyMass(ObjectId id) const;                       // of everything that moves together with it
     std::vector<ObjectId> bodyMembers(ObjectId id) const;
-    static constexpr unsigned kMaxBodies = 56000;
+    static constexpr unsigned kMaxBodies = 66000;
     bool crowded() const { return system_.GetNumBodies() > kMaxBodies - 3000; }     // no room for more rubble
     std::vector<Impact> takeImpacts();
     struct Rest { JPH::BodyID body; ObjectId on; };

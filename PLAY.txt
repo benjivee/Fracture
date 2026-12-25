@@ -1,4 +1,4 @@
-FRACTURE 0.29.0 - New aircraft, tank and crane
+FRACTURE 0.30.0 - No two buildings alike
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.

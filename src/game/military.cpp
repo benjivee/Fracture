@@ -4,8 +4,10 @@
 #include "game/district.h"
 #include "game/garage.h"
 #include "game/kit.h"
+#include "game/shapes.h"
 #include "game/military.h"
 #include "game/structures.h"
+#include <string_view>
 #include <algorithm>
 #include <cmath>
 
@@ -39,9 +41,12 @@ void buildHangar(Destruction& d, const char* name, glm::vec3 at, glm::vec3 paint
         o.tint = frame;
         k.add(o);
     }
-    constexpr int across = 6;
-    const float w = 2 * half / across;
-    for (int i = 0; i < bays; ++i) for (int j = 0; j < across; ++j) k.sheet("Roof sheet", {(f(j) - (across - 1) * 0.5f) * w, kFloor + tall + 0.04f, Z(i) + bay * 0.5f}, {w, 0.08f, bay}, paint * 1.15f);
+    // Every hangar has a roof of its own shape. The ridge follows the building, from the gate to the back.
+    const std::string_view own = name;
+    const float top = kFloor + tall;
+    if (own == "Airport hangar") addRoof(k, Roof::Barrels, {0, top, 0}, 2 * half, bays * bay, 2.4f, paint * 1.15f, true, 3);
+    else if (own == "Repair hangar") addRoof(k, Roof::Saw, {0, top, 0}, 2 * half, bays * bay, 3.0f, paint * 1.15f, true, 4);
+    else { Kit along = k.at({0, 0, 0}, 1.5707963f); addRoof(along, own == "Hangar 2" ? Roof::Hip : own == "Hangar 3" ? Roof::Saltbox : Roof::Vault, {0, top, 0}, bays * bay, 2 * half, own == "Hangar 2" ? 4.0f : 5.0f, paint * 1.15f, true, bays); }
     for (int i = 0; i < bays; ++i) for (float x : {-half, half}) for (int q = 0; q < 2; ++q)
         k.sheet("Wall sheet", {x, kFloor + (f(q) + 0.5f) * tall * 0.5f, Z(i) + bay * 0.5f}, {0.06f, tall * 0.5f, bay - col}, paint);
     for (int j = 0; j < 3; ++j) for (int q = 0; q < 2; ++q) {
@@ -103,6 +108,8 @@ void buildBunker(Destruction& d, const char* name, glm::vec3 at, float front) {
     wall({0, kFloor + tall + 0.25f, -deep / 3}, {2 * half, 0.5f, deep / 3});
     wall({0, kFloor + tall + 0.25f, 0}, {2 * half, 0.5f, deep / 3});
     wall({0, kFloor + tall + 0.25f, deep / 3}, {2 * half, 0.5f, deep / 3});
+    if (std::string_view(name) == "Bomb store") addRoof(k, Roof::Mansard, {0, kFloor + tall + 0.5f, 0}, 2 * half, deep, 1.6f, {0.20f, 0.25f, 0.12f}, false, 3);      // earth and grass
+    else for (float x : {-3.0f, 3.0f}) addDome(k, {x, kFloor + tall + 0.5f, 0}, 2.8f, 1.8f, {0.42f, 0.45f, 0.36f}, 4, false);
     k.painted("Warning stripe", {0, kFloor + tall + 0.25f, -deep * 0.5f - 0.03f}, {4.6f, 0.36f, 0.06f}, M::Steel, kYellow, 0, 0.3f);
 }
 
@@ -110,7 +117,9 @@ void buildBunker(Destruction& d, const char* name, glm::vec3 at, float front) {
 void buildGuardTower(Destruction& d, const char* name, glm::vec3 at) {
     d.site(name, at);
     Kit k{d, at};
-    constexpr float leg = 1.4f, tall = 6;
+    const int own = std::string_view(name).back() - '1';
+    constexpr float leg = 1.4f;
+    const float tall = 6 + 0.8f * f(own % 3);
     k.ground({3.8f, 0.6f, 3.8f});
     for (float x : {-leg, leg}) for (float z : {-leg, leg}) k.bar("Leg", {x, kFloor + tall * 0.5f, z}, {0.22f, tall, 0.22f}, kOlive);
     for (float s : {-leg, leg}) { k.bar("Brace", {0, kFloor + 3, s}, {2 * leg - 0.22f, 0.18f, 0.12f}, kOlive); k.bar("Brace", {s, kFloor + 3, 0}, {0.12f, 0.18f, 2 * leg - 0.22f}, kOlive); }
@@ -123,6 +132,8 @@ void buildGuardTower(Destruction& d, const char* name, glm::vec3 at) {
         k.painted("Cabin wall", {s, y + 0.5f, 0}, {0.08f, 1.0f, 3.46f}, M::Wood, kOlive * 1.8f);
     }
     k.sheet("Roof sheet", {0, y + 2.45f, 0}, {4.4f, 0.10f, 4.4f}, kOlive * 1.4f);
+    static constexpr Roof roofs[] = {Roof::Pyramid, Roof::Vault, Roof::Shed, Roof::Gable};
+    addRoof(k, roofs[own & 3], {0, y + 2.5f, 0}, 4.4f, 4.4f, own == 2 ? 0.9f : 1.6f, kOlive * (1.2f + 0.2f * f(own)), false, 1);
 }
 
 // A mast for the dish. The dish itself turns, so it is drawn on its own as long as the axle stands.
@@ -232,7 +243,7 @@ void District::base() {
     radar_.at = physics_.get(radar_.axle)->curr.pos;
 
     // Where the soldiers live and work.
-    buildFrameHouse(d, {"Headquarters", 5, 2, 3, 4.4f, 0.42f, Facade::Banded, {0.12f, 0.14f, 0.16f}, {0.34f, 0.37f, 0.24f}}, {274, 0, -330}, -1);
+    buildShape(d, ShapeSpec{.name = "Headquarters", .plan = gridShape(5, 4, {4.4f, 4.4f}, [](int i, int j) { return j < 2 || i == 0 || i == 4; }), .levels = 3, .level = 3.4f, .skin = Skin::Banded, .paint = {0.34f, 0.37f, 0.24f}, .frame = {0.12f, 0.14f, 0.16f}, .there = [](int c, int l) { return l < 2 || c < 10; }, .lift = 7}, {274, 0, -330});      // a U round a yard
     for (int i = 0; i < 3; ++i) { static constexpr const char* names[] = {"Barracks 1", "Barracks 2", "Barracks 3"}; buildBrickHouse(d, names[i], {310 + 21.0f * f(i), 0, -330}, 12, 5, -1, {0.85f, 0.88f, 0.75f}); }
     buildWarehouse(d, {212, 0, -322}, "Tank workshop");
     buildGuardTower(d, "Guard tower 1", {124, 0, -300});

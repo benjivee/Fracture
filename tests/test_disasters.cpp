@@ -65,7 +65,7 @@ TEST_CASE("a tornado tears buildings apart, carries things off and ends") {
     o.name = "Crate"; o.mat = MaterialId::Wood; o.size = glm::vec3(1); o.fill = 0.3f;
     const int b = s.site("Mill flats");
     const glm::vec3 c = s.d.sites()[size_t(b)].centre;
-    o.at.pos = c + glm::vec3(0, 0.6f, 12);
+    o.at.pos = c + glm::vec3(3, 0.6f, 13);
     const ObjectId crate = s.p.add(o);
     s.x.start(Disasters::Kind::Tornado, c, c + glm::vec3(0, 0, 40));
     float high = 0;
