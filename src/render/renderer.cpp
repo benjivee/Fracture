@@ -487,7 +487,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     // Crowns of trees are drawn as sheets of leaves, and so are pieces of them. Only hedges, which are boxes, stay solid.
     auto leaves = [](const DrawItem& d) {
         const int s = d.surface;
-        if (d.glass || s < static_cast<int>(Surface::Leaves) || s == static_cast<int>(Surface::Bark)) return MeshId::Count;
+        if (d.glass || s > static_cast<int>(Surface::Frond) || s < static_cast<int>(Surface::Leaves) || s == static_cast<int>(Surface::Bark)) return MeshId::Count;
         if (s == static_cast<int>(Surface::Frond)) return MeshId::Fronds;
         return d.cell < 0 && d.mesh == MeshId::Box ? MeshId::Count : s == static_cast<int>(Surface::Leaves) ? MeshId::Leafy : MeshId::Needly;
     };

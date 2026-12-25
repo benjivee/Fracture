@@ -250,7 +250,7 @@ void buildClockTower(Destruction& d, glm::vec3 at) {
         put("Clock hand", 0, 0.32f, 0.08f, 0.72f, 0.06f, 0.03f, kDark, 0);
         put("Clock hand", 0.24f, 0, 0.40f, 0.08f, 0.06f, 0.03f, kDark, 0);
     }
-    for (auto [w, h] : {std::pair{4.5f, 0.3f}, {3.4f, 0.5f}, {2.3f, 0.6f}, {1.2f, 0.8f}}) { k.painted("Roof", {0, y + h * 0.5f, 0}, {w, h, w}, M::Wood, {0.16f, 0.26f, 0.23f}); y += h; }
+    for (auto [w, h, to] : {std::array{4.5f, 0.3f, 4.2f}, {3.4f, 0.5f, 2.3f}, {2.3f, 0.6f, 1.2f}, {1.2f, 0.8f, 0.1f}}) { k.course("Roof", {0, y + h * 0.5f, 0}, {w, h, w}, {to, to}, M::Wood, {0.16f, 0.26f, 0.23f}); y += h; }
 }
 
 void buildPetrolStation(Destruction& d, glm::vec3 at, float front) {

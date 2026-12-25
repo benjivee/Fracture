@@ -52,6 +52,7 @@ struct ObjectDesc {
     float armour = 0;            // joules a vehicle's frame soaks up in all; other things have none and just break
     float blast = 0;             // kilograms of explosive this goes off with when it is hit hard
     int word = 0;                // a sign: which word, see Sign
+    int model = 0;               // drawn as this part of a car instead of a box, see CarPart in carbody.h
     int inside = 0;              // while the building is whole: 1 = hidden behind its walls, 2 = barely seen from afar, through the windows
     float buoy = 0;              // a closed hull: the share of its box that keeps water out
     bool sheet = false;      // sheet steel on a frame: a blast close by or one cut takes it off whole

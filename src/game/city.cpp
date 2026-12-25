@@ -81,7 +81,7 @@ void District::cityStreets() {
         }
         if (s == 32) for (float e : {-1.0f, 1.0f}) addTrafficLight(destruction_, {c + e * 22.8f, 0, 32 + e * 5}, -e);
     }
-    const glm::vec3 paints[] = {{0.50f, 0.03f, 0.03f}, {0.04f, 0.12f, 0.32f}, {0.72f, 0.72f, 0.70f}, {0.06f, 0.07f, 0.08f}, {0.75f, 0.45f, 0.04f}, {0.16f, 0.30f, 0.20f}, {0.36f, 0.38f, 0.40f}};
+    const glm::vec3 paints[] = {{0.30f, 0.010f, 0.012f}, {0.012f, 0.032f, 0.105f}, {0.70f, 0.71f, 0.70f}, {0.012f, 0.013f, 0.015f}, {0.40f, 0.42f, 0.44f}, {0.018f, 0.055f, 0.040f}, {0.115f, 0.120f, 0.128f}};
     destruction_.site("Cars", {194, 0, 32}, true);
     int n = 0;
     auto car = [&](float x, float z, bool alongX, float floor = 0) { addCar(destruction_, {x, floor + 0.002f, z}, alongX, paints[(n * 5 + n / 7) % 7]); ++n; };

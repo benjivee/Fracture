@@ -123,7 +123,7 @@ void buildLighthouse(Destruction& d, glm::vec3 at) {
     for (float x : {-1.0f, 1.0f}) for (float z : {-1.0f, 1.0f}) k.painted("Lantern post", {x, y + 0.9f, z}, {0.12f, 1.8f, 0.12f}, M::Steel, kDark);
     for (float e : {-1.0f, 1.0f}) { k.part("Window", {0, y + 0.9f, e}, {1.88f, 1.8f, 0.04f}, M::Glass); k.part("Window", {e, y + 0.9f, 0}, {0.04f, 1.8f, 1.88f}, M::Glass); }
     k.painted("Lamp", {0, y + 0.7f, 0}, {0.8f, 1.4f, 0.8f}, M::Plastic, {1.0f, 0.90f, 0.65f}, 6, 0.3f);
-    k.painted("Lantern roof", {0, y + 1.9f, 0}, {2.6f, 0.2f, 2.6f}, M::Steel, kRed, 0, 0.3f);
+    k.course("Lantern roof", {0, y + 1.9f, 0}, {2.6f, 0.2f, 2.6f}, {1.6f, 1.6f}, M::Steel, kRed, 0.3f);
     for (float e : {-1.0f, 1.0f}) { k.sheet("Railing", {0, y + 0.5f, e * 2.15f}, {4.3f, 1.0f, 0.05f}, kDark); k.sheet("Railing", {e * 2.15f, y + 0.5f, 0}, {0.05f, 1.0f, 4.2f}, kDark); }
 }
 
@@ -170,15 +170,23 @@ ObjectId buildWindmill(Destruction& d, glm::vec3 at) {
     for (int r = 0; r < rings; ++r, y += h) {
         const float wide = 4.6f - 0.22f * f(r), side = wide - t, off = side * 0.5f, s = r % 2 ? -t * 0.5f : t * 0.5f;
         for (float half : {-0.25f, 0.25f}) {
-            k.part("Brickwork", {s + half * side, y + h * 0.5f, off}, {side * 0.5f, h, t}, M::Brick);
-            if (r || half > 0) k.part("Brickwork", {-s + half * side, y + h * 0.5f, -off}, {side * 0.5f, h, t}, M::Brick);
-            k.part("Brickwork", {off, y + h * 0.5f, -s + half * side}, {t, h, side * 0.5f}, M::Brick);
-            k.part("Brickwork", {-off, y + h * 0.5f, s + half * side}, {t, h, side * 0.5f}, M::Brick);
+            // The outer faces lean in, so that one ring runs on into the next. At a corner the end of a wall leans as well.
+            auto wall = [&](glm::vec3 p, glm::vec3 size) {
+                ObjectDesc o = Kit::desc("Brickwork", at + p, size, M::Brick);
+                o.tint = k.brick;
+                const float edge = wide * 0.5f - 0.01f, in = 0.11f;
+                o.word = Kit::slant(p.x - size.x * 0.5f < -edge ? in / size.x : 0, p.x + size.x * 0.5f > edge ? in / size.x : 0, p.z - size.z * 0.5f < -edge ? in / size.z : 0, p.z + size.z * 0.5f > edge ? in / size.z : 0);
+                k.add(o);
+            };
+            wall({s + half * side, y + h * 0.5f, off}, {side * 0.5f, h, t});
+            if (r || half > 0) wall({-s + half * side, y + h * 0.5f, -off}, {side * 0.5f, h, t});
+            wall({off, y + h * 0.5f, -s + half * side}, {t, h, side * 0.5f});
+            wall({-off, y + h * 0.5f, s + half * side}, {t, h, side * 0.5f});
         }
     }
     for (float x : {-1.1f, 0.0f, 1.1f}) k.part("Beam", {x, y + 0.12f, 0}, {0.24f, 0.24f, 3.6f}, M::Wood);
-    k.painted("Mill cap", {0, y + 0.24f + 0.9f, 0}, {3.2f, 1.8f, 3.4f}, M::Wood, {0.30f, 0.17f, 0.10f}, 0, 0.12f);
-    k.painted("Mill cap", {0, y + 0.24f + 2.1f, 0}, {2.0f, 0.6f, 3.0f}, M::Wood, {0.24f, 0.13f, 0.08f}, 0, 0.2f);
+    k.course("Mill cap", {0, y + 0.24f + 0.9f, 0}, {3.2f, 1.8f, 3.4f}, {2.0f, 3.0f}, M::Wood, {0.30f, 0.17f, 0.10f}, 0.12f);
+    k.course("Mill cap", {0, y + 0.24f + 2.1f, 0}, {2.0f, 0.6f, 3.0f}, {0.3f, 2.6f}, M::Wood, {0.24f, 0.13f, 0.08f}, 0.2f);
     return k.painted("Mill axle", {0, y + 0.24f + 1.1f, -2.1f}, {0.5f, 0.5f, 0.8f}, M::Wood, {0.35f, 0.28f, 0.22f});
 }
 
@@ -250,12 +258,12 @@ void buildChurch(Destruction& d, glm::vec3 at, ObjectId& bell, const char* name)
         for (float e : {-1.0f, 1.0f}) for (int i = 0; i < 4; ++i) k.part("Stone wall", {x0 + e * (L - t) * 0.5f, y, mid(i, 4) * (D - 2 * t) * 0.25f}, {t, h, (D - 2 * t) * 0.25f}, M::Stone);
     }
     const float top = kBase + f(rows) * h;
-    for (int i = 0; i <= n; ++i) {                           // a stepped timber roof
+    for (int i = 0; i <= n; ++i) {                           // a timber roof in courses
         const float x = x0 + (f(i) - f(n) * 0.5f) * (w - 0.04f);
         k.part("Rafter", {x, top + 0.15f, 0}, {0.16f, 0.30f, D}, M::Wood);
     }
     for (int s = 0; s < 3; ++s) for (int i = 0; i < 4; ++i)
-        k.painted("Roof", {x0 + mid(i, 4) * L * 0.25f, top + 0.30f + 0.30f + 0.6f * f(s), 0}, {L * 0.25f, 0.6f, D + 0.4f - 2.2f * f(s)}, M::Wood, {0.20f, 0.10f, 0.07f}, 0, 0.12f);
+        k.course("Roof", {x0 + mid(i, 4) * L * 0.25f, top + 0.30f + 0.30f + 0.6f * f(s), 0}, {L * 0.25f, 0.6f, D + 0.4f - 2.2f * f(s)}, {L * 0.25f, s < 2 ? D - 1.8f - 2.2f * f(s) : 0.1f}, M::Wood, {0.20f, 0.10f, 0.07f}, 0.12f);
     // The tower, with the bell under its spire.
     constexpr float tw = 3.4f, th = 1.4f;
     float y = kBase;
@@ -277,7 +285,7 @@ void buildChurch(Destruction& d, glm::vec3 at, ObjectId& bell, const char* name)
     b.surface = static_cast<int>(Surface::PaintedSmooth);
     b.tint = {0.70f, 0.48f, 0.14f};
     bell = k.add(b);
-    for (int s = 0; s < 5; ++s) k.painted("Spire", {6.2f, y + 0.26f + 0.6f + 1.2f * f(s), 0}, {3.6f - 0.7f * f(s), 1.2f, 3.6f - 0.7f * f(s)}, M::Wood, {0.16f, 0.19f, 0.22f}, 0, 0.10f);
+    for (int s = 0; s < 5; ++s) k.course("Spire", {6.2f, y + 0.26f + 0.6f + 1.2f * f(s), 0}, {3.6f - 0.7f * f(s), 1.2f, 3.6f - 0.7f * f(s)}, glm::vec2(s < 4 ? 2.9f - 0.7f * f(s) : 0.1f), M::Wood, {0.16f, 0.19f, 0.22f}, 0.10f);
 }
 
 void buildCabin(Destruction& d, glm::vec3 at) {
@@ -297,7 +305,7 @@ void buildCabin(Destruction& d, glm::vec3 at) {
     }
     const float top = kBase + 6 * log;
     for (int i = 0; i < 5; ++i) k.part("Rafter", {mid(i, 5) * 1.45f, top + 0.12f, 0}, {0.16f, 0.24f, D + 0.6f}, M::Wood);
-    for (int s = 0; s < 3; ++s) for (float x : {-1.0f, 1.0f}) k.painted("Roof", {x * 1.65f, top + 0.24f + 0.25f + 0.5f * f(s), 0}, {3.3f, 0.5f, D + 0.8f - 1.7f * f(s)}, M::Wood, {0.13f, 0.20f, 0.11f}, 0, 0.12f);
+    for (int s = 0; s < 3; ++s) for (float x : {-1.0f, 1.0f}) k.course("Roof", {x * 1.65f, top + 0.24f + 0.25f + 0.5f * f(s), 0}, {3.3f, 0.5f, D + 0.8f - 1.7f * f(s)}, {3.3f, s < 2 ? D - 0.9f - 1.7f * f(s) : 0.4f}, M::Wood, {0.13f, 0.20f, 0.11f}, 0.12f);
 }
 
 void buildTimberBridge(Destruction& d, glm::vec3 at, float span, float floor) {
@@ -375,6 +383,6 @@ void addWell(Destruction& d, glm::vec3 at) {
     for (float e : {-1.0f, 1.0f}) { k.part("Stone wall", {0, 0.5f, e * 0.8f}, {1.9f, 0.9f, 0.3f}, M::Stone); k.part("Stone wall", {e * 0.8f, 0.5f, 0}, {0.3f, 0.9f, 1.3f}, M::Stone); }
     for (float e : {-1.0f, 1.0f}) k.part("Post", {e * 0.8f, 0.95f + 0.7f, 0}, {0.14f, 1.4f, 0.14f}, M::Wood);
     k.part("Beam", {0, 2.42f, 0}, {1.9f, 0.14f, 0.14f}, M::Wood);
-    k.painted("Roof", {0, 2.49f + 0.1f, 0}, {2.4f, 0.2f, 1.8f}, M::Wood, {0.30f, 0.10f, 0.07f}, 0, 0.4f);
+    k.course("Roof", {0, 2.49f + 0.1f, 0}, {2.4f, 0.2f, 1.8f}, {2.0f, 1.0f}, M::Wood, {0.30f, 0.10f, 0.07f}, 0.4f);
 }
 } // namespace fr

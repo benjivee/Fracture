@@ -185,7 +185,7 @@ void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Veh
         out.push_back(d);
     };
     const glm::quat flat = glm::angleAxis(1.5707963f, glm::vec3(1, 0, 0));                 // a cylinder lying across the vehicle
-    const glm::vec3 rubber(0.055f), metal(0.50f);
+    const glm::vec3 metal(0.50f);
     for (const Garage::Vehicle& v : all) {
         if (v.frame >= objects.size() || !objects[v.frame].alive) continue;
         const Object& frame = objects[v.frame];
@@ -199,13 +199,9 @@ void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Veh
             const auto& s = v.wheels[i];
             const glm::vec3 at = w.at - glm::vec3(0, glm::mix(s.before, s.drop, alpha), 0);
             const glm::quat r = q * (w.steers ? glm::angleAxis(v.steer, glm::vec3(0, 1, 0)) : glm::quat(1, 0, 0, 0)) * glm::angleAxis(-s.spin, glm::vec3(0, 0, 1));
-            const float d = w.radius * 2, side = at.z > 0 ? 1.0f : -1.0f;
+            const float d = w.radius * 2;
             if (m.tracks) { item(MeshId::Cylinder, spot(at), r * flat, {d * 0.86f, w.wide * 0.7f, d * 0.86f}, metal * 0.5f, Surface::PaintedSmooth); continue; }
-            item(MeshId::Cylinder, spot(at), r * flat, {d, w.wide, d}, rubber, Surface::Plastic);
-            if (far > 60) continue;
-            const glm::vec3 face = spot(at) + r * glm::vec3(0, 0, side * w.wide * 0.5f);
-            item(MeshId::Cylinder, face, r * flat, {d * 0.62f, 0.03f, d * 0.62f}, metal, Surface::Steel, 1);
-            for (int k = 0; k < 3; ++k) item(MeshId::Box, face + r * glm::vec3(0, 0, side * 0.012f), r * glm::angleAxis(1.0472f * static_cast<float>(k), glm::vec3(0, 0, 1)), {d * 0.56f, d * 0.09f, 0.02f}, glm::vec3(0.10f), Surface::PaintedSmooth);
+            item(MeshId::CarWheel, spot(at), r * flat, {d, w.wide, d}, glm::vec3(1), Surface::CarWheel);
         }
         if (m.tracks) {                                                                    // plates running round the wheels
             const float r = m.wheels[0].radius, x0 = m.wheels.back().at.x, x1 = m.wheels[0].at.x, straight = x1 - x0, round = 3.14159265f * r, all = 2 * (straight + round);

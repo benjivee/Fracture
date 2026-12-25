@@ -25,9 +25,9 @@ Place at(glm::vec2 p) {
     const float hills = smooth(-80, -110, z);
     c.sand = glm::mix(smooth(44, -80, x), smooth(24, -86, x), hills);
     c.sand = std::max(c.sand, smooth(124, 142, z) * smooth(150, 97, x));
-    // Meadows in the valley and around the base, thinner towards the city, dry in the hills.
-    // The airport keeps its lawns off the concrete, and East City begins where the valley is far away.
-    c.grass = x > 96 ? smooth(-34, -84, z) * smooth(-326, -290, z) * std::max(smooth(520, 440, x), smooth(-84, -130, z))
+    // Meadows in the valley, thinner towards the city, dry in the hills.
+    // The airport in the east and the base in the north keep their lawns off the concrete.
+    c.grass = x > 96 ? smooth(-34, -84, z) * smooth(-326, -290, z) * glm::mix(smooth(520, 440, x), smooth(368, 336, x), smooth(-56, -84, z))
                      : std::max(smooth(-70, 60, x) * smooth(-62, -100, z), 0.42f * smooth(-84, 30, x) * std::max(smooth(-34, -50, z), smooth(76, 92, z)) * smooth(150, 134, z));
     for (const Track& t : tracks()) for (size_t i = 0; i + 1 < t.points.size(); ++i) c.path = std::max(c.path, smooth(4.6f, 1.2f, away(p, t.points[i], t.points[i + 1])));
     return c;

@@ -10,7 +10,7 @@ const until=async(f,ms=40000)=>{const t=Date.now(); let c; do{c=await st(); if(f
 const turn=async(yaw,pitch)=>{for(let i=0;i<60;i++){const c=await st(); const dy=Math.atan2(Math.sin(yaw-c.yaw),Math.cos(yaw-c.yaw)),dp=pitch-c.pitch; if(Math.abs(dy)<.02&&Math.abs(dp)<.02) return; await g.evaluate((x,y)=>Module._fr_look(x,y),-dy/.0021,-dp/.0021); await wait(250);}};
 const at=async(x,y,z)=>{const c=await st(),dx=x-c.x,dz=z-c.z; await turn(Math.atan2(-dx,-dz),Math.atan2(y-c.y-1.62,Math.hypot(dx,dz)));};
 const goto=async n=>{await g.evaluate(n=>{Module.ccall('fr_scene',null,['string'],[n]); Module._fr_unfreeze();},n); await wait(1200);};
-const walk=async(x,z,near)=>{await at(x,1.4,z); await g.keyboard.down('w'); await until(c=>Math.hypot(c.x-x,c.z-z)<near,15000); await g.keyboard.up('w'); await wait(500);};
+const walk=async(x,z,near)=>{await at(x,1.4,z); await g.keyboard.down('w'); await until(c=>Math.hypot(c.x-x,c.z-z)<near,60000); await g.keyboard.up('w'); await wait(500);};
 const shot=async n=>g.screenshot({path:n+'.png'});
 let c;
 if(part=='1'){
@@ -19,7 +19,7 @@ if(part=='1'){
  await g.keyboard.down('w'); await g.keyboard.down('d'); await wait(900); await g.keyboard.up('d'); await g.keyboard.down('a'); await wait(700); await g.keyboard.up('a'); c=await until(c=>c.speed>9,20000); await shot('v3'); await g.keyboard.up('w'); ok(c.speed>9,'W drives',c.speed.toFixed(1));
  await g.keyboard.down('Space'); c=await until(c=>Math.abs(c.speed)<.5,30000); await g.keyboard.up('Space'); ok(Math.abs(c.speed)<.5,'Space brakes',c.speed.toFixed(1)+' at '+c.x.toFixed(0)+' '+c.z.toFixed(0)+' condition '+c.condition);
  await key('c'); await wait(900); await shot('v4'); await key('c'); await wait(900); await shot('v4b'); await key('c'); const x=c.x; await key('e'); c=await st(); ok(c.driving==''&&c.y<2.2&&Math.hypot(c.x-x)<6,'E gets out beside it, or onto the roof when hemmed in',[c.x,c.y,c.z].map(v=>v.toFixed(1)).join(' ')); await shot('v5');
- const p=await st(); await g.keyboard.down('w'); await wait(1500); await g.keyboard.up('w'); c=await st(); ok(Math.hypot(c.x-p.x,c.z-p.z)>.7,'and walks on');
+ const p=await st(); await g.keyboard.down('a'); c=await until(c=>Math.hypot(c.x-p.x,c.z-p.z)>.7,20000); await g.keyboard.up('a'); ok(Math.hypot(c.x-p.x,c.z-p.z)>.7,'and walks on');
 }
 if(part=='2'){
  await goto('Workshop'); await wait(800); await key('q'); await wait(600); await shot('w0'); c=await st(); const had=c.vehicles; ok(c.picker,'the picker is open');

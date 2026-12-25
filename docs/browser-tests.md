@@ -1,6 +1,13 @@
-# Browser build 0.26.0 test report (2026-12-25)
+# Browser build 0.27.0 test report (2026-12-25)
 
 ## Passed
+- The airport and the military base have changed places. The tests of both moved with them: the way from the city through the terminal is walked, every plane takes off, flies and lands,
+  and `base.mjs` uses the bomber, the tank, the helicopter and the crane with real key presses at the new place. All 109 simulation tests passed.
+- Found by them and mended: the racer's new body did not touch its frame, so it came apart when it drove.
+- New shapes and surfaces for cars, roads, walls, windows, trees and roofs, looked at in pictures from the city, the country, the base and the airport. Mended that way: a hole for a wheel in the nose
+  of the ambulance, and brown patches on the roads near the valley.
+- Found by `menu.mjs` and mended: when Q was closed and quickly opened again, the browser captured the mouse too late, and clicks in the open screen did nothing.
+- The browser checks for the map, the home page, the menu, play, weather, Red Canyon, driving, the city, interiors, replays and the gallery were run again.
 - 3 new simulation tests for East City: its 38 buildings of 18,213 parts stand still and none is overloaded; the Expanse tower, 198 m high, comes down completely when its foot is blown out;
   the swimming pool can be swum in and climbed out of. 4 new ones for the airport: it stands still, its places can be walked to, an airliner takes off, flies and lands, and parked airliners stay whole.
   All 109 simulation tests passed.

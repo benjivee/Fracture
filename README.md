@@ -31,12 +31,18 @@ Red Canyon has a dam with a lake behind it and a clay town below it. The water i
 
 Trees carry thousands of leaves that let the sun through and sway in the wind, meadows are covered with blades of grass, sand lies in ripples, water gets clear and foams at the shore, and mountains stand on the horizon. All of it is computed: there are no picture files in the game.
 
+Cars have painted bodies with wheel arches, doors, lamps, glass to look through and seats. Roads show lanes worn by tyres, patches, tarred cracks, oil and leaves at the kerb, walls have streaks from the rain, and there are rooms behind the windows of the towers.
+
 The regions flow into each other: sand and grass thin out over a hundred metres and more, on the ground, the roads and the roofs, and the haze and the weather change with them. Dirt tracks lead from one to the next.
 
 Most city buildings can be walked through: stairs lead from floor to floor, there are rooms with doorways and furniture, and every floor of the towers has rooms, furniture, light and a lift.
 Plant charges inside, or knock the stairs out from under yourself. All of it breaks like the rest.
 
 Every tool is there from the start, at full strength. Five challenges with stars and 17 awards are there for those who want a goal.
+
+![Driving the racer through the city](docs/pictures/driving.jpg)
+
+![A fire truck near the airport](docs/pictures/trucks.jpg)
 
 ![Green Valley](docs/pictures/valley.jpg)
 
@@ -73,6 +79,10 @@ Every tool is there from the start, at full strength. Five challenges with stars
 ![Inside the bank](docs/pictures/inside.jpg)
 
 ![Harbor Bay](docs/pictures/harbor.jpg)
+
+![Driving the racer through the city](docs/pictures/driving.jpg)
+
+![A fire truck near the airport](docs/pictures/trucks.jpg)
 
 ![Green Valley](docs/pictures/valley.jpg)
 

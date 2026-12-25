@@ -1,5 +1,6 @@
 #include "game/garage.h"
 #include "game/kit.h"
+#include "render/carbody.h"
 #include <algorithm>
 #include <cmath>
 #include <string_view>
@@ -21,16 +22,15 @@ std::vector<VehicleModel> makeModels() {
     std::vector<VehicleModel> m;
     m.push_back({"Racer", "Fast and light", {
         {"Racer", {0, 0.42f, 0}, {4.1f, 0.26f, 1.44f}, M::Steel, kDark, 0.07f, true},
-        {"Racer body", {0, 0.71f, 0}, {4.4f, 0.32f, 1.86f}, M::Steel, kPaint, 0.015f},
-        {"Racer windows", {-0.30f, 1.04f, 0}, {1.8f, 0.34f, 1.42f}, M::Glass, kGlass, 0.05f},
-        {"Racer roof", {-0.35f, 1.24f, 0}, {1.4f, 0.06f, 1.38f}, M::Steel, kPaint, 0.10f},
-        {"Racer stripe", {1.45f, 0.875f, 0}, {1.4f, 0.01f, 0.40f}, M::Plastic, {0.90f, 0.88f, 0.84f}},
-        {"Racer strut", {-1.95f, 0.98f, -0.6f}, {0.10f, 0.22f, 0.05f}, M::Steel, kDark, 0.5f},
-        {"Racer strut", {-1.95f, 0.98f, 0.6f}, {0.10f, 0.22f, 0.05f}, M::Steel, kDark, 0.5f},
-        {"Racer wing", {-1.98f, 1.115f, 0}, {0.36f, 0.05f, 1.80f}, M::Plastic, kPaint},
-        {"Racer light", {2.215f, 0.74f, 0}, {0.03f, 0.09f, 1.6f}, M::Plastic, kLamp},
-        {"Racer light", {-2.215f, 0.74f, 0}, {0.03f, 0.09f, 1.6f}, M::Plastic, kRear}},
-        axles({1.38f, -1.38f}, 0.84f, 0.34f, 0.24f, 0), {0.62f, 0.05f, 0.02f}, 34, 12, 1.7f, 300e3f, 25, {2.2f, 0.75f, 0}, {0.92f, 0.45f}, {0.75f, 1.15f, 0}, 6.2f, 1.9f});
+        {"Racer body", {0, 0.77f, 0}, {4.4f, 0.44f, 1.90f}, M::Steel, kPaint, 0.013f},
+        {"Racer windows", {-0.30f, 1.17f, 0}, {2.2f, 0.36f, 1.56f}, M::Glass, kGlass, 0.04f},
+        {"Racer roof", {-0.30f, 1.385f, 0}, {2.0f, 0.07f, 1.50f}, M::Steel, kPaint, 0.08f},
+        {"Racer strut", {-1.95f, 1.12f, -0.6f}, {0.10f, 0.26f, 0.05f}, M::Steel, kDark, 0.5f},
+        {"Racer strut", {-1.95f, 1.12f, 0.6f}, {0.10f, 0.26f, 0.05f}, M::Steel, kDark, 0.5f},
+        {"Racer wing", {-1.98f, 1.275f, 0}, {0.36f, 0.05f, 1.80f}, M::Plastic, kPaint},
+        {"Racer light", {2.215f, 0.86f, 0}, {0.04f, 0.13f, 1.7f}, M::Plastic, kLamp},
+        {"Racer light", {-2.215f, 0.86f, 0}, {0.04f, 0.13f, 1.7f}, M::Plastic, kRear}},
+        axles({1.35f, -1.35f}, 0.83f, 0.34f, 0.24f, 0), {0.62f, 0.05f, 0.02f}, 34, 12, 1.7f, 300e3f, 25, {2.2f, 0.75f, 0}, {0.92f, 0.45f}, {0.75f, 1.15f, 0}, 6.2f, 1.9f});
     m.push_back({"Car", "An ordinary car", {
         {"Car", {0, 0.51f, 0}, {3.9f, 0.32f, 1.40f}, M::Steel, kDark, 0.045f, true},
         {"Car body", {0, 0.86f, 0}, {4.3f, 0.38f, 1.80f}, M::Steel, kPaint, 0.015f},
@@ -136,8 +136,6 @@ std::vector<VehicleModel> makeModels() {
         {"Car body", {0, 0.86f, 0}, {4.5f, 0.38f, 1.84f}, M::Steel, kPaint, 0.015f},
         {"Car windows", {-0.25f, 1.26f, 0}, {2.3f, 0.42f, 1.58f}, M::Glass, kGlass, 0.05f},
         {"Car roof", {-0.25f, 1.51f, 0}, {2.1f, 0.08f, 1.54f}, M::Steel, kPaint, 0.10f},
-        {"Car door", {-0.25f, 0.86f, -0.935f}, {2.2f, 0.34f, 0.03f}, M::Plastic, blue},
-        {"Car door", {-0.25f, 0.86f, 0.935f}, {2.2f, 0.34f, 0.03f}, M::Plastic, blue},
         {"Blue light", {-0.25f, 1.63f, -0.35f}, {0.30f, 0.16f, 0.62f}, M::Plastic, flash},
         {"Red light", {-0.25f, 1.63f, 0.35f}, {0.30f, 0.16f, 0.62f}, M::Plastic, kRear},
         {"Car light", {2.265f, 0.90f, 0}, {0.03f, 0.13f, 1.6f}, M::Plastic, kLamp},
@@ -290,7 +288,24 @@ const VehicleModel* modelOf(const Object& o) {
 ObjectDesc describe(const Piece& p, glm::vec3 paint) {
     ObjectDesc o = Kit::desc(p.name, p.at, p.size, p.mat);
     if (p.mat != M::Wood && p.mat != M::Concrete) o.surface = static_cast<int>(Surface::PaintedSmooth);
+    const bool lamp = std::string_view(p.name).ends_with(" light");
+    if (p.mat == M::Steel) o.surface = static_cast<int>(p.tint.x < 0 || p.tint.x + p.tint.y + p.tint.z > 0.6f ? Surface::Paint : Surface::Trim);
+    if (p.mat == M::Glass) o.surface = static_cast<int>(Surface::Pane);
+    if (lamp && p.size.z > 1.5f) o.surface = static_cast<int>(Surface::LampBar);
+    constexpr std::pair<std::string_view, int> kCoaches[] = {{"Bus side", 1}, {"Ambulance body", 2}, {"Hood", 3}, {"Fire truck body", 4}};      // which wheels, see forward.frag
+    for (auto [n, which] : kCoaches) if (n == p.name && (which != 3 || p.size.z < 1.98f)) { o.model = static_cast<int>(CarPart::Coach); o.word = which; }
+    if (std::string_view(p.name) == "Cab") {                                                     // doors with windows; the fire truck's reaches down around its front wheels
+        o.word = p.size.x > 1.7f ? 5 : p.size.z > 1.6f && p.size.y > 1 ? 6 : 0;
+        if (o.word == 5) o.model = static_cast<int>(CarPart::Coach);
+    }
     o.tint = p.tint.x < 0 ? paint : p.tint;
+    if (const std::string_view n = p.name; n.starts_with("Car ") || n.starts_with("Racer ")) {
+        const std::string_view what = n.substr(n.find(' ') + 1);
+        const CarPart part = what == "body" ? CarPart::Body : what == "windows" ? CarPart::Glass : what == "roof" ? CarPart::Roof : what != "light" || p.size.z < 1.5f || p.at.y > 0.95f ? CarPart::None : p.at.x > 0 ? CarPart::Lamp : CarPart::TailLamp;
+        o.model = static_cast<int>(part);
+        if (part == CarPart::Glass) o.surface = -1;                                              // to see through
+        if (part == CarPart::Body) o.word = n[0] == 'R' ? 3 : p.size.x > 4.4f ? 2 : 0;          // racing stripes, or the blue band of the police
+    }
     o.fill = p.fill;
     o.buoy = p.buoy;
     if (p.round) {

@@ -40,7 +40,7 @@ TEST_CASE("the airport stands, and its planes wait on the apron") {
     CHECK(b.p.movingCount() < 20);
 }
 
-TEST_CASE("the way to the planes leads from the valley through the terminal") {
+TEST_CASE("the way to the planes leads from the city through the terminal") {
     Port b;
     Player me(b.p);
     auto walk = [&](glm::vec2 from, glm::vec2 to_) {
@@ -56,20 +56,20 @@ TEST_CASE("the way to the planes leads from the valley through the terminal") {
         std::printf("  stuck at %.1f %.1f\n", static_cast<double>(me.feet(1).x), static_cast<double>(me.feet(1).z));
         return false;
     };
-    CHECK(walk({166, -280}, {166, -302}));
-    CHECK(walk({197.5f, -300}, {197.5f, -356}));                // in at one side, out at the other
-    CHECK(walk({246.5f, -300}, {246.5f, -326}));
+    CHECK(walk({390, -72}, {390, -92}));
+    CHECK(walk({421.5f, -90}, {421.5f, -146}));                // in at one side, out at the other
+    CHECK(walk({470.5f, -90}, {470.5f, -116}));
 }
 
 TEST_CASE("an airliner takes off, flies and lands again") {
     Port b;
-    REQUIRE(b.g.spawn(VehicleKind::Airliner, {126, 0.02f, -442}, 0));
+    REQUIRE(b.g.spawn(VehicleKind::Airliner, {372, 0.02f, -232}, 0));
     b.run(1);
     REQUIRE(b.g.enter(b.g.vehicles().back().frame));
     for (int i = 0; i < 50 && b.g.driven()->cruise <= 0; ++i) b.run(0.25f, {1, 0, false, false, to(0, 0.12f)});
     REQUIRE(b.g.driven()->cruise > 0);
-    std::printf("  %.0f m of runway\n", static_cast<double>(b.at().x - 126));
-    CHECK(b.at().x - 126 < 170);
+    std::printf("  %.0f m of runway\n", static_cast<double>(b.at().x - 372));
+    CHECK(b.at().x - 372 < 170);
     b.run(1.0f, {-1, 0, false, false, to(0, 0.12f)});
     const float top = b.g.height(*b.g.driven());
     CHECK(top > 2);
@@ -86,7 +86,7 @@ TEST_CASE("the terminal comes down when its columns are blown away") {
     Port b;
     b.run(1);
     const int s = b.site("Airport terminal");
-    for (float x : {187.0f, 208.0f, 229.0f, 250.0f}) { b.d.explode({x, 1.2f, -332}, 12); b.run(0.3f); }
+    for (float x : {411.0f, 432.0f, 453.0f, 474.0f}) { b.d.explode({x, 1.2f, -122}, 12); b.run(0.3f); }
     b.run(8);
     std::printf("  %d of %d gone\n", b.d.missing(s), b.d.sites()[size_t(s)].planned);
     CHECK(b.d.missing(s) * 3 > b.d.sites()[size_t(s)].planned);

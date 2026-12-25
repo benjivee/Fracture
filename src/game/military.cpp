@@ -13,8 +13,8 @@ namespace fr {
 namespace {
 using M = MaterialId;
 constexpr int kAsphalt = static_cast<int>(Surface::Asphalt), kDirt = static_cast<int>(Surface::Dirt), kWild = static_cast<int>(Surface::Wild), kPaint = static_cast<int>(Surface::PaintedSmooth);
-constexpr float kWest = 342, kEast = 640, kNorth = -290, kSouth = -80, kGate = 390;     // the road from the city comes in at kGate
-constexpr float kRunway0 = -284, kRunway1 = -240, kApron = -196, kStrip = -271, kStrip2 = -249, kPi = 3.1415927f;
+constexpr float kWest = 96, kEast = 452, kNorth = -500, kSouth = -290, kGate = 166;     // the road through the valley comes in at kGate
+constexpr float kRunway0 = -494, kRunway1 = -450, kApron = -406, kStrip = -481, kStrip2 = -459, kPi = 3.1415927f;
 constexpr float kFloor = 0.15f;                              // of the buildings
 const glm::vec3 kGrass(0.40f, 0.56f, 0.22f), kOlive(0.20f, 0.23f, 0.13f), kPale(0.62f, 0.64f, 0.60f), kDark(0.07f, 0.08f, 0.09f), kWhite(0.85f, 0.85f, 0.82f), kRed(0.62f, 0.05f, 0.03f), kYellow(0.80f, 0.52f, 0.04f);
 float f(int i) { return static_cast<float>(i); }
@@ -161,27 +161,27 @@ void addNuke(Physics& p, glm::vec3 at) {
 void District::base() {
     Destruction& d = destruction_;
     const Soil grass{0, kWild, {0, 0, 1}}, strip{0, kAsphalt, glm::vec3(0.42f)}, apron{0, -1, {0.74f, 0.74f, 0.71f}}, road{0, kAsphalt, glm::vec3(0.62f)};
-    pave({kWest, 352, kGate - 4, kGate + 4, 400, 412, 600, 632, kEast}, {kNorth, kRunway0, kRunway1, kApron, -166, -146, -138, -98, kSouth}, [&](float x, float z) {
-        if (z > kRunway0 && z < kRunway1 && x > 352 && x < 632) return strip;
-        if (z > kRunway1 && z < kApron && x > 352 && x < 632) return apron;
-        if (z > kApron && z < -166 && x > 400) return apron;
+    pave({kWest, 128, kGate - 4, kGate + 4, 176, 188, 376, 408, kEast}, {kNorth, kRunway0, kRunway1, kApron, -376, -356, -348, -308, kSouth}, [&](float x, float z) {
+        if (z > kRunway0 && z < kRunway1 && x > 128 && x < 408) return strip;
+        if (z > kRunway1 && z < kApron && x > 128 && x < 408) return apron;
+        if (z > kApron && z < -376 && x > 176) return apron;
         if (std::abs(x - kGate) < 4 && z > kApron) return road;
-        if (z > -146 && z < -138 && x > kGate && x < 632) return road;
-        return x > 400 && x < 600 && z > -138 && z < -98 && x > 412 ? apron : grass;
+        if (z > -356 && z < -348 && x > kGate && x < 408) return road;
+        return x > 176 && x < 376 && z > -348 && z < -308 && x > 188 ? apron : grass;
     });
-    roads_.push_back({{352, kRunway0}, {632, kRunway1}});
+    roads_.push_back({{128, kRunway0}, {408, kRunway1}});
     roads_.push_back({{kGate - 4, kApron}, {kGate + 4, kSouth}});
-    roads_.push_back({{kGate + 4, -146}, {632, -138}});
+    roads_.push_back({{kGate + 4, -356}, {408, -348}});
     // The two halves of the runway, one for each way.
     const glm::vec3 white(0.80f);
-    for (float x = 372; x < 624; x += 9) for (float z : {kStrip, kStrip2}) if (z == kStrip || x < 612) line({x, 0.012f, z}, {4.5f, 0.02f, 0.30f}, white);
-    line({492, 0.012f, -258.0f}, {278, 0.02f, 0.25f}, {0.75f, 0.50f, 0.05f});
-    for (float z : {kRunway0 + 0.8f, kRunway1 - 0.8f}) line({492, 0.012f, z}, {278, 0.02f, 0.35f}, white);
-    for (float x : {356.0f, 628.0f}) for (int i = 0; i < 14; ++i) line({x, 0.012f, -281.0f + 2.95f * f(i)}, {5, 0.02f, 1.2f}, white);
-    line({492, 0.012f, -239.4f}, {278, 0.02f, 0.25f}, {0.75f, 0.50f, 0.05f});
-    for (float z = -194; z < -84; z += 7) if (std::abs(z + 142) > 6) line({kGate, 0.012f, z}, {0.14f, 0.03f, 2.8f});
-    for (float x = 398; x < 630; x += 7) line({x, 0.012f, -142}, {2.8f, 0.03f, 0.14f});
-    for (glm::vec2 p : {glm::vec2(362, -214), {378, -214}}) {                               // where the helicopters stand
+    for (float x = 148; x < 400; x += 9) for (float z : {kStrip, kStrip2}) if (z == kStrip || x < 388) line({x, 0.012f, z}, {4.5f, 0.02f, 0.30f}, white);
+    line({268, 0.012f, -468.0f}, {278, 0.02f, 0.25f}, {0.75f, 0.50f, 0.05f});
+    for (float z : {kRunway0 + 0.8f, kRunway1 - 0.8f}) line({268, 0.012f, z}, {278, 0.02f, 0.35f}, white);
+    for (float x : {132.0f, 404.0f}) for (int i = 0; i < 14; ++i) line({x, 0.012f, -491.0f + 2.95f * f(i)}, {5, 0.02f, 1.2f}, white);
+    line({268, 0.012f, -449.4f}, {278, 0.02f, 0.25f}, {0.75f, 0.50f, 0.05f});
+    for (float z = -404; z < -294; z += 7) if (std::abs(z + 352) > 6) line({kGate, 0.012f, z}, {0.14f, 0.03f, 2.8f});
+    for (float x = 174; x < 406; x += 7) line({x, 0.012f, -352}, {2.8f, 0.03f, 0.14f});
+    for (glm::vec2 p : {glm::vec2(138, -424), {154, -424}}) {                               // where the helicopters stand
         for (int i = 0; i < 24; ++i) {
             const float a = kPi / 12 * f(i);
             DrawItem o;
@@ -201,23 +201,14 @@ void District::base() {
         fixed("Wire", at + glm::vec3(0, size.y * 0.5f + 0.25f, 0), {std::max(0.12f, size.x - 0.2f), 0.10f, std::max(0.12f, size.z - 0.2f)}, M::Steel, -1, glm::vec3(0.4f));
     };
     wall({(kWest + kEast) * 0.5f, 1.5f, kNorth}, {kEast - kWest, 3, 0.4f});
-    wall({(452 + kEast) * 0.5f, 1.5f, kSouth}, {kEast - 452, 3, 0.4f});
+    for (auto [a, b] : {std::pair{kWest, 160.0f}, {172.0f, kEast}}) wall({(a + b) * 0.5f, 1.5f, kSouth - 1.2f}, {b - a, 3, 0.4f});
+    wall({kWest, 1.5f, (kNorth + kSouth) * 0.5f}, {0.4f, 3, kSouth - kNorth});
     wall({kEast, 1.5f, (kNorth + kSouth) * 0.5f}, {0.4f, 3, kSouth - kNorth});
-    for (const auto& h : {glm::vec4(700, -330, 190, 64), {736, -210, 170, 52}, {690, -110, 130, 34}, {560, -370, 200, 58}}) {
-        DrawItem o;
-        o.mesh = MeshId::Sphere;
-        o.pos = {h.x, -4, h.y};
-        o.size = {h.z, h.w, h.z * 0.62f};
-        o.surface = kWild;
-        o.tint = {0, 0, 2};                                    // woods and meadows
-        paint_.push_back(o);
-    }
-
     // The gate: a guard house and a barrier that anything can drive through.
-    buildBrickHouse(d, "Guard house", {kGate + 11.5f, 0, -90}, 5, 4, -1, {0.85f, 0.88f, 0.75f});
-    d.site("Barrier", {kGate, 0, -88}, true);
+    buildBrickHouse(d, "Guard house", {kGate + 11.5f, 0, -300}, 5, 4, -1, {0.85f, 0.88f, 0.75f});
+    d.site("Barrier", {kGate, 0, -298}, true);
     {
-        Kit k{d, {kGate, 0, -88}};
+        Kit k{d, {kGate, 0, -298}};
         k.footing({-5.2f, 0, 0}, {0.8f, 0.5f, 0.8f}, 0.05f);
         k.painted("Barrier post", {-5.2f, 0.60f, 0}, {0.36f, 1.10f, 0.36f}, M::Steel, kYellow, 0, 0.3f);
         for (int i = 0; i < 6; ++i) k.painted("Barrier", {-4.18f + 1.68f * f(i), 1.0f, 0}, {1.68f, 0.14f, 0.10f}, M::Wood, i % 2 ? kWhite : kRed);
@@ -226,55 +217,55 @@ void District::base() {
     }
 
     // Hangars, the tower and the bombs, all beside the apron.
-    buildHangar(d, "Hangar 1", {430, 0, -180}, {0.30f, 0.34f, 0.24f});
-    buildHangar(d, "Hangar 2", {466, 0, -180}, {0.30f, 0.34f, 0.24f});
-    buildHangar(d, "Hangar 3", {502, 0, -180}, {0.36f, 0.38f, 0.38f});
-    buildControlTower(d, {534, 0, -184});
-    buildBunker(d, "Bomb store", {560, 0, -180});
-    buildBunker(d, "Ammunition store", {582, 0, -180});
-    for (int i = 0; i < 3; ++i) addNuke(physics_, {556.2f + 3.8f * f(i), kFloor, -178.4f});
-    for (int i = 0; i < 6; ++i) drum({577.6f + 0.8f * f(i), kFloor + 0.452f, -177}, true, {0.62f, 0.05f, 0.03f});
-    for (int i = 0; i < 4; ++i) pallet({583.0f + 1.6f * f(i % 2), kFloor, -176.6f - 2.2f * f(i / 2)}, i % 3);
-    d.site("Fuel depot", {616, 0, -170});
-    for (glm::vec2 p : {glm::vec2(612, -176), {623, -176}, {617, -165}}) buildFuelTank(d, {p.x, 0, p.y});
-    radar_.axle = buildRadar(d, {622, 0, -214});
+    buildHangar(d, "Hangar 1", {206, 0, -390}, {0.30f, 0.34f, 0.24f});
+    buildHangar(d, "Hangar 2", {242, 0, -390}, {0.30f, 0.34f, 0.24f});
+    buildHangar(d, "Hangar 3", {278, 0, -390}, {0.36f, 0.38f, 0.38f});
+    buildControlTower(d, {310, 0, -394});
+    buildBunker(d, "Bomb store", {336, 0, -390});
+    buildBunker(d, "Ammunition store", {358, 0, -390});
+    for (int i = 0; i < 3; ++i) addNuke(physics_, {332.2f + 3.8f * f(i), kFloor, -388.4f});
+    for (int i = 0; i < 6; ++i) drum({353.6f + 0.8f * f(i), kFloor + 0.452f, -387}, true, {0.62f, 0.05f, 0.03f});
+    for (int i = 0; i < 4; ++i) pallet({359.0f + 1.6f * f(i % 2), kFloor, -386.6f - 2.2f * f(i / 2)}, i % 3);
+    d.site("Fuel depot", {392, 0, -380});
+    for (glm::vec2 p : {glm::vec2(388, -386), {399, -386}, {393, -375}}) buildFuelTank(d, {p.x, 0, p.y});
+    radar_.axle = buildRadar(d, {398, 0, -424});
     radar_.at = physics_.get(radar_.axle)->curr.pos;
 
     // Where the soldiers live and work.
-    buildFrameHouse(d, {"Headquarters", 5, 2, 3, 4.4f, 0.42f, Facade::Banded, {0.12f, 0.14f, 0.16f}, {0.34f, 0.37f, 0.24f}}, {498, 0, -120}, -1);
-    for (int i = 0; i < 3; ++i) { static constexpr const char* names[] = {"Barracks 1", "Barracks 2", "Barracks 3"}; buildBrickHouse(d, names[i], {534 + 21.0f * f(i), 0, -120}, 12, 5, -1, {0.85f, 0.88f, 0.75f}); }
-    buildWarehouse(d, {436, 0, -112}, "Tank workshop");
-    buildGuardTower(d, "Guard tower 1", {348, 0, -90});
-    buildGuardTower(d, "Guard tower 2", {634, 0, -90});
-    buildGuardTower(d, "Guard tower 3", {634, 0, -230});
-    buildGuardTower(d, "Guard tower 4", {348, 0, -150});
+    buildFrameHouse(d, {"Headquarters", 5, 2, 3, 4.4f, 0.42f, Facade::Banded, {0.12f, 0.14f, 0.16f}, {0.34f, 0.37f, 0.24f}}, {274, 0, -330}, -1);
+    for (int i = 0; i < 3; ++i) { static constexpr const char* names[] = {"Barracks 1", "Barracks 2", "Barracks 3"}; buildBrickHouse(d, names[i], {310 + 21.0f * f(i), 0, -330}, 12, 5, -1, {0.85f, 0.88f, 0.75f}); }
+    buildWarehouse(d, {212, 0, -322}, "Tank workshop");
+    buildGuardTower(d, "Guard tower 1", {124, 0, -300});
+    buildGuardTower(d, "Guard tower 2", {410, 0, -300});
+    buildGuardTower(d, "Guard tower 3", {410, 0, -440});
+    buildGuardTower(d, "Guard tower 4", {124, 0, -360});
 
     // Trucks, lights and trees.
-    d.site("Army trucks", {590, 0, -132}, true);
-    for (int i = 0; i < 3; ++i) addCar(d, {604 + 5.0f * f(i), 0.002f, -122}, false, {}, VehicleKind::RocketTruck);
-    addCar(d, {402, 0.002f, -152}, true, {0.20f, 0.23f, 0.13f});
-    d.site("Street", {kGate, 0, -130}, true);
-    for (float z : {-100.0f, -124.0f, -160.0f, -186.0f}) addStreetLight(d, {kGate - 5, 0, z}, {1, 0, 0});
-    d.site("Street", {500, 0, -147}, true);
-    for (int i = 0; i < 8; ++i) addStreetLight(d, {412 + 28.0f * f(i), 0, -147}, {0, 0, 1});
-    d.site("Base trees", {366, 0, -130}, true);
-    for (int i = 0; i < 9; ++i) addPine(d, {354 + 9.0f * f(i % 3) + 2.0f * f(i / 3), 0, -112 - 17.0f * f(i / 3)}, 1.4f + 0.25f * f((i * 5) % 4));
-    places_.insert(places_.end(), {{"Military base", {kGate, 0.2f, -83}, 0.0f, 0.05f}, {"Runway", {366, 0.2f, -256}, -1.75f, 0.02f}, {"Hangar 1", {430, 0.2f, -206}, kPi, 0.08f}, {"Control tower", {547, 0.2f, -208}, 2.65f, 0.25f},
-                                   {"Bomb store", {560, 0.2f, -190}, kPi, 0.02f}, {"Helicopters", {370, 0.2f, -202}, 0.0f, 0.03f}, {"Tanks", {424, 0.2f, -152}, -1.4f, 0.02f}, {"Headquarters", {498, 0.2f, -142}, kPi, 0.12f}});
+    d.site("Army trucks", {366, 0, -342}, true);
+    for (int i = 0; i < 3; ++i) addCar(d, {380 + 5.0f * f(i), 0.002f, -332}, false, {}, VehicleKind::RocketTruck);
+    addCar(d, {178, 0.002f, -362}, true, {0.20f, 0.23f, 0.13f});
+    d.site("Street", {kGate, 0, -340}, true);
+    for (float z : {-310.0f, -334.0f, -370.0f, -396.0f}) addStreetLight(d, {kGate - 5, 0, z}, {1, 0, 0});
+    d.site("Street", {276, 0, -357}, true);
+    for (int i = 0; i < 8; ++i) addStreetLight(d, {188 + 28.0f * f(i), 0, -357}, {0, 0, 1});
+    d.site("Base trees", {142, 0, -340}, true);
+    for (int i = 0; i < 9; ++i) addPine(d, {130 + 9.0f * f(i % 3) + 2.0f * f(i / 3), 0, -322 - 17.0f * f(i / 3)}, 1.4f + 0.25f * f((i * 5) % 4));
+    places_.insert(places_.end(), {{"Military base", {kGate, 0.2f, -293}, 0.0f, 0.05f}, {"Runway", {142, 0.2f, -466}, -1.75f, 0.02f}, {"Hangar 1", {206, 0.2f, -416}, kPi, 0.08f}, {"Control tower", {323, 0.2f, -418}, 2.65f, 0.25f},
+                                   {"Bomb store", {336, 0.2f, -400}, kPi, 0.02f}, {"Helicopters", {146, 0.2f, -412}, 0.0f, 0.03f}, {"Tanks", {200, 0.2f, -362}, -1.4f, 0.02f}, {"Headquarters", {274, 0.2f, -352}, kPi, 0.12f}});
 }
 
 // What the army leaves outside. All of it can be driven.
 void parkMilitary(Garage& g) {
     auto put = [&](VehicleKind k, float x, float z, float yaw) { g.spawn(k, {x, 0.02f, z}, yaw, true); };
-    put(VehicleKind::Bomber, 366, kStrip, 0);                // ready to go, each on its own half of the runway
-    put(VehicleKind::Jet, 372, kStrip2, 0);
-    put(VehicleKind::Bomber, 466, -216, kPi * 0.5f);
-    put(VehicleKind::Jet, 430, -214, kPi * 0.5f);
-    put(VehicleKind::Jet, 502, -178, kPi * 0.5f);
-    put(VehicleKind::Helicopter, 362, -214, 0);
-    put(VehicleKind::Helicopter, 378, -214, 0);
-    for (int i = 0; i < 3; ++i) put(VehicleKind::Tank, 436 + 9.0f * f(i), -156, kPi * 0.5f);
-    put(VehicleKind::Crane, 410, -156, 0);
+    put(VehicleKind::Bomber, 142, kStrip, 0);                // ready to go, each on its own half of the runway
+    put(VehicleKind::Jet, 148, kStrip2, 0);
+    put(VehicleKind::Bomber, 242, -426, kPi * 0.5f);
+    put(VehicleKind::Jet, 206, -424, kPi * 0.5f);
+    put(VehicleKind::Jet, 278, -388, kPi * 0.5f);
+    put(VehicleKind::Helicopter, 138, -424, 0);
+    put(VehicleKind::Helicopter, 154, -424, 0);
+    for (int i = 0; i < 3; ++i) put(VehicleKind::Tank, 212 + 9.0f * f(i), -366, kPi * 0.5f);
+    put(VehicleKind::Crane, 186, -366, 0);
 }
 
 void District::drawRadar(std::vector<DrawItem>& out) const {

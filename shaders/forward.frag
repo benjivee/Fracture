@@ -54,6 +54,164 @@ vec3 broken(vec2 uv, vec2 dx, vec2 dy, float layer, float far) {
     a *= a; b *= b; m *= m;
     return mix(a, m, far * 0.75) * mix(vec3(1.0), b / max(m, vec3(0.004)), 0.5);
 }
+// What stands around in a town, for things that mirror: a row of buildings along the horizon, with the sky above it.
+vec3 surroundings(vec3 R, vec3 sky, vec3 world, float rough) {
+    float town = smoothstep(20.0, 80.0, world.x) * smoothstep(770.0, 720.0, world.x) * smoothstep(-150.0, -90.0, world.z) * smoothstep(190.0, 150.0, world.z);
+    if (town < 0.01 || rough > 0.6) return sky;
+    float az = atan(R.z, R.x) * 5.4 + (world.x + world.z) * 0.012, id = floor(az), f = fract(az), el = R.y / max(length(R.xz), 1e-3);
+    float roof = 0.10 + 0.42 * hash21(vec2(id, 3.0)), soft = 0.02 + rough * 0.35;
+    float wall = (1.0 - smoothstep(roof - soft, roof + soft, el)) * smoothstep(0.0, 0.03 + soft, f) * smoothstep(1.0, 0.97 - soft, f);
+    float rows = 0.75 + 0.25 * step(0.45, fract(el * 26.0)) * step(0.3, fract(f * 5.0));
+    vec3 n = normalize(vec3(-R.x, 0.0, -R.z)), lit = skyLight(n) / PI + F.sunColor.rgb * max(dot(n, F.sun.xyz), 0.0) / PI * 0.7;
+    return mix(sky, lit * mix(vec3(0.13, 0.12, 0.11), vec3(0.34, 0.32, 0.29), hash21(vec2(id, 9.0))) * mix(rows, 0.85, min(1.0, rough * 4.0)), wall * town * 0.92);
+}
+// Roads as they are after some years of traffic: lanes worn smooth by wheels, patches, cracks filled with tar, oil, manholes, and dust and leaves along the edges.
+void wornRoad(vec3 world, float dist, inout vec3 col, inout float rough, inout vec3 N, inout float cavity) {
+    vec2 p = world.xz, size = vSize.xz;
+    float near = 1.0 - smoothstep(25.0, 90.0, dist), wide = min(size.x, size.y), broad = texture(noiseTex, p * 0.021).r;
+    col = mix(col, vec3(dot(col, vec3(0.33))) * vec3(1.02, 1.0, 0.965), 0.6) * 1.55 * (0.82 + 0.36 * broad);
+    bool lane = max(size.x, size.y) > wide * 1.15 && wide > 5.0 && wide < 14.0;
+    float across = size.x < size.y ? vLocal.x : vLocal.z, along = size.x < size.y ? p.y : p.x, half_ = wide * 0.5, edge = half_ - abs(across);
+    if (lane) {
+        float c = abs(abs(across) - wide * 0.25), track = exp(-pow((c - 0.78) / 0.30, 2.0)), drip = exp(-pow(c / 0.32, 2.0));
+        float uneven = texture(noiseTex, vec2(along * 0.018, across * 0.10)).r;
+        col *= 1.0 + 0.16 * track * (0.4 + uneven) - 0.24 * drip * smoothstep(0.35, 0.75, uneven);
+        rough = mix(rough, rough * 0.80, track);
+    }
+    // Patches, laid square to the road.
+    vec2 q = p / vec2(9.0, 7.0), id = floor(q), f = (fract(q) - 0.5) * vec2(9.0, 7.0);
+    float has = step(0.70, hash21(id + 4.0));
+    vec2 ps = vec2(0.6 + 2.4 * hash21(id + 11.0), 0.5 + 1.6 * hash21(id + 23.0)), d = abs(f - (vec2(hash21(id + 31.0), hash21(id + 37.0)) - 0.5) * 3.0) - ps;
+    float inside = max(d.x, d.y) + 0.05 * (texture(noiseTex, p * 0.7).r - 0.5), aa = 0.01 + dist * 0.002, patchy = has * (1.0 - smoothstep(-aa, aa, inside));
+    col = mix(col, col * mix(0.55, 0.80, hash21(id + 41.0)), patchy);
+    col = mix(col, vec3(0.016), has * (1.0 - smoothstep(0.02, 0.035 + aa, abs(inside))) * 0.75);
+    // Cracks, some of them sealed.
+    if (near > 0.0) {
+        float bend = texture(noiseTex, p * 0.11).r - 0.5, line = crackLine(p * 0.23 + bend * 0.9), where = smoothstep(0.42, 0.62, texture(noiseTex, p * 0.013 + 0.3).r);
+        float tar = step(0.5, hash21(floor(p * 0.05))), crack = smoothstep(tar > 0.5 ? 0.020 : 0.007, 0.0, line) * where * near * (1.0 - patchy);
+        col = mix(col, vec3(0.014), crack * 0.85);
+        rough = mix(rough, tar > 0.5 ? 0.45 : 0.95, crack);
+        float fine = smoothstep(0.035, 0.0, crackLine(p * 1.9 + bend * 1.5)) * smoothstep(0.60, 0.72, texture(noiseTex, p * 0.031 + 0.7).r) * near;
+        col *= 1.0 - 0.55 * fine * (1.0 - patchy);
+    }
+    // Oil and spills.
+    float oil = smoothstep(0.66, 0.80, texture(noiseTex, p * 0.19 + 0.2).r * 0.75 + 0.25 * broad);
+    col *= 1.0 - 0.45 * oil;
+    rough = mix(rough, 0.42, oil * 0.6);
+    // Manholes.
+    vec2 mi = floor(p / 31.0), mc = (mi + 0.5) * 31.0;
+    if (lane && hash21(mi + 7.0) > 0.25) {
+        mc = size.x < size.y ? vec2(world.x - across + wide * 0.23 * sign(hash21(mi) - 0.5), (mi.y + hash21(mi + 3.0)) * 31.0) : vec2((mi.x + hash21(mi + 3.0)) * 31.0, world.z - across + wide * 0.23 * sign(hash21(mi) - 0.5));
+        vec2 e = p - mc; float r = length(e);
+        if (r < 0.46) {
+            float lid = 1.0 - smoothstep(0.325, 0.325 + aa, r), ring = smoothstep(0.33, 0.345, r) * (1.0 - smoothstep(0.40, 0.46, r)), tile = step(0.28, fract(e.x * 15.0)) * step(0.28, fract(e.y * 15.0 + 0.5 * floor(e.x * 15.0)));
+            col = mix(col, vec3(0.085, 0.078, 0.070) * (0.55 + 0.6 * tile), lid); col = mix(col, vec3(0.03), ring * 0.8);
+            rough = mix(rough, 0.45, lid);
+        }
+    }
+    // Along the edge lie dust, grit and leaves.
+    if (lane) {
+        float grit = texture(noiseTex, p * 0.35).r, lies = smoothstep(1.15, 0.0, edge + 0.9 * (grit - 0.4)) * 0.75;
+        col = mix(col, vec3(0.145, 0.125, 0.100) * (0.7 + 0.6 * texture(noiseTex, p * 2.1).r), lies);
+        rough = mix(rough, 0.95, lies);
+        if (near > 0.0 && dist < 40.0) {
+            vec2 lq = p * 6.0, li = floor(lq), lf = fract(lq) - 0.5; float h = hash21(li), a = h * 40.0;
+            lf = mat2(cos(a), sin(a), -sin(a), cos(a)) * (lf - (vec2(hash21(li + 2.0), hash21(li + 5.0)) - 0.5) * 0.5);
+            float leaf = step(0.988 - 0.13 * smoothstep(0.9, 0.05, edge), h) * step(abs(lf.y), 0.13 * (1.0 - 9.0 * lf.x * lf.x));
+            col = mix(col, mix(vec3(0.20, 0.10, 0.030), vec3(0.24, 0.19, 0.06), hash21(li + 9.0)), leaf * near);
+        }
+    }
+}
+// What rain and dust leave on walls: streaks from above, a splashed foot, and soot under ledges.
+void wornWall(vec3 world, vec3 n, float dist, float much, inout vec3 col, inout float rough) {
+    float u = abs(n.x) > 0.5 ? world.z : world.x, top = vSize.y * 0.5 - vLocal.y;
+    float run = texture(noiseTex, vec2(u * 0.41 + vMisc.y, world.y * 0.017)).r * 0.65 + texture(noiseTex, vec2(u * 1.7, world.y * 0.05)).r * 0.35;
+    float streak = smoothstep(0.48, 0.78, run) * (0.35 + 0.65 * smoothstep(3.0, 0.0, top)), foot = smoothstep(0.9, 0.0, world.y + 0.7 * (texture(noiseTex, vec2(u * 0.23, 0.4)).r - 0.5));
+    float blot = smoothstep(0.55, 0.75, texture(noiseTex, vec2(u, world.y) * 0.052 + 0.2).r);
+    col *= 1.0 - much * (0.42 * streak + 0.10 * blot);
+    col = mix(col, vec3(0.115, 0.100, 0.082), much * 0.55 * foot);
+    rough = min(1.0, rough + 0.1 * streak);
+}
+// The cab of a truck: a side window in its rubber, the door around it with a handle, and at the front of a flat one a grille between two pairs of lamps.
+void cabSkin(bool flatNose, inout vec3 col, inout float rough, inout float metal) {
+    float front = vSize.x * 0.5 - vLocal.x, down = vSize.y * 0.5 - vLocal.y;
+    if (abs(vLocalN.z) > 0.5) {
+        float back = min(1.30, vSize.x - 0.16), foot = min(vSize.y - 0.10, 1.52);
+        vec2 mid = vec2((0.17 + back) * 0.5, 0.48), d = abs(vec2(front, down) - mid) - vec2((back - 0.17) * 0.5, 0.30) + 0.07;
+        d.x += 0.10 * max(0.0, 0.5 - down) * step(front, mid.x) * 2.0;                       // the pillar at the front leans back
+        float pane = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 0.07;
+        vec2 e = abs(vec2(front - (0.10 + back + 0.07) * 0.5, down - (0.12 + foot) * 0.5)) - vec2((back - 0.03) * 0.5, (foot - 0.12) * 0.5);
+        float seam = abs(max(e.x, e.y)), grip = max(abs(front - back + 0.13) - 0.075, abs(down - 0.94) - 0.016);
+        if (seam < 0.006) { col *= 0.12; rough = 0.8; }
+        if (grip < 0.0) { col = vec3(0.03); rough = 0.4; }
+        if (pane < 0.022) { col = vec3(0.012); rough = 0.6; }
+        if (pane < 0.0) { col = vec3(0.014, 0.018, 0.020); rough = 0.05; }
+    } else if (flatNose && vLocalN.x > 0.5) {
+        float z = abs(vLocal.z), slat = step(0.35, fract(down * 17.0));
+        if (z < 0.60 && abs(down - 1.28) < 0.17) { col = mix(vec3(0.012), vec3(0.10), slat); rough = 0.4; }
+        if (abs(z - 0.86) < 0.19 && abs(down - 1.28) < 0.12) {
+            float bowl = smoothstep(0.085, 0.075, length(vec2(abs(z - 0.86) - 0.09, down - 1.28)));
+            col = mix(vec3(0.03), vec3(0.72), bowl); metal = 0.8 * bowl; rough = 0.07;
+        }
+    }
+}
+
+// The skin of a car: paint, seams between the doors, trim, grille, number plates, what is inside, and the dirt of the road. `c` is the place on the car
+// in metres, front at +x, ground at 0. Everything is the same on both sides.
+void carSkin(vec3 c, vec3 n, float dist, int livery, inout vec3 col, inout float rough, inout float metal, inout vec3 N) {
+    vec2 ax = vec2(length(vec2(dFdx(c.x), dFdy(c.x))), length(vec2(dFdx(c.z), dFdy(c.z))));
+    float ay = length(vec2(dFdx(c.y), dFdy(c.y))), h = abs(c.z), flank = smoothstep(0.45, 0.6, abs(n.z)), lid = smoothstep(0.6, 0.8, n.y), fine = 1.0 - smoothstep(12.0, 45.0, dist);
+    #define SEAM(v, a) (smoothstep(0.004 + (a), 0.0015, abs(v)) * min(1.0, 0.006 / max(a, 0.0015)))
+    #define IN(v, lo, hi, a) (smoothstep((lo) - (a), (lo) + (a), v) * (1.0 - smoothstep((hi) - (a), (hi) + (a), v)))
+    if (livery == 2) col = mix(col, mix(vec3(0.02, 0.07, 0.26), vec3(0.62, 0.44, 0.02), step(0.5, fract(c.x * 1.6 + step(0.86, c.y) * 0.5)) * IN(c.y, 0.80, 0.92, 0.002)), flank * IN(c.y, 0.66, 0.92, ay) * IN(c.x, -2.0, 1.75, ax.x));
+    if (livery == 3) col = mix(col, vec3(0.80, 0.79, 0.76), IN(h, 0.06, 0.26, ax.y) * lid);
+    float seam = flank * IN(c.y, 0.31, 1.2, ay) * max(SEAM(c.x - 0.80 - 0.10 * smoothstep(0.8, 0.4, c.y), ax.x), max(SEAM(c.x + 0.36, ax.x), SEAM(c.x + 1.33 - 0.55 * smoothstep(0.86, 0.45, c.y), ax.x)));
+    seam = max(seam, flank * IN(c.x, -0.80, 0.86, ax.x) * SEAM(c.y - 0.315, ay));
+    float bonnet = step(0.90, c.x) * lid, boot = step(c.x, -1.60) * lid;
+    seam = max(seam, bonnet * SEAM(h - 0.70 + 0.10 * smoothstep(1.2, 2.1, c.x), ax.y) * step(c.x, 2.02));
+    seam = max(seam, boot * max(SEAM(h - 0.68, ax.y), SEAM(c.x + 1.63, ax.x) * step(h, 0.68)));
+    seam = max(seam, (1.0 - flank) * (1.0 - lid) * SEAM(c.y - (c.x > 0.0 ? 0.555 : 0.62), ay) * 0.8);
+    col *= 1.0 - 0.94 * seam * mix(0.6, 1.0, fine);
+    rough = mix(rough, 0.8, seam);
+    // Handles, a little ridge of their own.
+    float grip = flank * max(IN(c.x, -0.29, -0.12, ax.x), IN(c.x, -1.17, -1.00, ax.x)) * IN(c.y, 0.875, 0.905, ay);
+    col = mix(col, col * 0.55 + 0.02, grip);
+    N = normalize(N + vec3(0.0, 0.7, 0.0) * grip * (c.y > 0.89 ? 1.0 : -1.0));
+    // Black plastic: sills, the lower mouth, the grille, the foot of the windscreen.
+    float black = 1.0 - smoothstep(0.285 - ay, 0.285 + ay, c.y), front = step(1.9, c.x), back = step(c.x, -1.9), end = (1.0 - flank) * (1.0 - lid);
+    float mouth = front * IN(h, -1.0, 0.62 - 0.5 * abs(c.y - 0.37), ax.y) * IN(c.y, 0.30, 0.43, ay) * end, grille = front * IN(h, -1.0, 0.47, ax.y) * IN(c.y, 0.565, 0.70, ay) * end;
+    black = max(black, back * end * IN(c.y, 0.0, 0.40, ay));
+    black = max(black, max(mouth, grille));
+    black = max(black, lid * IN(c.x, 0.88, 1.03, ax.x) * step(h, 0.72));
+    black = max(black, step(0.80, h) * step(1.03, c.y) * step(0.5, c.x) * step(c.y, 1.09));
+    col = mix(col, vec3(0.018), black);
+    rough = mix(rough, 0.62, black);
+    float bars = max(mouth, grille) * smoothstep(0.25, 0.45, abs(fract(c.y * 28.0) - 0.5)) * fine;
+    col = mix(col, vec3(0.10), bars * 0.7);
+    float chrome = grille * (1.0 - smoothstep(0.0, 0.010 + ay, abs(c.y - 0.695)));
+    col = mix(col, vec3(0.75), chrome); metal = max(metal, chrome); rough = mix(rough, 0.18, chrome);
+    // Number plates.
+    float low = c.x > 0.0 ? 0.435 : 0.655, plate = end * (front + back) * IN(h, -1.0, 0.26, ax.y) * IN(c.y, low, low + 0.11, ay);
+    if (plate > 0.0) {
+        vec2 q = vec2((c.z * sign(c.x) + 0.23) / 0.46 * 7.0, (c.y - low - 0.02) / 0.07);
+        float glyph = step(0.0, q.x) * step(q.x, 7.0) * step(0.0, q.y) * step(q.y, 1.0) * step(0.18, fract(q.x)) * step(fract(q.x), 0.82) * step(0.45, hash21(floor(vec2(fract(q.x) * 4.0, q.y * 5.0)) + floor(q.x) * 7.0 + floor(vMisc.y * 16.0) * 3.0));
+        col = mix(col, mix(vec3(0.62, 0.62, 0.58), vec3(0.03, 0.04, 0.10), glyph * fine), plate);
+        rough = mix(rough, 0.4, plate);
+    }
+    // Dust and splashes, most behind the wheels.
+    float grit = texture(noiseTex, c.xy * vec2(0.9, 1.3) + vMisc.y).r, behind = max(smoothstep(0.65, 0.40, abs(c.x + 1.75)), smoothstep(0.55, 0.40, abs(c.x - 0.72)));
+    float dirt = clamp(smoothstep(0.72, 0.24, c.y - 0.12 * behind) * (0.25 + 1.1 * grit * grit) * (0.45 + 0.55 * fract(vMisc.y * 5.0 + 0.3)) + 0.05 * grit, 0.0, 0.75);
+    col = mix(col, vec3(0.155, 0.128, 0.098), dirt * (1.0 - 0.6 * plate));
+    rough = mix(rough, 0.85, smoothstep(0.0, 0.5, dirt));
+    // The wells of the wheels and the floor, and the seats and shelf behind the windows.
+    vec2 w = vec2(1.32 - abs(c.x), 0.33 - c.y);
+    float well = max(step(n.y, -0.6) * step(c.y, 0.75), step(length(w), 0.405) * step(h, 0.70));
+    well = max(well, step(dot(w, vec2(sign(c.x), 1.0) * n.xy), -9.0));
+    if (length(w) < 0.402 && dot(n.xy * vec2(sign(c.x), 1.0), w) > 0.12) well = 1.0;
+    float inside = h < 0.775 && c.x > -1.60 && c.x < 0.95 && c.y > 0.985 && (n.y > 0.5 || c.y > 1.055 || h < 0.70) ? 1.0 : 0.0;
+    float cloth = max(well, inside);
+    if (cloth > 0.5) { col = well > 0.5 ? vec3(0.012) : vec3(0.030, 0.030, 0.033) * (n.y > 0.5 && c.y < 1.06 ? 0.5 : 1.0); rough = 0.9; metal = 0.0; }
+}
 void main() {
     bool glass = Pi.y == 1;
     vec3 N = normalize(vNormal), V = normalize(F.cam.xyz - vWorld);
@@ -70,8 +228,8 @@ void main() {
     float off = vMisc.y;
     vec2 shift = vec2(off, 0.0625 + floor(off * 16.0) * 0.125); // centres boards on planks, varies per object
     vec4 alb = vec4(0), det = vec4(0); vec3 bump = vec3(0);
-    bool snowy = abs(vSize.w - 20.0) < 0.5, strata = abs(vSize.w - 21.0) < 0.5, wild = abs(vSize.w - 23.0) < 0.5, plant = vSize.w > 23.5, water = vSize.w > 18.5 && !snowy && !strata && !wild && !plant;
-    float layer = plant ? (vSize.w < 24.5 ? 18.0 : vSize.w < 25.5 ? 19.0 : vSize.w < 26.5 ? 17.0 : 20.0) : snowy || wild ? 9.0 : strata ? 5.0 : vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
+    bool snowy = abs(vSize.w - 20.0) < 0.5, strata = abs(vSize.w - 21.0) < 0.5, wild = abs(vSize.w - 23.0) < 0.5, plant = vSize.w > 23.5 && vSize.w < 27.5, car = vSize.w > 27.5, water = vSize.w > 18.5 && !snowy && !strata && !wild && !plant && !car;
+    float layer = car ? 6.0 : plant ? (vSize.w < 24.5 ? 18.0 : vSize.w < 25.5 ? 19.0 : vSize.w < 26.5 ? 17.0 : 20.0) : snowy || wild ? 9.0 : strata ? 5.0 : vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
     addAxis(w.x, lp.zy + shift, dx.zy, dy.zy, vec3(0, 0, 1), vec3(0, 1, 0), layer, alb, det, bump);
     addAxis(w.y, lp.zx + shift, dx.zx, dy.zx, vec3(0, 0, 1), vec3(1, 0, 0), layer, alb, det, bump);
     addAxis(w.z, lp.xy + shift, dx.xy, dy.xy, vec3(1, 0, 0), vec3(0, 1, 0), layer, alb, det, bump);
@@ -89,7 +247,7 @@ void main() {
     float rough = clamp(det.z * vMisc.x, 0.045, 1.0);
 
     // Towers: rows of windows drawn on the outer wall. Signs: a word on both large sides.
-    vec3 lamp = albedo;
+    vec3 lamp = albedo, seen = vec3(0.0);
     if (snowy) {
         float grain = hash21(floor(vWorld.xz * 40.0) + floor(vWorld.y * 40.0));
         albedo = lamp = vTint.rgb * vec3(0.80, 0.84, 0.90) * (0.90 + 0.10 * alb.a);
@@ -107,6 +265,81 @@ void main() {
         lamp = albedo;
         N = normalize(N + (vec3(0.0, 1.2, 0.0) * (ledge - 0.5) + vec3(-geoN.z, 0.0, geoN.x) * (texture(noiseTex, along * vec2(0.055, 0.008) + vec2(0.01, 0.0)).r - gully) * 5.0) * wall);
     }
+    if (car && !glass) {
+        int kind = int(vSize.w + 0.5);
+        vec3 c = vLocal / vSize.xyz;                              // -0.5 to 0.5 in each direction
+        N = geoN; metal = 0.0; rough = 0.10; albedo = vTint.rgb;
+        if (kind == 35) {                                         // sides with holes for the wheels: where they are, and how far each hole goes up
+            vec4 at = vMisc.x < 1.5 ? vec4(3.20, -3.00, 99.0, 0.95) : vMisc.x < 2.5 ? vec4(-0.60, 99.0, 99.0, 1.21) : vMisc.x < 3.5 ? vec4(-0.40, 99.0, 99.0, 0.91) : vMisc.x < 4.5 ? vec4(-0.45, -1.65, 99.0, 1.50) : vec4(-0.20, 99.0, 99.0, 1.50);
+            float r = vMisc.x < 1.5 ? 0.58 : vMisc.x < 3.5 ? 0.50 : 0.60, y = vLocal.y + vSize.y * 0.5, low = vMisc.x < 1.5 ? 0.04 : vMisc.x < 3.5 ? -0.02 : 0.03;
+            float d = min(length(vec2(vLocal.x - at.x, y - low)), length(vec2(vLocal.x - at.y, y - low)));
+            if (d < r) discard;
+            if (d < r + 0.045) { albedo = vec3(0.02); }
+        }
+        if (kind == 36) {                                         // panes, with a post here and there
+            float len = max(vSize.x, vSize.z), u = (vSize.x > vSize.z ? vLocal.x : vLocal.z) + len * 0.5, n = max(1.0, floor(len / 1.5 + 0.5)), f = abs(fract(u / len * n + 0.5) - 0.5) * len / n;
+            float post = len > 2.0 && abs(vSize.x > vSize.z ? vLocalN.z : vLocalN.x) > 0.5 ? smoothstep(0.045, 0.035, f) : 0.0;
+            albedo = mix(vec3(0.014, 0.018, 0.020), vec3(0.03), post);
+            rough = mix(0.04, 0.5, post);
+        } else if (kind == 37) {                                  // bare dark parts below
+            float grit = texture(noiseTex, vLocal.xy * 0.5 + vLocal.zx * 0.37 + off).r;
+            albedo = mix(albedo, vec3(0.125, 0.105, 0.082), clamp(smoothstep(1.4, 0.3, vWorld.y) * grit, 0.0, 0.6));
+            rough = 0.72;
+        } else if (kind == 38) {
+            float e = (max(vSize.x, vSize.z) * 0.5 - abs(vSize.x > vSize.z ? vLocal.x : vLocal.z)), on = smoothstep(0.34, 0.33, e), bowl = smoothstep(0.068, 0.060, length(vec2(mod(e, 0.17) - 0.085, vLocal.y)));
+            bool red = vTint.r > vTint.g * 3.0;
+            albedo = mix(vec3(0.02), red ? mix(vec3(0.30, 0.01, 0.01), vec3(0.45, 0.012, 0.012), bowl) : mix(vec3(0.07), vec3(0.72), bowl), on);
+            metal = red ? 0.0 : 0.8 * bowl * on;
+            rough = mix(0.5, 0.06, on);
+            lamp = vTint.rgb * on;
+        } else if (kind == 28 || kind >= 33) {                           // body, roof, and paint on anything else
+            float near = 1.0 - smoothstep(3.0, 9.0, dist);
+            // Small bright flakes in the colour coat, and a clear coat with a skin like an orange.
+            if (near > 0.0) { albedo *= 1.0 + near * 0.13 * (hash21(floor(vLocal.xy * 700.0) + floor(vLocal.z * 700.0) * 3.1) - 0.5); N = normalize(N + near * 0.012 * (vec3(vnoise(vLocal.xz * 160.0 + vLocal.y * 90.0), vnoise(vLocal.xy * 160.0), vnoise(vLocal.zy * 160.0)) - 0.5)); }
+            albedo *= mix(1.12, 0.72, pow(1.0 - abs(dot(N, V)), 2.0));
+            if (kind == 28) carSkin(c * vec3(4.3, 0.38, 1.80) + vec3(0.0, 0.86, 0.0), vLocalN, dist, int(vMisc.x + 0.5), albedo, rough, metal, N);
+            else if (kind == 33) {
+                vec3 p = c * vec3(2.1, 0.08, 1.52) + vec3(-0.25, 1.53, 0.0);
+                if (p.y < 1.055 || (p.y < 1.42 && abs(p.x + 0.33) < 0.20)) { albedo = vec3(0.015); rough = 0.35; }          // rubber at the foot of the windows, and the middle pillar
+            } else {
+                float grit = texture(noiseTex, vLocal.xy * 0.4 + vLocal.z * 0.3 + off).r, dirt = clamp(smoothstep(1.5, 0.4, vWorld.y) * grit * 0.9 + 0.10 * grit, 0.0, 0.7);
+                vec3 e = vSize.xyz * 0.5 - abs(vLocal);
+                float worn = smoothstep(0.03, 0.0, e.x + e.y + e.z - max(e.x, max(e.y, e.z)) - vRound * 0.6) * smoothstep(0.60, 0.72, grit) * 0.7;
+                albedo = mix(mix(albedo, vec3(0.155, 0.128, 0.098), dirt), vec3(0.16, 0.15, 0.14), worn);
+                rough = mix(0.16, 0.8, max(dirt, worn));
+                if (vMisc.x > 4.5 && vMisc.x < 6.5) cabSkin(vMisc.x < 5.5, albedo, rough, metal);
+            }
+        } else if (kind == 32) {                                  // wheel
+            float r = length(c.xz), y = abs(c.y), a = atan(c.z, c.x);
+            if (r > 0.347) {
+                float tread = step(0.478, r) * max(step(0.62, fract(a * 9.55 + y * 2.0)), 1.0 - smoothstep(0.0, 0.05, abs(y - 0.16)));
+                float ring = (1.0 - smoothstep(0.0, 0.006, abs(r - 0.405))) + 0.7 * step(0.55, hash21(floor(vec2(a * 26.0, r * 120.0)))) * step(0.42, r) * step(r, 0.445) * step(0.35, fract(a * 0.477));
+                albedo = vec3(0.030, 0.029, 0.028) * (1.0 - 0.75 * tread) * (1.0 + 0.5 * ring * step(0.3, y));
+                albedo = mix(albedo, vec3(0.13, 0.11, 0.088), 0.35 * smoothstep(0.44, 0.5, r) * texture(noiseTex, c.xz * 1.7 + off).r);
+                rough = 0.88;
+            } else if (y < 0.13) {                                // behind the spokes: a brake disc in the dark
+                float disc = step(0.09, r) * step(r, 0.245);
+                albedo = mix(vec3(0.012), vec3(0.30), disc); metal = disc; rough = mix(0.9, 0.35, disc);
+            } else { albedo = vec3(0.52, 0.53, 0.55) * smoothstep(0.08, 0.30, y); metal = 0.9; rough = 0.27; if (r < 0.03) albedo *= 0.2; }
+        } else {                                                  // lamps behind clear plastic
+            float h = abs(c.z) * 1.6, y = c.y * 0.13 + 0.90;
+            rough = 0.05;
+            if (kind == 30) {
+                vec2 q0 = vec2(h - 0.56, y - 0.632), q1 = vec2(h - 0.70, y - 0.640);
+                float bowl = max(smoothstep(0.050, 0.044, length(q0)), smoothstep(0.050, 0.044, length(q1))), eye = max(smoothstep(0.026, 0.022, length(q0)), smoothstep(0.026, 0.022, length(q1)));
+                albedo = mix(vec3(0.05, 0.052, 0.055), vec3(0.55), bowl) * (1.0 - 0.5 * eye);
+                metal = 0.8 * bowl * (1.0 - eye);
+                lamp = vec3(1.0, 0.95, 0.85) * (0.15 + bowl);
+                albedo += vec3(0.75) * smoothstep(0.016, 0.010, abs(y - 0.582));
+            } else {
+                float cellular = 0.72 + 0.28 * step(0.5, fract(h * 42.0)) * step(0.4, fract(y * 42.0));
+                albedo = mix(vec3(0.34, 0.008, 0.008) * cellular, vec3(0.42, 0.40, 0.38), smoothstep(0.004, 0.0, abs(y - 0.82) - 0.018));
+                lamp = vec3(1.0, 0.03, 0.02);
+            }
+        }
+        if (kind != 30 && kind != 31 && kind != 38) lamp = albedo;
+        det.w = 1.0;
+    }
     // Open ground, and what the regions lay over the roads and yards near their edges.
     vec4 land = glass ? vec4(0.0) : texture(landTex, (vWorld.xz + vec2(520.0, 640.0)) / vec2(1536.0, 1024.0));
     float matt = 0.0;                                 // grass and sand soak water up
@@ -117,7 +350,7 @@ void main() {
         vec2 gu = vWorld.xz * 0.5, gx = dFdx(gu), gy = dFdy(gu);
         float gr, pa, sa;
         if (wild) { gr = cover(land.b, patchy); pa = smoothstep(0.25, 0.75, land.a + 0.35 * (patchy - 0.5)); sa = cover(land.r, 1.0 - patchy); }
-        else { gr = cover(land.b * (layer == 8.0 ? 1.0 : 0.72), patchy); pa = 0.0; sa = cover(land.r * (layer == 8.0 ? 0.40 : 0.55), 1.0 - patchy); if (layer == 8.0) gr *= 1.0 - smoothstep(0.0, 0.15, land.g); }
+        else { gr = cover(land.b * 0.72, patchy) * (layer == 8.0 ? 0.32 : 1.0); pa = 0.0; sa = cover(land.r * (layer == 8.0 ? 0.40 : 0.55), 1.0 - patchy) * (layer == 8.0 ? 0.55 : 1.0); if (layer == 8.0) gr *= 1.0 - smoothstep(0.0, 0.15, land.g); }
         float shows = max(pa, 1.0 - max(gr, sa));
         vec3 soil = shows < 0.02 || layer == 0.0 ? alb.rgb : broken(gu, gx, gy, 9.0, away);
         vec3 earth = soil * vec3(0.80, 0.70, 0.56);
@@ -153,7 +386,7 @@ void main() {
         metal = 0.0;
         lamp = albedo;
     }
-    if (vSize.w > 15.0 && !water && !snowy && !strata && !wild && !plant) {
+    if (vSize.w > 15.0 && !water && !snowy && !strata && !wild && !plant && !car) {
         bool alongX = vSize.x > vSize.z;
         vec2 q = alongX ? vLocal.xy : vLocal.zy, size = alongX ? vSize.xy : vSize.zy, aa = max(alongX ? abs(dx.xy) + abs(dy.xy) : abs(dx.zy) + abs(dy.zy), vec2(0.001)) * 1.5;
         float side = alongX ? vLocalN.z : -vLocalN.x;
@@ -166,15 +399,41 @@ void main() {
             bool curtain = vSize.w < 16.5;
             vec2 cell = size / max(vec2(1.0), floor(size / vec2(curtain ? 1.4 : 2.1, 3.1) + 0.5)), u = q + size * 0.5, id = floor(u / cell), t = u - id * cell;
             vec4 pane = curtain ? vec4(0.05, 0.80, cell.x - 0.05, cell.y - 0.05) : vec4(0.42, 0.95, cell.x - 0.42, cell.y - 0.45);
-            vec2 lo = smoothstep(pane.xy - aa, pane.xy + aa, t), hi = vec2(1.0) - smoothstep(pane.zw - aa, pane.zw + aa, t);
-            float win = lo.x * lo.y * hi.x * hi.y, h = hash21(id + off * 131.0 + size);
-            vec3 pale = mix(vec3(0.05, 0.065, 0.08), vec3(0.24, 0.22, 0.19), step(0.86, h));      // a blind is down here and there
+            // Windows sit a hand deep in the wall, and there are rooms behind them.
+            vec3 lv = rotate(vec4(-vRot.xyz, vRot.w), -V);                    // the way one looks, seen from the building
+            vec2 go = vec2(alongX ? lv.x : lv.z, lv.y) / max(abs(alongX ? lv.z : lv.x), 0.08);
+            float deep = curtain ? 0.03 : 0.17, nearby = 1.0 - smoothstep(60.0, 160.0, dist);
+            vec2 t2 = t + go * deep * nearby;
+            vec2 lo = smoothstep(pane.xy - aa, pane.xy + aa, t), hi = vec2(1.0) - smoothstep(pane.zw - aa, pane.zw + aa, t), lo2 = smoothstep(pane.xy - aa, pane.xy + aa, t2), hi2 = vec2(1.0) - smoothstep(pane.zw - aa, pane.zw + aa, t2);
+            float hole = lo.x * lo.y * hi.x * hi.y, win = hole * lo2.x * lo2.y * hi2.x * hi2.y, h = hash21(id + off * 131.0 + size), h2 = hash21(id * 1.7 + 9.0 + size);
             if (curtain) albedo *= 0.55;
-            albedo = mix(albedo, curtain ? vTint.rgb * (0.85 + 0.3 * h) : pale, win);
-            metal = mix(metal, curtain ? 0.75 : 0.0, win);
-            rough = mix(rough, 0.09, win);
-            N = normalize(mix(N, geoN, win));
-            lamp = vec3(1.0, 0.74, 0.42) * win * step(0.55, fract(h * 7.3));
+            else {                                                            // sill and lintel, and the shadow in the hole
+                float ledge = lo.x * hi.x * smoothstep(pane.y - 0.10 - aa.y, pane.y - 0.10 + aa.y, t.y) * (1.0 - lo.y);
+                albedo = mix(albedo, albedo * 1.22 + 0.02, ledge);
+                albedo *= 1.0 - 0.45 * (1.0 - hole) * smoothstep(0.45, 0.0, pane.y - 0.10 - t.y) * step(t.y, pane.y - 0.10) * texture(noiseTex, vec2(q.x * 0.9, q.y * 0.05)).r * 1.4 * lo.x * hi.x;
+                albedo = mix(albedo, albedo * mix(0.42, 0.75, step(t2.y, pane.y)), hole * (1.0 - win));
+            }
+            vec2 in2 = t2 - pane.xy, ps = pane.zw - pane.xy;
+            float bar = min(min(in2.x, ps.x - in2.x), min(in2.y, ps.y - in2.y)), mid = curtain ? 9.0 : min(abs(in2.x - ps.x * 0.5), abs(in2.y - ps.y * 0.72)), frame = curtain ? 0.0 : 1.0 - smoothstep(0.045 - aa.x, 0.045 + aa.x, min(bar, mid + 0.015));
+            // The room: a box as wide as the cell and four metres deep, met by the line of sight.
+            vec3 room = vec3(cell, 4.0), ro = vec3(t2, 0.0), rd = vec3(go, 1.0);
+            vec3 far3 = (step(vec3(0.0), rd) * room - ro) / (abs(rd) + 1e-4) * sign(rd + 1e-5);
+            float s0 = min(far3.x, min(far3.y, far3.z)); vec3 at3 = ro + rd * s0;
+            vec3 wallc = mix(vec3(0.50, 0.46, 0.40), vec3(0.34, 0.40, 0.44), h2);
+            vec3 inroom = s0 == far3.y ? (rd.y > 0.0 ? vec3(0.62) : vec3(0.16, 0.12, 0.09)) : wallc * (s0 == far3.x ? 0.75 : 1.0);
+            if (s0 == far3.z) inroom *= 1.0 - 0.6 * step(abs(at3.x - cell.x * (0.25 + 0.5 * h)), 0.55) * step(at3.y, 1.0 + 1.1 * h2);     // something stands at the back wall
+            inroom *= exp(-at3.z * 0.55) * 0.30;
+            float blind = h > 0.55 ? 0.15 + 0.75 * fract(h * 17.0) : 0.0, hangs = curtain ? 0.0 : step(ps.y * (1.0 - blind), in2.y) * step(0.0, blind - 0.01);
+            inroom = mix(inroom, mix(vec3(0.42, 0.40, 0.36), wallc, 0.3) * (0.75 + 0.25 * step(0.35, fract(in2.y * 14.0))) * 0.62, hangs);
+            vec3 daylight = skyLight(geoN) / PI + F.sunColor.rgb * max(dot(geoN, F.sun.xyz), 0.0) / PI * 0.35;
+            float shown = win * (1.0 - frame);
+            seen = inroom * daylight * shown * (curtain ? vTint.rgb * 0.7 : vec3(1.0));
+            albedo = mix(albedo, curtain ? vTint.rgb * (0.85 + 0.3 * h) : vec3(0.012), win);
+            albedo = mix(albedo, vec3(0.62, 0.61, 0.58) * mix(0.25, 1.0, step(0.5, hash21(size))), win * frame);
+            metal = mix(metal, curtain ? 0.62 : 0.0, shown);
+            rough = mix(rough, 0.06, shown);
+            N = normalize(mix(N, geoN + 0.010 * (vec3(h, h2, fract(h * 9.0)) - 0.5), win));              // no two panes hang quite the same
+            lamp = vec3(1.0, 0.74, 0.42) * shown * step(0.55, fract(h * 7.3)) * (0.35 + 2.4 * dot(inroom, vec3(1.0)));
         }
     }
 
@@ -196,8 +455,28 @@ void main() {
     }
     // Large, soft variation in world space hides repetition; grime gathers low down.
     float broad = texture(noiseTex, vWorld.xz * 0.0145 + vWorld.y * 0.02).r;
-    if (!glass) albedo *= 0.80 + 0.40 * broad;
+    if (!glass && !car) albedo *= 0.80 + 0.40 * broad;
     if (layer == 0.0) albedo *= 1.0 - 0.22 * smoothstep(0.55, 0.0, vWorld.y) * smoothstep(0.25, 0.75, texture(noiseTex, vWorld.xz * 0.12 + vWorld.y * 0.06).r);
+
+    if (!glass && !car && !wild && !water && !snowy && !strata && !plant) {
+        if (geoN.y > 0.9) {
+            if (layer == 8.0 && matt < 0.5) wornRoad(vWorld, dist, albedo, rough, N, det.w);
+            else if ((layer == 12.0 || layer == 6.0) && vSize.w < 15.0 && vWorld.y < 0.19 && vSize.y < 0.07) {             // lines on the road, worn off by tyres
+                float gone = smoothstep(0.46, 0.60, texture(noiseTex, vWorld.xz * 0.55).r * 0.55 + texture(noiseTex, vWorld.xz * 0.07 + 0.3).r * 0.45);
+                albedo = mix(vTint.rgb * 0.86, vec3(0.105, 0.103, 0.098), 0.12 + 0.75 * gone);
+                rough = 0.8; metal = 0.0; N = geoN;
+            } else if (layer == 0.0 && vWorld.y > 2.5) {                       // flat roofs: gravel, puddle marks and soot
+                float mark = texture(noiseTex, vWorld.xz * 0.045).r * 0.6 + texture(noiseTex, vWorld.zx * 0.19 + 0.5).r * 0.4;
+                albedo *= mix(0.52, 0.92, smoothstep(0.35, 0.65, mark)) * vec3(0.98, 0.97, 0.94);
+            } else if (layer == 0.0 && vWorld.y < 0.35) {                      // pavements: gum, stains, darker joints
+                float spot = 0.0;
+                if (dist < 30.0) { vec2 g = vWorld.xz * 2.3, gi = floor(g); spot = step(0.86, hash21(gi)) * smoothstep(0.10, 0.07, length(fract(g) - 0.3 - 0.4 * vec2(hash21(gi + 3.0), hash21(gi + 8.0)))); }
+                float stain = smoothstep(0.52, 0.76, texture(noiseTex, vWorld.xz * 0.083 + 0.6).r);
+                albedo *= (1.0 - 0.45 * spot) * (1.0 - 0.32 * stain) * 0.88;
+                albedo = mix(albedo, vec3(0.13, 0.115, 0.095), 0.30 * smoothstep(0.5, 0.75, texture(noiseTex, vWorld.zx * 0.21).r));
+            }
+        } else if (abs(geoN.y) < 0.3 && (layer == 0.0 || layer == 3.0 || layer == 12.0 || layer == 10.0)) wornWall(vWorld, geoN, dist, vSize.w > 15.0 ? 0.55 : layer == 3.0 ? 0.8 : 1.0, albedo, rough);
+    }
 
     // Damage shows as cracks that widen and branch.
     if (vMisc.w > 0.02) {
@@ -262,6 +541,8 @@ void main() {
     float specAO = clamp(pow(NoV + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
     vec3 refl = textureLod(skyTex, skyUV(R), sqrt(rough) * 6.5).rgb;
     if (R.y < 0.1) refl = mix(refl, (skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI) * vec3(0.17, 0.155, 0.13), smoothstep(0.1, -0.25, R.y));
+    c += seen;
+    refl = surroundings(R, refl, vWorld, rough);
     c += refl * Fe * mix(1.0, env.x, 0.35) * specAO;
     c += lamp * max(0.0, vMisc.z);
 
@@ -273,6 +554,7 @@ void main() {
         vec3 inside = vSize.xyz * 0.5 - abs(vLocal);
         float lo = min(inside.x, min(inside.y, inside.z)), hi = max(inside.x, max(inside.y, inside.z)), second = inside.x + inside.y + inside.z - lo - hi;
         float edge = vRound > 0.0 ? smoothstep(0.016, 0.004, second) : 0.0;
+        if (car) { edge = 0.55; fres = max(fres, 0.07); }
         vec3 body = (skyLight(N) / PI + F.sunColor.rgb * NoL * shadow * 0.06) * mix(vec3(0.16, 0.24, 0.21), vec3(0.20, 0.55, 0.42), edge);
         alpha = clamp(mix(0.13, 0.62, edge) + fres, 0.0, 1.0);
         if (water) {
@@ -298,6 +580,7 @@ void main() {
                 body = mix(mix(body, vec3(0.30, 0.19, 0.11) * day, smoothstep(0.0, 0.25, vFoam)), vec3(0.62, 0.55, 0.47) * day, white);
             }
         }
+        if (!water) refl = surroundings(R, refl, vWorld, rough);
         c = refl * fres + sunSpec * F.sunColor.rgb * NoL * shadow + body * (alpha - fres * 0.5) + albedo * vMisc.z * 0.3;
         c += cracked * skyLight(vec3(0, 1, 0)) / PI * 0.8;
         alpha = min(1.0, alpha + cracked * 0.7);

@@ -1,6 +1,7 @@
 #include "render/meshes.h"
 #include "render/cells.h"
 #include "render/body.h"
+#include "render/carbody.h"
 #include "destruction/patterns.h"
 #include "physics/land.h"
 #include "physics/physics.h"
@@ -94,14 +95,21 @@ struct Sheets {
         for (glm::vec2 c : {glm::vec2(-1, -1), {1, -1}, {1, 1}, {-1, 1}}) v.push_back({at + right * c.x + up * c.y, glm::normalize(n) * light});
         ix.insert(ix.end(), {a, a + 1, a + 2, a, a + 2, a + 3, a, a + 2, a + 1, a, a + 3, a + 2});
     }
-    void leafy(int count, float half) {
+    void leafy(int count, float half) {                      // a crown is a heap of smaller ones, with gaps in between
+        constexpr int kHeaps = 9;
+        glm::vec4 heap[kHeaps];
+        for (int k = 0; k < kHeaps; ++k) {
+            const float y = k == 0 ? 0.62f : k < 5 ? 0.10f + 0.18f * static_cast<float>(k % 2) : -0.28f + 0.10f * static_cast<float>(k % 3), t = 2.4f * static_cast<float>(k) + 0.5f, r = k == 0 ? 0.10f : k < 5 ? 0.52f : 0.66f;
+            heap[k] = glm::vec4(glm::vec3(r * std::cos(t), y, r * std::sin(t)) * 0.5f, k == 0 ? 0.25f : random(0.18f, 0.26f));
+        }
         for (int i = 0; i < count; ++i) {
-            const float y = 1 - 2 * (static_cast<float>(i) + 0.5f) / static_cast<float>(count), t = 2.3999632f * static_cast<float>(i), r = std::sqrt(1 - y * y);
-            const glm::vec3 out(r * std::cos(t), y, r * std::sin(t));
-            const float deep = i % 3 == 0 ? random(0.20f, 0.34f) : random(0.40f, 0.52f);
+            const glm::vec4 h = heap[i % kHeaps];
+            const float n = static_cast<float>(count / kHeaps + 1), y = 1 - 2 * (static_cast<float>(i / kHeaps) + 0.5f) / n, t = 2.3999632f * static_cast<float>(i), r = std::sqrt(std::max(0.0f, 1 - y * y));
+            const glm::vec3 out(r * std::cos(t), y, r * std::sin(t)), at = glm::vec3(h) + out * h.w * random(0.62f, 1.0f);
             const glm::vec3 face = glm::normalize(out + glm::vec3(random(-0.8f, 0.8f), random(-0.3f, 0.9f), random(-0.8f, 0.8f)));
-            const glm::vec3 side = glm::normalize(glm::cross(face, glm::vec3(random(-1, 1), random(-1, 1), random(-1, 1)))), size = glm::vec3(half * random(0.8f, 1.2f));
-            add(out * deep, side * size, glm::cross(face, side) * size, out + glm::vec3(0, 0.25f, 0), deep < 0.36f ? 0.42f : 0.72f + 0.28f * (out.y * 0.5f + 0.5f));
+            const glm::vec3 side = glm::normalize(glm::cross(face, glm::vec3(random(-1, 1), random(-1, 1), random(-1, 1)))), size = glm::vec3(half * random(0.7f, 1.15f));
+            const float open = glm::clamp(0.62f + 0.55f * glm::dot(out, glm::normalize(at + glm::vec3(0, 0.12f, 0))) * glm::length(at) * 2 + 0.22f * out.y, 0.30f, 1.0f);
+            add(at, side * size, glm::cross(face, side) * size, out + at * 1.2f + glm::vec3(0, 0.25f, 0), open);
         }
     }
     void needly(int count, float half) {                     // branches that hang down from the stem, longer below
@@ -130,7 +138,7 @@ MeshData buildMeshes() {
     Builder b;
     b.out.ranges.resize(static_cast<size_t>(static_cast<int>(MeshId::Count) + sheetCell() + 1));
     // First of all, because the shader tells the corners of a sheet apart by their number.
-    for (auto [id, near, count, half] : {std::tuple{MeshId::Leafy, true, 120, 0.185f}, {MeshId::LeafyFar, true, 40, 0.30f}, {MeshId::Needly, false, 46, 0.20f}, {MeshId::NeedlyFar, false, 18, 0.30f}, {MeshId::Fronds, false, 0, 0.0f}}) {
+    for (auto [id, near, count, half] : {std::tuple{MeshId::Leafy, true, 180, 0.150f}, {MeshId::LeafyFar, true, 54, 0.24f}, {MeshId::Needly, false, 46, 0.20f}, {MeshId::NeedlyFar, false, 18, 0.30f}, {MeshId::Fronds, false, 0, 0.0f}}) {
         std::vector<Vertex> v;
         std::vector<uint32_t> ix;
         Sheets s{v, ix};
@@ -182,6 +190,8 @@ MeshData buildMeshes() {
                     ix.insert(ix.end(), {at, at + 1, at + 2});
                 }
     });
+    for (int k = static_cast<int>(CarPart::Body); k <= static_cast<int>(CarPart::Wheel); ++k)
+        b.shape(static_cast<MeshId>(static_cast<int>(MeshId::CarBody) + k - 1), [k](auto& v, auto& ix) { carMesh(static_cast<CarPart>(k), v, ix); });
     for (int c = 0; c < cellMeshCount(); ++c)
         b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + c), [c](auto& v, auto& ix) {
             const Cell& k = cellMesh(c);

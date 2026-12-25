@@ -14,9 +14,9 @@ namespace fr {
 namespace {
 using M = MaterialId;
 constexpr int kAsphalt = static_cast<int>(Surface::Asphalt), kWild = static_cast<int>(Surface::Wild), kPaint = static_cast<int>(Surface::PaintedSmooth);
-constexpr float kWest = 96, kEast = 452, kNorth = -500, kSouth = -290, kPi = 3.1415927f, kFloor = 0.15f;
-constexpr float kRunway0 = -458, kRunway1 = -426, kStrip = -442, kApron0 = -404, kApron1 = -348, kRoad0 = -314, kRoad1 = -304;
-constexpr glm::vec3 kTerminal{222, 0, -332};
+constexpr float kWest = 342, kEast = 716, kNorth = -290, kSouth = -80, kPi = 3.1415927f, kFloor = 0.15f;
+constexpr float kRunway0 = -248, kRunway1 = -216, kStrip = -232, kApron0 = -194, kApron1 = -138, kRoad0 = -104, kRoad1 = -94;
+constexpr glm::vec3 kTerminal{446, 0, -122};
 const glm::vec3 kWhite(0.86f, 0.87f, 0.88f), kDark(0.07f, 0.08f, 0.09f), kYellow(0.80f, 0.52f, 0.04f), kBlue(0.05f, 0.20f, 0.46f), kSteel(0.55f, 0.57f, 0.60f);
 float f(int i) { return static_cast<float>(i); }
 
@@ -113,31 +113,31 @@ void addSteps(Destruction& d, glm::vec3 at) {
 void District::airport() {
     Destruction& d = destruction_;
     const Soil grass{0, kWild, {0, 0, 1}}, strip{0, kAsphalt, glm::vec3(0.42f)}, apron{0, -1, {0.80f, 0.80f, 0.78f}}, road{0, kAsphalt, glm::vec3(0.62f)};
-    pave({kWest, 104, 112, 156, 162, 170, 274, 282, 300, 308, 440, 444, kEast}, {kNorth, kRunway0, kRunway1, kApron0, kApron1, -344, kRoad0, kRoad1, kSouth}, [&](float x, float z) {
-        if (z > kRunway0 && z < kRunway1) return x > 104 && x < 444 ? strip : grass;
-        if (z > kApron0 && z < kApron1) return x > 112 && x < 440 ? apron : grass;
-        if (z > kRunway1 && z < kApron0) return (x > 104 && x < 112) || (x > 300 && x < 308) ? strip : grass;     // the taxiways
-        if (z > kRoad0 && z < kRoad1) return x > 112 && x < 440 ? road : grass;
-        if (z > kRoad1) return std::abs(x - 166) < 4 || std::abs(x - 278) < 4 ? road : grass;
-        if (z > kApron1 && z < kRoad0) return x > 170 && x < 274 ? apron : x > 112 && x < 156 ? road : x > 300 && x < 440 && z < -314 ? apron : grass;
+    pave({kWest, 348, 352, 356, 380, 386, 394, 498, 506, 524, 532, 664, 690, kEast}, {kNorth, kRunway0, kRunway1, kApron0, kApron1, -134, kRoad0, kRoad1, kSouth}, [&](float x, float z) {
+        if (z > kRunway0 && z < kRunway1) return x > 348 && x < 690 ? strip : grass;
+        if (z > kApron0 && z < kApron1) return x > 348 && x < 664 ? apron : grass;
+        if (z > kRunway1 && z < kApron0) return (x > 348 && x < 356) || (x > 524 && x < 532) ? strip : grass;     // the taxiways
+        if (z > kRoad0 && z < kRoad1) return x > 348 && x < 664 ? road : grass;
+        if (z > kRoad1) return std::abs(x - 390) < 4 || std::abs(x - 502) < 4 ? road : grass;
+        if (z > kApron1 && z < kRoad0) return x > 394 && x < 498 ? apron : x > 352 && x < 380 ? road : x > 524 && x < 664 && z < -104 ? apron : grass;
         return grass;
     });
-    roads_.push_back({{104, kRunway0}, {444, kRunway1}});
-    roads_.push_back({{112, kRoad0}, {440, kRoad1}});
-    for (float a : {166.0f, 278.0f}) roads_.push_back({{a - 4, kRoad1}, {a + 4, kSouth}});
+    roads_.push_back({{348, kRunway0}, {690, kRunway1}});
+    roads_.push_back({{348, kRoad0}, {664, kRoad1}});
+    for (float a : {390.0f, 502.0f}) roads_.push_back({{a - 4, kRoad1}, {a + 4, kSouth}});
 
     const glm::vec3 white(0.82f), yellow(0.75f, 0.50f, 0.05f);
-    for (float x = 136; x < 420; x += 12) line({x, 0.012f, kStrip}, {6, 0.02f, 0.45f}, white);
-    for (float z : {kRunway0 + 0.8f, kRunway1 - 0.8f}) line({274, 0.012f, z}, {338, 0.02f, 0.4f}, white);
-    for (float x : {111.0f, 437.0f}) for (int i = 0; i < 10; ++i) line({x, 0.012f, -455.5f + 3.0f * f(i)}, {8, 0.02f, 1.3f}, white);
-    line({276, 0.012f, -396}, {320, 0.02f, 0.25f}, yellow);
-    for (float x : {108.0f, 304.0f}) line({x, 0.012f, -411}, {0.25f, 0.02f, 30}, yellow);
-    for (float x = 116; x < 438; x += 7) if (std::abs(x - 166) > 5 && std::abs(x - 278) > 5) line({x, 0.012f, -309}, {2.8f, 0.03f, 0.14f});
-    for (float x = 118; x < 154; x += 3) line({x, 0.012f, -323}, {0.12f, 0.02f, 5.2f}, white);                       // the car park
-    for (int i = 0; i < 3; ++i) line({182 + 40.0f * f(i), 0.012f, -372}, {0.25f, 0.02f, 40}, yellow);                // where the planes stand
-    for (float x : {197.5f, 246.5f}) for (int i = 0; i < 6; ++i) line({x - 4.0f + 1.6f * f(i), 0.012f, -309}, {0.8f, 0.02f, 9}, white);      // across the road to the doors
+    for (float x = 374; x < 668; x += 12) line({x, 0.012f, kStrip}, {6, 0.02f, 0.45f}, white);
+    for (float z : {kRunway0 + 0.8f, kRunway1 - 0.8f}) line({519, 0.012f, z}, {340, 0.02f, 0.4f}, white);
+    for (float x : {355.0f, 683.0f}) for (int i = 0; i < 10; ++i) line({x, 0.012f, -245.5f + 3.0f * f(i)}, {8, 0.02f, 1.3f}, white);
+    line({508, 0.012f, -186}, {308, 0.02f, 0.25f}, yellow);
+    for (float x : {352.0f, 528.0f}) line({x, 0.012f, -201}, {0.25f, 0.02f, 30}, yellow);
+    for (float x = 354; x < 662; x += 7) if (std::abs(x - 390) > 5 && std::abs(x - 502) > 5) line({x, 0.012f, -99}, {2.8f, 0.03f, 0.14f});
+    for (float x = 353; x < 381; x += 3) line({x, 0.012f, -113}, {0.12f, 0.02f, 5.2f}, white);                       // the car park
+    for (int i = 0; i < 3; ++i) line({406 + 40.0f * f(i), 0.012f, -162}, {0.25f, 0.02f, 40}, yellow);                // where the planes stand
+    for (float x : {421.5f, 470.5f}) for (int i = 0; i < 6; ++i) line({x - 4.0f + 1.6f * f(i), 0.012f, -99}, {0.8f, 0.02f, 9}, white);      // across the road to the doors
     // Lamps along the runway.
-    for (float x = 110; x < 444; x += 18) for (float z : {kRunway0 - 1.2f, kRunway1 + 1.2f}) {
+    for (float x = 354; x < 690; x += 18) for (float z : {kRunway0 - 1.2f, kRunway1 + 1.2f}) {
         DrawItem o;
         o.mesh = MeshId::Cylinder;
         o.pos = {x, 0.10f, z};
@@ -152,16 +152,16 @@ void District::airport() {
         fixed("Airport fence", at + glm::vec3(0, size.y * 0.5f + 0.35f, 0), {std::max(0.08f, size.x - 0.2f), 0.7f, std::max(0.08f, size.z - 0.2f)}, M::Steel, kPaint, glm::vec3(0.45f));
     };
     fence({(kWest + kEast) * 0.5f, 0.6f, kNorth}, {kEast - kWest, 1.4f, 0.24f});
-    fence({kWest, 0.6f, (kNorth + kSouth) * 0.5f}, {0.24f, 1.4f, kSouth - kNorth});
+    for (auto [a, b] : {std::pair{kWest, 385.0f}, {395.0f, 497.0f}, {507.0f, kEast}}) fence({(a + b) * 0.5f, 0.6f, kSouth - 0.4f}, {b - a, 1.4f, 0.24f});      // two avenues of the city lead in
     fence({kEast, 0.6f, (kNorth + kSouth) * 0.5f}, {0.24f, 1.4f, kSouth - kNorth});
 
     buildTerminal(d, kTerminal);
-    buildControlTower(d, {290, 0, -326}, "Airport tower");
-    buildHangar(d, "Airport hangar", {340, 0, -334}, {0.42f, 0.50f, 0.60f});
-    buildHangar(d, "Repair hangar", {376, 0, -334}, {0.60f, 0.60f, 0.58f});
-    d.site("Airport fuel", {418, 0, -330});
-    for (glm::vec2 p : {glm::vec2(410, -334), {421, -334}}) buildFuelTank(d, {p.x, 0, p.y});
-    buildBrickHouse(d, "Fire house", {404, 0, -298}, 8, 5, -1, {1.0f, 0.55f, 0.45f});
+    buildControlTower(d, {514, 0, -116}, "Airport tower");
+    buildHangar(d, "Airport hangar", {564, 0, -124}, {0.42f, 0.50f, 0.60f});
+    buildHangar(d, "Repair hangar", {600, 0, -124}, {0.60f, 0.60f, 0.58f});
+    d.site("Airport fuel", {642, 0, -120});
+    for (glm::vec2 p : {glm::vec2(634, -124), {645, -124}}) buildFuelTank(d, {p.x, 0, p.y});
+    buildBrickHouse(d, "Fire house", {628, 0, -88}, 8, 5, -1, {1.0f, 0.55f, 0.45f});
 
     // Inside: rows of seats for those who wait, and luggage everywhere.
     d.site("Waiting room", kTerminal, true);
@@ -177,7 +177,7 @@ void District::airport() {
             k.painted("Seats", {x, kFloor + 0.46f + 0.24f, z + 0.24f}, {2.6f, 0.48f, 0.07f}, M::Plastic, i % 2 ? kBlue : glm::vec3(0.16f, 0.17f, 0.19f), 0, 0.3f);
         }
     }
-    static const glm::vec3 colours[] = {{0.50f, 0.05f, 0.05f}, {0.05f, 0.16f, 0.36f}, {0.06f, 0.07f, 0.08f}, {0.10f, 0.32f, 0.18f}, {0.70f, 0.42f, 0.05f}, {0.34f, 0.10f, 0.36f}};
+    static const glm::vec3 colours[] = {{0.42f, 0.03f, 0.03f}, {0.05f, 0.11f, 0.24f}, {0.03f, 0.03f, 0.035f}, {0.42f, 0.43f, 0.44f}, {0.72f, 0.72f, 0.70f}, {0.14f, 0.15f, 0.16f}};
     auto suitcase = [&](glm::vec3 p, int i, bool flat = false) {
         ObjectDesc o;
         o.name = "Suitcase";
@@ -196,37 +196,37 @@ void District::airport() {
         physics_.setBelt(belt, {i == 3 ? 0.0f : 0.5f, 0, 0});
     }
     for (int i = 0; i < 5; ++i) suitcase(kTerminal + glm::vec3(-39.0f + 1.5f * f(i), kFloor + 0.60f, -1.0f), i + 2, true);
-    for (float x : {190.0f, 201.0f, 243.0f, 254.0f}) { d.site("Potted tree", {x, 0, -317.6f}, true); addTree(d, {x, 0, -317.6f}, 0.8f, 2); }
+    for (float x : {414.0f, 425.0f, 467.0f, 478.0f}) { d.site("Potted tree", {x, 0, -107.6f}, true); addTree(d, {x, 0, -107.6f}, 0.8f, 2); }
 
     // Outside: steps at the planes, carts with bags, cars and lights.
-    d.site("Boarding steps", {200, 0, -364}, true);
-    for (int i = 0; i < 3; ++i) addSteps(d, {182 + 40.0f * f(i) - 1.62f, 0, -383.9f});
+    d.site("Boarding steps", {424, 0, -154}, true);
+    for (int i = 0; i < 3; ++i) addSteps(d, {406 + 40.0f * f(i) - 1.62f, 0, -173.9f});
     for (int c = 0; c < 2; ++c) for (int w = 0; w < 3; ++w) {
-        d.site("Luggage cart", {196 + 40.0f * f(c), 0, -356}, true);
-        Kit k{d, {194 + 40.0f * f(c) + 2.7f * f(w), 0, -356}};
+        d.site("Luggage cart", {420 + 40.0f * f(c), 0, -146}, true);
+        Kit k{d, {418 + 40.0f * f(c) + 2.7f * f(w), 0, -146}};
         k.footing({0, 0, 0}, {0.3f, 0.4f, 0.3f}, 0.03f);
         k.painted("Luggage cart", {0, 0.03f + 0.22f, 0}, {2.3f, 0.44f, 1.4f}, M::Steel, kYellow, 0, 0.06f);
         for (int i = 0; i < 3; ++i) suitcase({k.c.x - 0.72f + 0.74f * f(i), 0.47f, k.c.z}, w * 3 + i + c, true);
     }
-    d.site("Cars", {134, 0, -323}, true);
-    for (int i = 0; i < 9; ++i) if (i % 4 != 3) addCar(d, {119.5f + 3.0f * f(i) + (i > 4 ? 6.0f : 0.0f), 0.002f, -323}, false, colours[(i * 2 + 1) % 6]);
-    addCar(d, {212, 0.002f, -306.4f}, true, {0.80f, 0.55f, 0.03f});                       // taxis
-    addCar(d, {220, 0.002f, -306.4f}, true, {0.80f, 0.55f, 0.03f});
-    addCar(d, {256, 0.002f, -306.6f}, true, {0.10f, 0.30f, 0.52f}, VehicleKind::Bus);
-    addCar(d, {404, 0.002f, -309}, true, {0.60f, 0.04f, 0.03f}, VehicleKind::FireTruck);
-    d.site("Street", {222, 0, -302}, true);
-    for (int i = 0; i < 8; ++i) addStreetLight(d, {126 + 42.0f * f(i), 0, -302.6f}, {0, 0, -1});
-    d.site("Airport trees", {222, 0, -296}, true);
-    for (int i = 0; i < 12; ++i) if (const float x = 110 + 27.0f * f(i); std::abs(x - 166) > 9 && std::abs(x - 278) > 9 && std::abs(x - 404) > 14) addTree(d, {x, 0, -296.0f - 1.5f * f(i % 2)}, 1.1f + 0.14f * f(i % 3), i);
+    d.site("Cars", {366, 0, -113}, true);
+    for (int i = 0; i < 9; ++i) if (i % 4 != 3) addCar(d, {354.5f + 3.0f * f(i), 0.002f, -113}, false, colours[(i * 2 + 1) % 6]);
+    addCar(d, {436, 0.002f, -96.4f}, true, {0.80f, 0.55f, 0.03f});                       // taxis
+    addCar(d, {444, 0.002f, -96.4f}, true, {0.80f, 0.55f, 0.03f});
+    addCar(d, {480, 0.002f, -96.6f}, true, {0.10f, 0.30f, 0.52f}, VehicleKind::Bus);
+    addCar(d, {628, 0.002f, -99}, true, {0.60f, 0.04f, 0.03f}, VehicleKind::FireTruck);
+    d.site("Street", {446, 0, -92}, true);
+    for (int i = 0; i < 8; ++i) addStreetLight(d, {354 + 42.0f * f(i), 0, -92.6f}, {0, 0, -1});
+    d.site("Airport trees", {446, 0, -86}, true);
+    for (int i = 0; i < 12; ++i) if (const float x = 348 + 27.0f * f(i); std::abs(x - 390) > 9 && std::abs(x - 502) > 9 && std::abs(x - 628) > 14) addTree(d, {x, 0, -86.0f - 1.5f * f(i % 2)}, 1.1f + 0.14f * f(i % 3), i);
 
-    places_.insert(places_.end(), {{"Airport", {222, 0.2f, -299}, 0.0f, 0.10f}, {"Airport terminal", kTerminal + glm::vec3(-17, 0.3f, 5), -1.1f, 0.0f, true}, {"Passenger planes", {206, 0.2f, -352}, 0.35f, 0.06f},
-                                   {"Airport runway", {122, 0.2f, -436}, -1.4f, 0.0f}, {"Airport tower", {304, 0.2f, -352}, 2.6f, 0.22f}});
+    places_.insert(places_.end(), {{"Airport", {446, 0.2f, -89}, 0.0f, 0.10f}, {"Airport terminal", kTerminal + glm::vec3(-17, 0.3f, 5), -1.1f, 0.0f, true}, {"Passenger planes", {430, 0.2f, -142}, 0.35f, 0.06f},
+                                   {"Airport runway", {364, 0.2f, -226}, -1.4f, 0.0f}, {"Airport tower", {528, 0.2f, -142}, 2.6f, 0.22f}});
 }
 
 // The planes. All of them can be flown.
 void parkPlanes(Garage& g) {
-    for (int i = 0; i < 3; ++i) g.spawn(VehicleKind::Airliner, {182 + 40.0f * f(i), 0.02f, -376}, kPi * 0.5f, true);      // their noses towards the runway
-    g.spawn(VehicleKind::Airliner, {126, 0.02f, kStrip}, 0, true);                       // ready to go
-    g.spawn(VehicleKind::Helicopter, {410, 0.02f, -372}, kPi * 0.5f, true);
+    for (int i = 0; i < 3; ++i) g.spawn(VehicleKind::Airliner, {406 + 40.0f * f(i), 0.02f, -166}, kPi * 0.5f, true);      // their noses towards the runway
+    g.spawn(VehicleKind::Airliner, {372, 0.02f, kStrip}, 0, true);                       // ready to go
+    g.spawn(VehicleKind::Helicopter, {634, 0.02f, -162}, kPi * 0.5f, true);
 }
 } // namespace fr

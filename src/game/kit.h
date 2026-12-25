@@ -37,6 +37,21 @@ struct Kit {
         o.fill = fill;
         return add(o);
     }
+    // The word of a box that is drawn narrower at the top, by these shares of its width at -x, +x, -z and +z. For the physics it stays a box.
+    static int slant(float x0, float x1, float z0, float z1) {
+        auto k = [](float v) { return static_cast<int>(glm::clamp(v * 16 + 0.5f, 0.0f, 15.0f)); };
+        return 65536 | k(x0) | k(x1) << 4 | k(z0) << 8 | k(z1) << 12;
+    }
+    // One course of a sloped roof, `top` wide and deep where the next one starts.
+    ObjectId course(const char* name, glm::vec3 at, glm::vec3 size, glm::vec2 top, MaterialId m, glm::vec3 paint, float fill = 1) {
+        ObjectDesc o = desc(name, place(at), size, m);
+        o.surface = static_cast<int>(Surface::PaintedSmooth);
+        o.tint = paint;
+        o.fill = fill;
+        const float x = (1 - top.x / size.x) * 0.5f, z = (1 - top.y / size.z) * 0.5f;
+        o.word = slant(x, x, z, z);
+        return add(o);
+    }
     // A foundation of its own, anywhere. Its top is `top` above the ground.
     ObjectId soil(glm::vec3 at, glm::vec3 size, float top) {      // what a tree stands in
         ObjectDesc o = desc("Foundation", place({at.x, top - size.y * 0.5f, at.z}), size, MaterialId::Concrete);

@@ -159,7 +159,10 @@ var Module = (() => {
   });
 
   // Esc lets go of the pointer before the game sees the key, so that opens the menu.
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && want && playing) { want = false; call('fr_menu', 1); } });
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement) { if (!want) document.exitPointerLock(); return; }    // it came late: a screen was opened again meanwhile and needs the pointer
+    if (want && playing) { want = false; call('fr_menu', 1); }
+  });
 
   // A question with one line to fill in, on the page itself.
   const ask = $('ask'), word = $('askword');

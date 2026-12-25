@@ -2,6 +2,7 @@
 #include "game/app.h"
 #include "physics/climate.h"
 #include "game/look.h"
+#include "render/carbody.h"
 #include "platform/web.h"
 #include <algorithm>
 #include <cmath>
@@ -630,13 +631,42 @@ void App::collect(std::vector<DrawItem>& out, float alpha, const Camera* eye, bo
             d.size *= 1 + o.squash * 0.5f;
             d.size[k] = o.desc.size[k] * (1 - o.squash);
         }
-        if (o.desc.word > 0) d.roughness = static_cast<float>(o.desc.word);   // the shader reads the word from here
+        if (o.desc.word > 0 && (o.desc.word < 65536 || (!o.debris && o.desc.shape == ShapeKind::Box))) d.roughness = static_cast<float>(o.desc.word);   // the shader reads the word from here
         const float smallest = std::min({d.size.x, d.size.y, d.size.z});
         d.bevel = o.desc.shape == ShapeKind::Box ? std::max(0.001f, std::min(m.bevel, smallest * 0.12f)) : 0;
         d.surface = o.desc.surface >= 0 ? o.desc.surface : static_cast<int>(o.desc.mat);
         if (d.surface == static_cast<int>(Surface::Brick) && smallest < 0.2f && std::string_view(o.desc.name) == "Brick" && !o.debris) d.surface = static_cast<int>(Surface::Clay);
         if (d.surface == static_cast<int>(Surface::Wild)) d.bevel = 0;             // open ground has no joints
         d.tint = o.desc.tint * (1 - 0.88f * (show_ ? show_->world().soot[i] : fire_->soot(i)));
+        if (d.surface == static_cast<int>(Surface::Paint) && o.desc.shape == ShapeKind::Box) { d.mesh = MeshId::SoftBox; d.bevel = std::min(0.10f, smallest * 0.42f); }
+        if (d.surface == static_cast<int>(Surface::Pane) && o.desc.shape == ShapeKind::Box && smallest > 0.3f) { d.mesh = MeshId::SoftBox; d.bevel = 0.12f; }
+        if (o.desc.model == static_cast<int>(CarPart::Coach) && o.desc.shape == ShapeKind::Box && !o.debris) {
+            // The side reaches down between the wheels, further than the box the physics knows.
+            const bool wide = o.desc.word == 3 || o.desc.word == 5;            // a hood and a cab are wider than long
+            if ((d.size.z > d.size.x) != wide) { std::swap(d.size.x, d.size.z); d.rot = d.rot * glm::angleAxis(-1.5707963f, glm::vec3(0, 1, 0)); }
+            const float down = o.desc.word == 1 ? 0.46f : o.desc.word >= 4 ? 0.44f : o.desc.word == 2 ? 0.34f : 0.36f;
+            DrawItem well = d;                                                 // the dark behind the wheels
+            well.size.z *= 0.66f;
+            well.size.x -= 0.1f;
+            well.surface = static_cast<int>(Surface::Trim);
+            well.tint = glm::vec3(0.012f);
+            well.roughness = 1;
+            d.size.y += down;
+            d.pos -= d.rot * glm::vec3(0, down * 0.5f, 0);
+            well.size.y = d.size.y - 0.1f;
+            well.pos = d.pos;
+            out.push_back(well);
+            d.mesh = MeshId::SoftBox;
+            d.bevel = o.desc.word == 1 ? 0.13f : 0.09f;
+            d.surface = static_cast<int>(Surface::Coach);
+        } else if (o.desc.model && o.desc.shape == ShapeKind::Box && !o.debris) {
+            static constexpr Surface kLooks[] = {Surface::CarBody, Surface::CarGlass, Surface::CarRoof, Surface::CarLamp, Surface::CarTail};
+            d.mesh = static_cast<MeshId>(static_cast<int>(MeshId::CarBody) + o.desc.model - 1);
+            d.surface = static_cast<int>(kLooks[o.desc.model - 1]);
+            d.bevel = 0;
+            if ((d.size.z > d.size.x) != (o.desc.model > 3)) { std::swap(d.size.x, d.size.z); d.rot = d.rot * glm::angleAxis(-1.5707963f, glm::vec3(0, 1, 0)); }       // parked facing south
+        }
+        else if (o.desc.shape == ShapeKind::Cylinder && o.desc.mat == MaterialId::Rubber && !o.debris && std::string_view(o.desc.name) == "Wheel") { d.mesh = MeshId::CarWheel; d.surface = static_cast<int>(Surface::CarWheel); }
         d.metallic = d.surface == static_cast<int>(Surface::Steel) ? 1.0f : 0.0f;
         d.glass = o.desc.mat == MaterialId::Glass && o.desc.surface < 0;    // painted glass is a mirror, not a window
         if (o.desc.mat == MaterialId::Glass && !d.glass) d.roughness = 0.12f;

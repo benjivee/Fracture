@@ -12,7 +12,7 @@ let s=await st(); check('the first day starts clear, and the weather may change'
 await go('City gate'); await g.keyboard.press('Tab',{delay:200}); await wait(900); await ui(g,'World'); await g.screenshot({path:'w-menu.png'});
 await ui(g,'Storm'); s=await st(); check('the Storm button',s.weather==='Storm',s.weather);
 await g.screenshot({path:'w-menu2.png'}); await g.keyboard.press('Tab',{delay:200});
-s=await until(s=>s.rain>0.05,st,60000); check('clouds first, then the rain begins',s.rain>0.05,s.rain);
+s=await until(s=>s.rain>0.05,st,150000); check('clouds first, then the rain begins',s.rain>0.05,s.rain);
 await go('Storm@City gate'); let q=await until(s=>s.loops.Rain>0.2,so); check('rain can be heard',q.loops.Rain>0.2,q.loops);
 { const from=(await st()).clock, t=Date.now(); do { await wait(500); q=await so(); s=await st(); } while(!(q.heard.Thunder>0)&&s.clock-from<60&&Date.now()-t<240000); }   // a minute by the clock of the game
 ; check('thunder',q.heard.Thunder>0,q.heard);

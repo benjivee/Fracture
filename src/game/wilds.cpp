@@ -157,7 +157,7 @@ void District::country() {
     };
     struct Patch { glm::vec2 lo, hi; int tries; const char* name; };
     const Patch patches[] = {{{-140, -92}, {94, 20}, 150, "Dry country"}, {{-82, -272}, {94, -90}, 230, "Dry hills"}, {{-136, 44}, {94, 142}, 150, "Dunes"},
-                             {{98, -88}, {450, -76}, 60, "Edge of the city"}, {{400, -150}, {630, -84}, 50, "Edge of the base"}};
+                             {{98, -88}, {450, -76}, 60, "Edge of the city"}, {{414, -496}, {449, -296}, 40, "Edge of the base"}};
     int n = 0;
     for (const Patch& a : patches) for (int i = 0; i < a.tries; ++i) {
         const glm::vec2 p(random(a.lo.x, a.hi.x), random(a.lo.y, a.hi.y));

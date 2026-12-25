@@ -284,8 +284,8 @@ void buildSchool(Destruction& d, glm::vec3 at, float front) {
     sign(k, Sign::School, {2.75f, kBase + 3.4f - 0.30f, -D * 0.5f - 0.10f}, {6, 1.0f, 0.2f}, {0.30f, 0.10f, 0.05f});
     // A bell turret over the door.
     for (float x : {-0.8f, 0.8f}) for (float z : {-0.8f, 0.8f}) k.part("Post", {2.75f + x, top + 1.1f, z}, {0.24f, 2.2f, 0.24f}, M::Wood);
-    k.painted("Turret roof", {2.75f, top + 2.35f, 0}, {2.6f, 0.3f, 2.6f}, M::Wood, {0.16f, 0.26f, 0.23f});
-    k.painted("Turret roof", {2.75f, top + 2.75f, 0}, {1.6f, 0.5f, 1.6f}, M::Wood, {0.16f, 0.26f, 0.23f});
+    k.course("Turret roof", {2.75f, top + 2.35f, 0}, {2.6f, 0.3f, 2.6f}, {1.6f, 1.6f}, M::Wood, {0.16f, 0.26f, 0.23f});
+    k.course("Turret roof", {2.75f, top + 2.75f, 0}, {1.6f, 0.5f, 1.6f}, {0.1f, 0.1f}, M::Wood, {0.16f, 0.26f, 0.23f});
     // The gym next to it: brick piers carry steel beams and a sheet roof.
     constexpr float W = 10, G = 14, high = 5.2f, t = 0.4f;
     const float gx = -L * 0.5f + W * 0.5f, gz = D * 0.5f + 1.2f + G * 0.5f;

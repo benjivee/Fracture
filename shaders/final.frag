@@ -28,7 +28,9 @@ void main() {
     c = mix(c, textureLod(bloomTex, vUV, 0.0).rgb * 0.40, F.opts.y);
     vec2 q = vUV - 0.5;
     if (Pi.x == 0) c *= 1.0 - dot(q, q) * 0.38;               // pieces of the map have to fit together
-    c = film(c * F.sunColor.w);
+    c = film(c * F.sunColor.w * vec3(1.035, 1.0, 0.955));           // a camera set for daylight
+    float grey = dot(c, vec3(0.25, 0.65, 0.10));
+    c = max(vec3(0.0), mix(vec3(grey), c, 0.90));
     c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
     oColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
 }

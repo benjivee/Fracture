@@ -15,7 +15,8 @@ enum class Surface : int {
     Curtain = 16, Punched, Lettered, Water,    // drawn by forward.frag on top of PaintedSmooth: rows of windows, and signs
     Snow, Strata, Flood,                        // also made there: snow, layers of red rock, and water that runs
     Wild,                                       // open ground: grass, paths, sand and snow as climate.h says; the tint holds the least of sand, snow and grass
-    Leaves, Needles, Bark, Frond                // crowns of trees, drawn as sheets of leaves (MeshId::Leafy and what follows), and their stems
+    Leaves, Needles, Bark, Frond,               // crowns of trees, drawn as sheets of leaves (MeshId::Leafy and what follows), and their stems
+    CarBody, CarGlass, CarLamp, CarTail, CarWheel, CarRoof, Paint, Coach, Pane, Trim, LampBar    // cars, see carbody.h; then car paint on anything, sides with holes for wheels, dark panes, bare dark parts, and lamps at both ends of a bar
 };
 
 struct Material {

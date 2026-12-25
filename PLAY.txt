@@ -22,7 +22,7 @@ PAUSE
 The game stands still while the map, the Q screen, the menu (Tab) or the challenges are open, and goes on where it was when you close it.
 
 THE MILITARY BASE
-North-east of the city: M, Military base. Or drive north on the avenue past the school.
+North of Green Valley: M, Military base. Or drive north through the valley, over the wooden bridge.
 A runway with two bombers and three fighter jets, helicopters, tanks, a wrecking crane, hangars, a control tower, a bomb store, barracks and more. All of it can be destroyed.
 Look at a plane, a helicopter, a tank or the crane and press E to get in. Q also has the tank, the helicopter and the crane, anywhere.
 Planes
@@ -82,7 +82,7 @@ Little rain and snow reach the desert.
 EAST CITY (east end of the main street, or M)
 Twenty-two blocks down to the sea: Expanse tower (198 m, the tallest building there is), Eastgate, Prism, Copper and Union tower, a museum, a theater, a casino with its hotel,
 a food hall, a church, a swimming pool with a diving tower (walk in from the shallow side), gardens with a pond, and a park with basketball courts by the sea.
-AIRPORT (north of Green Valley, or M)
+AIRPORT (north-east of the city, or M; the avenue past the school leads there)
 Walk through the terminal: check-in, waiting room, then out to the planes. Four airliners stand there, one of them on the runway. Look at one and press E to get in.
 It flies like the other planes: hold W along the runway, look up a little. All of it can be wrecked, the planes too.
 E at the green button of the lift takes you to the top. Break one mast and all cabins fall.

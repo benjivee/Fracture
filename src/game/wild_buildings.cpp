@@ -32,6 +32,7 @@ int buildDam(Destruction& d) {
         const float thick = 6.0f - 0.65f * f(r);
         ObjectDesc o = Kit::desc("Dam block", at + glm::vec3(mid(i, kAcross) * wide, y + tall * 0.5f, 0), {wide, tall, thick}, M::Concrete);
         o.tint = glm::vec3(0.93f + 0.05f * f((i * 7 + r * 3) % 3));
+        o.word = Kit::slant(0, 0, 0.325f / thick, 0.325f / thick);              // one long slope, no steps
         k.add(o);
     }
     const float top = tall * f(kRows);
@@ -40,7 +41,7 @@ int buildDam(Destruction& d) {
     // Two small towers with the machines that lift the gates.
     for (float x : {-9.0f, 9.0f}) {
         for (float s : {-1.0f, 1.0f}) { k.part("Gate tower", {x + s * 1.35f, top + 0.3f + 1.3f, 0}, {0.3f, 2.6f, 3}, M::Concrete); k.part("Gate tower", {x, top + 0.3f + 1.3f, s * 1.35f}, {2.4f, 2.6f, 0.3f}, M::Concrete); }
-        k.painted("Tower roof", {x, top + 2.9f + 0.12f, 0}, {3.4f, 0.24f, 3.4f}, M::Concrete, {0.45f, 0.13f, 0.06f});
+        k.course("Tower roof", {x, top + 2.9f + 0.12f, 0}, {3.4f, 0.24f, 3.4f}, {2.4f, 2.4f}, M::Concrete, {0.45f, 0.13f, 0.06f});
     }
     return site;
 }

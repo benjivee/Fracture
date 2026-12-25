@@ -67,9 +67,9 @@ TEST_CASE("both planes take off, turn, and land again") {
         Base b;
         const VehicleModel& m = vehicleModel(kind);
         CAPTURE(m.name);
-        REQUIRE(b.get(kind, {366, 0.02f, -271}, 0));
+        REQUIRE(b.get(kind, {142, 0.02f, -481}, 0));
         float roll = 0;
-        for (int i = 0; i < 40 && b.g.driven()->cruise <= 0; ++i) { b.run(0.25f, {1, 0, false, false, to(0, 0.15f)}); roll = b.at().x - 366; }
+        for (int i = 0; i < 40 && b.g.driven()->cruise <= 0; ++i) { b.run(0.25f, {1, 0, false, false, to(0, 0.15f)}); roll = b.at().x - 142; }
         CHECK(b.g.driven()->cruise > 0);
         CHECK(roll < 160);
         b.run(4, {1, 0, false, false, to(0, 0.35f)});
@@ -79,7 +79,7 @@ TEST_CASE("both planes take off, turn, and land again") {
         std::printf("  %s: %.0f m of runway, %.0f m high after 4 s\n", m.name, static_cast<double>(roll), static_cast<double>(high));
         // All the way round to the west, and back again towards the runway.
         float t = 0;
-        while (b.at().x < 560 && t < 10) { b.run(0.5f, {0, 0, false, false, to(0, 0)}); t += 0.5f; }
+        while (b.at().x < 336 && t < 10) { b.run(0.5f, {0, 0, false, false, to(0, 0)}); t += 0.5f; }
         for (t = 0; t < 30 && b.g.velocity(*b.g.driven()).x > -10; t += 0.5f) b.run(0.5f, {0, 0, false, false, to(-1.57f, 0.02f)}), b.run(0.5f, {0, 0, false, false, to(3.14f, 0.02f)});
         CHECK(b.g.velocity(*b.g.driven()).x < -10);
         CHECK(b.g.health(*b.g.driven()) == 1);
@@ -92,7 +92,7 @@ TEST_CASE("a plane lands on the runway and rolls to a stop") {
         Base b;
         const VehicleModel& m = vehicleModel(kind);
         CAPTURE(m.name);
-        REQUIRE(b.get(kind, {366, 0.02f, -271}, 0));
+        REQUIRE(b.get(kind, {142, 0.02f, -481}, 0));
         for (int i = 0; i < 50 && b.g.driven()->cruise <= 0; ++i) b.run(0.25f, {1, 0, false, false, to(0, 0.1f)});
         REQUIRE(b.g.driven()->cruise > 0);
         b.run(1.0f, {-1, 0, false, false, to(0, 0.12f)});
@@ -110,7 +110,7 @@ TEST_CASE("a plane lands on the runway and rolls to a stop") {
 
 TEST_CASE("the helicopter goes up, along, round and down") {
     Base b;
-    REQUIRE(b.get(VehicleKind::Helicopter, {366, 0.02f, -222}, 0));
+    REQUIRE(b.get(VehicleKind::Helicopter, {142, 0.02f, -432}, 0));
     CHECK(b.g.height(*b.g.driven()) < 1.2f);
     b.run(4, {0, 0, true});
     const float high = b.g.height(*b.g.driven());
@@ -132,7 +132,7 @@ TEST_CASE("the helicopter goes up, along, round and down") {
 
 TEST_CASE("a plane that flies into a tower breaks it and blows up") {
     Base b;
-    REQUIRE(b.get(VehicleKind::Jet, {366, 0.02f, -271}, 0));
+    REQUIRE(b.get(VehicleKind::Jet, {142, 0.02f, -481}, 0));
     while (b.g.driven()->cruise <= 0) b.run(0.25f, {1, 0, false, false, to(0, 0.1f)});
     b.run(2, {1, 0, false, false, to(0, 0.3f)});
     const int s = b.site("Control tower");
