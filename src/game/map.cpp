@@ -219,20 +219,17 @@ void App::drawWorldMap() {
     int under = -1;                                          // the building under the pointer
     for (size_t i = 0; i < sites.size() && i < whole_.size(); ++i) {
         const auto& s = sites[i];
-        if (!s.planned || s.small) continue;
+        if (!s.planned || s.small || i >= outlines_.size()) continue;
         const float left = static_cast<float>(whole_[i]) / static_cast<float>(s.planned);
-        const ImVec2 p = at(s.lo), q = at(s.hi);
         if (left <= 0.985f) {                                // the picture shows the ruin, the colour makes it easy to find
             const ImU32 line = left > 0.5f ? IM_COL32(255, 178, 64, 255) : IM_COL32(255, 78, 52, 255);
-            d->AddRectFilled(p, q, left > 0.5f ? IM_COL32(255, 160, 40, 46) : IM_COL32(230, 50, 30, 66), 3);
-            d->AddRect(p, q, line, 3, 0, 1.6f);
+            drawOutline(d, outlines_[i], corner, scale, left > 0.5f ? IM_COL32(255, 160, 40, 46) : IM_COL32(230, 50, 30, 66), line, 1.6f);
         }
-        if (over && !mapKeyed_ && point.x > s.lo.x && point.x < s.hi.x && point.y > s.lo.y && point.y < s.hi.y) under = static_cast<int>(i);
-        if (work_.active() && work_.target(i)) d->AddRect({p.x - 4, p.y - 4}, {q.x + 4, q.y + 4}, IM_COL32(90, 190, 255, 255), 3, 0, 2.6f);
+        if (over && !mapKeyed_ && point.x > s.lo.x && point.x < s.hi.x && point.y > s.lo.y && point.y < s.hi.y && outlines_[i].has(point)) under = static_cast<int>(i);
+        if (work_.active() && work_.target(i)) drawOutline(d, outlines_[i], corner, scale, 0, IM_COL32(90, 190, 255, 255), 3.0f);
     }
     if (under >= 0) {
-        d->AddRectFilled(at(sites[static_cast<size_t>(under)].lo), at(sites[static_cast<size_t>(under)].hi), IM_COL32(255, 255, 255, 40), 3);
-        d->AddRect(at(sites[static_cast<size_t>(under)].lo), at(sites[static_cast<size_t>(under)].hi), col(kInk), 3, 2.0f);
+        drawOutline(d, outlines_[static_cast<size_t>(under)], corner, scale, IM_COL32(255, 255, 255, 40), col(kInk), 2.0f);
     }
 
     // The pointer chooses when it moves, and the keys when they are pressed.

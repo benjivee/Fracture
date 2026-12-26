@@ -96,6 +96,20 @@ void App::styleUi() {
     c[ImGuiCol_SliderGrab] = c[ImGuiCol_SliderGrabActive] = c[ImGuiCol_CheckMark] = kAccent;
 }
 
+void drawOutline(ImDrawList* d, const Outline& o, glm::vec2 corner, float scale, ImU32 fill, ImU32 line, float wide) {
+    auto at = [&](glm::vec2 p) { return ImVec2((p.x - corner.x) * scale, (p.y - corner.y) * scale); };
+    if (fill >> IM_COL32_A_SHIFT) {
+        const ImDrawListFlags was = d->Flags;
+        d->Flags &= ~ImDrawListFlags_AntiAliasedFill;        // soft edges would show as seams between the strips
+        for (const auto& b : o.bands) d->AddQuadFilled(at(b[0]), at(b[1]), at(b[2]), at(b[3]), fill);
+        d->Flags = was;
+    }
+    for (const auto& l : o.loops) {
+        for (glm::vec2 p : l) d->PathLineTo(at(p));
+        d->PathStroke(line, ImDrawFlags_Closed, wide);
+    }
+}
+
 // What lies around the player, seen from above, and the state of the building the player is at.
 void App::drawMap() {
     ImDrawList* d = ImGui::GetBackgroundDrawList();
@@ -109,16 +123,21 @@ void App::drawMap() {
     for (const auto& r : district_->pools()) if (r.lo.x < hi.x && r.hi.x > lo.x && r.lo.y < hi.y && r.hi.y > lo.y) d->AddRectFilled(at(r.lo), at(r.hi), IM_COL32(40, 130, 150, 150));
     for (const auto& r : district_->roads()) if (r.lo.x < hi.x && r.hi.x > lo.x && r.lo.y < hi.y && r.hi.y > lo.y) d->AddRectFilled(at(r.lo), at(r.hi), IM_COL32(255, 255, 255, 34));
     const auto& sites = destruction_->sites();
+    const glm::vec2 corner = lo - glm::vec2(a.x, a.y) / scale;                                  // the world at the left top of the screen
+    d->PushClipRect(a, {a.x + wide, a.y + tall}, true);
     for (size_t i = 0; i < sites.size() && i < whole_.size(); ++i) {
         if (!sites[i].planned || sites[i].small || sites[i].lo.x > hi.x || sites[i].hi.x < lo.x || sites[i].lo.y > hi.y || sites[i].hi.y < lo.y) continue;
         const float left = static_cast<float>(whole_[i]) / static_cast<float>(sites[i].planned);
-        const ImU32 c = left > 0.985f ? IM_COL32(205, 214, 222, 235) : left > 0.5f ? IM_COL32(255, 176, 60, 240) : IM_COL32(225, 62, 36, 240);
-        ImVec2 p = at(sites[i].lo), q = at(sites[i].hi);
-        q = {std::max(q.x, p.x + 3), std::max(q.y, p.y + 3)};
-        d->AddRectFilled(p, q, c, 1);
-        if (work_.active() && work_.target(i)) d->AddRect({p.x - 4, p.y - 4}, {q.x + 4, q.y + 4}, IM_COL32(90, 190, 255, 255), 2, 0, 2.4f);
-        else if (static_cast<int>(i) == near_) d->AddRect({p.x - 2, p.y - 2}, {q.x + 2, q.y + 2}, col(kAccent), 2, 0, 1.6f);
+        const ImU32 c = left > 0.985f ? IM_COL32(214, 222, 229, 255) : left > 0.5f ? IM_COL32(255, 176, 60, 255) : IM_COL32(225, 62, 36, 255);
+        const ImU32 foot = left > 0.985f ? IM_COL32(136, 146, 156, 255) : left > 0.5f ? IM_COL32(176, 118, 40, 255) : IM_COL32(150, 42, 26, 255);     // what a slimmer tower stands on
+        if (i >= outlines_.size()) continue;
+        const Outline& o = outlines_[i];
+        const bool target = work_.active() && work_.target(i), marked = target || static_cast<int>(i) == near_;
+        if (marked) drawOutline(d, o, corner, scale, 0, target ? IM_COL32(90, 190, 255, 255) : col(kAccent), target ? 6.0f : 4.0f);
+        drawOutline(d, o, corner, scale, o.tower ? foot : c, o.tower ? foot : c, 1.0f);
+        if (o.tower) drawOutline(d, *o.tower, corner, scale, c, c, 1.0f);
     }
+    d->PopClipRect();
     const glm::vec3 v = glm::angleAxis(player_->yaw(), glm::vec3(0, 1, 0)) * glm::vec3(0, 0, -1);
     const ImVec2 me = at({here.x, here.z});
     d->AddTriangleFilled({me.x + v.x * 8, me.y + v.z * 8}, {me.x - v.x * 4 - v.z * 5, me.y - v.z * 4 + v.x * 5}, {me.x - v.x * 4 + v.z * 5, me.y - v.z * 4 - v.x * 5}, col(kAccent));

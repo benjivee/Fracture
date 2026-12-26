@@ -6,6 +6,7 @@
 #include "structure/frame.h"
 #include <Jolt/Physics/Constraints/PointConstraint.h>
 #include <deque>
+#include <functional>
 #include <map>
 #include <random>
 #include <string>
@@ -67,6 +68,7 @@ public:
     void rebuild(int site) { for (int i = 0; i < 4000 && repair(site, sites_[size_t(site)].centre, 1000); ++i) {} }
     int missing(int site) const;                        // parts that are not as they were built
     std::vector<int> missing() const;                   // the same for every building at once
+    void planned(const std::function<void(int site, const ObjectDesc&)>& see) const { for (const PlanPart& k : plans_) if (k.site >= 0) see(k.site, k.desc); }     // every part as it was built
     int siteOf(ObjectId id) const;                      // also finds the building a fallen piece came from
     int siteNear(glm::vec3 at, float reach) const;
 

@@ -144,6 +144,7 @@ void App::reset() {
     destruction_->takeBlasts();
     effects_.clear();
     district_->build();
+    outlines_ = outlinesOf(*destruction_);
     renderer_->field(meadow(physics_->objects()), kMeadow.x, kMeadow.y);
     water_->clear();
     for (const Water::Pool& w : district_->pools()) water_->add(w);

@@ -1,6 +1,7 @@
 #pragma once
 // Colours and small building blocks shared by the parts of the interface, so that every screen looks and behaves the same.
 #include "game/icons.h"
+#include "game/outlines.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -29,6 +30,9 @@ inline void picto(ImDrawList* d, const char* picture, ImVec2 mid, float size, Im
 
 // Where every button of the open screen is, for the browser tests.
 inline std::map<std::string, ImVec2>& spots() { static std::map<std::string, ImVec2> s; return s; }
+
+// A building on a map. `corner`: the world at the left top of the screen; `scale`: pixels a metre.
+void drawOutline(ImDrawList* d, const Outline& o, glm::vec2 corner, float scale, ImU32 fill, ImU32 line, float wide);
 
 constexpr float kGutter = 14;   // space between a page and its scroll bar
 

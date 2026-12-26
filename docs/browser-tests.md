@@ -1,12 +1,15 @@
-# Browser build 0.31.0 test report (2026-12-26)
+# Browser build 0.32.0 test report (2026-12-26)
 
 ## Passed
+- The small map in the corner still drew every building as a rectangle, and so did the damage frames of the big map. Both now show the outline worked out from the parts each building was built of,
+  152 in all. A new simulation test checks every one, and that Meridian tower has ten corners. `outlines.mjs`, new, reads the colours at the corners of that tower on the small map, whole and damaged.
 - The ground and the tool in hand flickered on a fast Mac with thousands of loose pieces. At most 24,576 things were handed to the graphics chip for one picture, shadows included, and shadows
   far away are renewed only now and then. So with very much in view some pictures went over that limit and left out what came last: large flat ground, tools, hills. The limit is gone.
   New: `flicker.mjs` compares pictures of a world that stands still, with more than that in view. In 0.30.0 559 of 14,400 points jumped, now none. It was not tried on a real Mac.
 - The flood of Red Canyon ended at the edges of the canyon as if at a pane of glass. A new simulation test follows it over the border: the surface has no step there, it gets shallower and ends by itself.
-- All 116 simulation tests passed. One needed a change: the crate that a tornado has to lift lay under a fallen wall this time, so now there are four of them (they fly 38 m high).
-- All 18 browser checks passed on this version, four only when repeated. Crater, storm and recording had failed while everything ran at once on a slow computer. Landing the helicopter failed again, and
+- 0.32.0: all 117 simulation tests and all 19 browser checks passed.
+- 0.31.0: all 116 simulation tests passed. One needed a change: the crate that a tornado has to lift lay under a fallen wall this time, so now there are four of them (they fly 38 m high).
+- 0.31.0: all 18 browser checks passed, four only when repeated. Crater, storm and recording had failed while everything ran at once on a slow computer. Landing the helicopter failed again, and
   in 0.30.0 too: it stood 1.4 m high where the check asked for 1.2, so the check asks for 1.6 now. Two long simulation tests ran out of time the first time, for the same reason, and passed alone.
 - Every building has a shape of its own now. New: `test_shapes.cpp` measures the relief of 123 of them from above and compares each with all others, turned and mirrored too: no two are alike.
   It found look-alike hangars and sheds, which were changed.

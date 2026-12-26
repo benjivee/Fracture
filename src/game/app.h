@@ -6,6 +6,7 @@
 #include "game/garage.h"
 #include "game/weather.h"
 #include "game/disasters.h"
+#include "game/outlines.h"
 #include "game/digging.h"
 #include "audio/sound.h"
 #include "game/effects.h"
@@ -253,6 +254,7 @@ private:
     ObjectId boardSoon_ = kNoObject;            // a vehicle just put down, to get into
     Player::View onFootView_ = Player::View::First;   // the view to go back to after driving
     std::optional<Builder::Ghost> ghost_;
+    std::vector<Outline> outlines_;              // per building: its shape on the maps
     std::vector<int> whole_;                     // per building: parts still as they were built
     int near_ = -1, recount_ = 0;                // the building the player is at
     Tool tool_ = Tool::Hammer;

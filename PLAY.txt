@@ -1,4 +1,4 @@
-FRACTURE 0.31.0 - A steady picture, and a flood without borders
+FRACTURE 0.32.0 - Maps with the real shape of every building
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -12,7 +12,8 @@ SOUND
 Starts when you press Play. Volume and Mute are at the bottom of the menu (Tab). Headphones give the best rumble.
 
 THE MAP
-Press M, or Tab, Map. It is the world itself, seen from above as it is right now, with the holes you made. Damaged buildings have an orange frame, those mostly gone a red one.
+Press M, or Tab, Map. It is the world itself, seen from above as it is right now, with the holes you made. Damaged buildings have an orange outline, those mostly gone a red one.
+The small map in the corner shows every building with its real outline too. Where a tower is slimmer higher up, its foot is a shade darker.
 Every place has an icon. Point at one, or at a building, and a picture on the left shows what it looks like there.
 Click an icon, a building or any free spot and you are there. Purple icons are indoors: a bank, a hospital, a lift, an office, hotel rooms.
 Scroll or + and - zoom, dragging moves the map. By keyboard: arrows or W A S D choose a place, Enter goes there. M closes it.

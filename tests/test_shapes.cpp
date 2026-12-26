@@ -1,5 +1,6 @@
 // No two buildings of the world look alike: compared by their outline and roof seen from above, whatever their size and colour.
 #include "game/district.h"
+#include "game/outlines.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -66,5 +67,35 @@ TEST_CASE("no two buildings are alike") {
     std::printf("  %d places compared, the two most alike differ by %.3f\n", int(all.size()), double(least));
     CHECK(alike == 0);
     CHECK(all.size() > 100);
+    d.clear();
+}
+
+TEST_CASE("the maps show buildings with their real outline") {
+    Physics p;
+    Destruction d{p};
+    District k{p, d};
+    k.build();
+    const auto all = outlinesOf(d);
+    REQUIRE(all.size() == d.sites().size());
+    int drawn = 0, wrong = 0;
+    auto share = [&](size_t i) { const glm::vec2 s = d.sites()[i].hi - d.sites()[i].lo + 0.3f; return all[i].area() / (s.x * s.y); };     // of the rectangle round it
+    for (size_t i = 0; i < all.size(); ++i) {
+        const auto& s = d.sites()[i];
+        if (!s.planned || s.small) { CHECK(all[i].loops.empty()); continue; }
+        ++drawn;
+        bool ok = !all[i].loops.empty() && all[i].area() > 1 && share(i) < 1.06f;
+        for (const auto& l : all[i].loops) for (glm::vec2 c : l) ok &= c.x > s.lo.x - 1 && c.y > s.lo.y - 1 && c.x < s.hi.x + 1 && c.y < s.hi.y + 1;
+        // Strips and outline are the same area.
+        float round = 0;
+        for (const auto& l : all[i].loops) for (size_t n = 0; n < l.size(); ++n) { const glm::vec2 a = l[n], b = l[(n + 1) % l.size()]; round += 0.5f * (a.x * b.y - a.y * b.x); }
+        ok &= std::abs(std::abs(round) - all[i].area()) < 0.02f * all[i].area() + 0.1f;
+        if (!ok) { ++wrong; std::printf("  %s: area %.1f, share %.2f\n", s.name.c_str(), double(all[i].area()), double(share(i))); }
+        if (s.name == "Meridian tower") { CHECK(all[i].loops.size() == 1); CHECK(all[i].loops[0].size() >= 10); CHECK(all[i].loops[0].size() <= 12); CHECK(share(i) < 0.85f); CHECK(all[i].has({s.centre.x, s.centre.z})); CHECK_FALSE(all[i].has(s.lo + 0.8f)); }
+        if (s.name == "Warehouse") CHECK(share(i) > 0.90f);
+        if (s.name == "Union tower") CHECK(share(i) < 0.75f);                                    // a cross
+        if (s.name == "Lighthouse") CHECK(all[i].tower != nullptr);
+    }
+    CHECK(wrong == 0);
+    CHECK(drawn > 140);
     d.clear();
 }

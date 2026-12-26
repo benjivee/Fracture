@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(FRACTURE VERSION 0.31.0 LANGUAGES C CXX)
+project(FRACTURE VERSION 0.32.0 LANGUAGES C CXX)
 # With Emscripten this builds the game as one page, index.html. With a normal compiler it builds the tests.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,7 +36,7 @@ FetchContent_MakeAvailable(JoltPhysics glm)
 # The simulation has no graphics in it, so tests can run anywhere.
 add_library(fracture_sim STATIC
   src/materials/materials.cpp src/physics/physics.cpp src/player/player.cpp
-  src/tools/grabber.cpp src/tools/breaker.cpp src/tools/spawner.cpp src/tools/builder.cpp src/tools/mender.cpp src/tools/toolbox.cpp src/tools/arsenal.cpp src/game/garage.cpp src/game/nuke.cpp src/game/military.cpp src/game/airport.cpp src/game/wilds.cpp src/game/meadow.cpp src/game/wild_buildings.cpp src/game/flow.cpp src/game/slides.cpp src/physics/land.cpp src/physics/dig.cpp src/game/digging.cpp src/physics/climate.cpp src/game/weather.cpp src/game/disasters.cpp src/game/recorder.cpp src/game/film.cpp src/game/water.cpp src/game/regions.cpp src/game/travel.cpp src/game/interiors.cpp src/game/region_buildings.cpp src/game/yard.cpp
+  src/tools/grabber.cpp src/tools/breaker.cpp src/tools/spawner.cpp src/tools/builder.cpp src/tools/mender.cpp src/tools/toolbox.cpp src/tools/arsenal.cpp src/game/garage.cpp src/game/nuke.cpp src/game/military.cpp src/game/airport.cpp src/game/wilds.cpp src/game/meadow.cpp src/game/wild_buildings.cpp src/game/flow.cpp src/game/slides.cpp src/physics/land.cpp src/physics/dig.cpp src/game/digging.cpp src/physics/climate.cpp src/game/weather.cpp src/game/disasters.cpp src/game/recorder.cpp src/game/film.cpp src/game/water.cpp src/game/regions.cpp src/game/travel.cpp src/game/outlines.cpp src/game/interiors.cpp src/game/region_buildings.cpp src/game/yard.cpp
   src/game/building.cpp src/game/structures.cpp src/game/district.cpp src/game/career.cpp src/game/work.cpp src/game/city.cpp src/game/city_buildings.cpp src/game/downtown.cpp src/game/shapes.cpp src/game/east_city.cpp
   src/destruction/patterns.cpp src/destruction/destruction.cpp src/destruction/fire.cpp src/structure/frame.cpp)
 target_include_directories(fracture_sim PUBLIC src)
