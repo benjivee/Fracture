@@ -34,7 +34,7 @@ public:
         std::vector<Disasters::Nuke> nukes;
         std::vector<Disasters::Cloud> clouds;
         std::vector<glm::vec3> scars;
-        std::shared_ptr<const std::vector<uint8_t>> sheets[2];     // how deep the water is, see Flow::pack(); the same list as long as nothing moves. The second is the snow in recordings from before 0.26
+        std::shared_ptr<const std::vector<uint8_t>> sheets[2];     // how deep the water is, see Flow::pack(); the same list as long as nothing moves. The second is the wave of a tsunami, and the snow in recordings from before 0.26
         Walker walker;
         int lost = 0;                                        // parts of buildings that were not whole
         bool fresh = false;                                  // the world was built again: `made` is all of it
@@ -102,8 +102,8 @@ private:
     bool news_ = false;
     std::shared_ptr<const Clip> best_;
     std::shared_ptr<const std::vector<Garage::Vehicle>> cars_;
-    std::shared_ptr<const std::vector<uint8_t>> sheet_;
-    int sheetVersion_ = -1;
+    std::shared_ptr<const std::vector<uint8_t>> sheet_, surge_;
+    int sheetVersion_ = -1, surgeVersion_ = -1;
     Clip tape_;
     size_t tapeBytes_ = 0;
     bool taping_ = false, full_ = false;

@@ -240,8 +240,9 @@ private:
     std::vector<glm::ivec2> pitSeen_;
     std::vector<glm::ivec2> pitTiles_;                       // by the number of their mesh
     std::vector<float> pitFloors_;                           // how high the middle of each lies
-    int laid_ = -1;                                // the version of the water that is on the graphics chip; -2: one from a recording
-    const void* laidFrom_ = nullptr;
+    bool surge_ = false;                           // the wave is in the picture, from the game or from a recording
+    int laid_[2]{-1, -1};                                // the version of the water that is on the graphics chip; -2: one from a recording
+    const void* laidFrom_[2]{};
     std::vector<Water::Splash> splashes_;       // to be heard
     float stroke_ = 0;
     const char* region_ = "";                    // where the player is, and how long ago that changed

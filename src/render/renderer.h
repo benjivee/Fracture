@@ -47,7 +47,7 @@ public:
     std::vector<uint8_t> read(const Picture& p) const;    // its colours, three bytes each, from the bottom up
     void load(Picture& into, const uint8_t* colours, int width, int height);
     void drop(Picture& p);
-    void sheet(const std::vector<Vertex>& points, const std::vector<uint8_t>& wet);     // the surface of the moving water, as one vertex for each square
+    void sheet(int which, const std::vector<Vertex>& points, const std::vector<uint8_t>& wet);     // the surface of the moving water, as one vertex for each square
     void pit(int slot, const std::vector<Vertex>& points, const std::vector<uint32_t>& corners);      // the ground of one tile with craters
     void dug(glm::ivec2 at, glm::ivec2 size, const std::vector<uint8_t>& shares);         // where the ground as it was built is gone: a part of dig::kPicture; no list: nowhere
     void page(int width, int height);                      // only the interface, when it covers the whole world

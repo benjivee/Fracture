@@ -24,6 +24,7 @@ public:
     const char* hint(ObjectId id) const;                     // what E does here, or null
     bool isCrane(ObjectId id) const { return id == crane_.button; }
     std::string use(ObjectId id);                            // returns what to tell the player
+    const DrawItem& bay() const { return bay_; }                    // the sea in front of the city, which a tsunami takes the place of
     const std::vector<DrawItem>& paint() const { return paint_; }   // road markings: seen, not felt
     const std::vector<Place>& places() const { return places_; }
     const std::vector<Road>& roads() const { return roads_; }
@@ -85,6 +86,7 @@ private:
     Physics& physics_;
     Destruction& destruction_;
     std::vector<DrawItem> paint_;
+    DrawItem bay_;
     std::vector<Place> places_;
     std::vector<Road> roads_;
     std::vector<Water::Pool> pools_;

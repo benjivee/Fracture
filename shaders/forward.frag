@@ -603,13 +603,14 @@ void main() {
         if (water) {
             // The deeper, the bluer and darker; at the edge the ground shows, and foam washes over it.
             vec2 at = vWorld.xz + vec2(520.0, 640.0);
-            bool known = all(greaterThan(at, vec2(1.0))) && all(lessThan(at, vec2(1535.0, 1023.0))) && vSize.w < 19.5;
-            float depth = vSize.w > 19.5 ? 3.0 : known ? max(0.0, vWorld.y - texture(fieldTex, landUV(vWorld.xz)).x) : 9.0, thick = 1.0 - exp(-depth * 0.55);
+            bool surge = vSize.w > 19.5 && vTint.r > 0.5;                              // the wave: sea outside, mud and foam in the streets
+            bool known = all(greaterThan(at, vec2(1.0))) && all(lessThan(at, vec2(1535.0, 1023.0))) && (vSize.w < 19.5 || surge);
+            float depth = vSize.w > 19.5 && !surge ? 3.0 : known ? max(0.0, vWorld.y - texture(fieldTex, landUV(vWorld.xz)).x) : 9.0, thick = 1.0 - exp(-depth * 0.55);
             vec3 day = skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI;
             body = seaColor(thick) * day;
             edge = 1.0;
             alpha = mix(mix(0.22, 0.97, thick), 1.0, fres);
-            if (known && vWorld.y < -1.0) {
+            if (known && (surge || vWorld.y < -1.0)) {
                 float wash = depth * 2.6 - 0.55 * sin(F.opts.z * 0.7 + 5.0 * texture(noiseTex, vWorld.xz * 0.02).r) + 1.6 * (texture(noiseTex, vWorld.xz * 0.23 + F.opts.z * 0.02).r - 0.5);
                 float foam = smoothstep(1.1, 0.1, wash) * smoothstep(0.36, 0.60, texture(noiseTex, vWorld.xz * 0.9 - F.opts.z * 0.03).r + 0.12);
                 body = mix(body, vec3(0.72, 0.76, 0.78) * day, foam);
@@ -618,9 +619,13 @@ void main() {
             if (vFoam > 0.0) {                                       // fast water is brown with sand, and white where it breaks
                 vec3 day = skyLight(vec3(0, 1, 0)) / PI + F.sunColor.rgb * max(L.y, 0.0) / PI * shadow;
                 vec2 q = vWorld.xz * vec2(0.30, 0.085) - F.opts.z * vec2(0.0, 0.55);                    // streaks, down the canyon
+                if (surge) q = vWorld.xz * vec2(0.105, 0.075) + vec2(0.5 * texture(noiseTex, vWorld.xz * 0.013).r, 0.24 * vWorld.y + 0.45 * F.opts.z);      // patches that roll inland, and down where the water falls
                 float churn = 0.55 * texture(noiseTex, q).r + 0.45 * texture(noiseTex, q * 3.1 + vec2(0.3, 0.1)).r;
                 float white = 0.75 * smoothstep(0.30, 1.0, vFoam) * smoothstep(0.44, 0.74, churn + 0.10 * vFoam);
-                body = mix(mix(body, vec3(0.30, 0.19, 0.11) * day, smoothstep(0.0, 0.25, vFoam)), vec3(0.62, 0.55, 0.47) * day, white);
+                // Out at sea the wave stays the colour of the sea. On land it has picked up the ground.
+                float dirt = surge ? 0.85 * smoothstep(9.0, 4.5, depth) * smoothstep(0.02, 0.12, vFoam) : smoothstep(0.0, 0.25, vFoam);
+                body = mix(mix(body, (surge ? vec3(0.17, 0.15, 0.115) : vec3(0.30, 0.19, 0.11)) * day, dirt), (surge ? vec3(0.70, 0.72, 0.71) : vec3(0.62, 0.55, 0.47)) * day, white);
+                if (surge) alpha = max(alpha, max(white, 0.96 * dirt));
             }
         }
         if (!water) refl = surroundings(R, refl, vWorld, rough);

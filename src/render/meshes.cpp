@@ -221,8 +221,8 @@ MeshData buildMeshes() {
             }
         });
     // The moving water is filled in while the game runs, see Renderer::sheet()
-    b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + sheetCell()), [](auto& v, auto& ix) {
-        const glm::ivec2 n = land::kWater;
+    for (int which : {0, 1}) b.shape(static_cast<MeshId>(static_cast<int>(MeshId::Count) + sheetCell(which)), [which](auto& v, auto& ix) {
+        const glm::ivec2 n = sheetSize(which);
         for (int j = 0; j < n.y; ++j) for (int i = 0; i < n.x; ++i) {
             v.push_back({{static_cast<float>(i), 0, static_cast<float>(j)}, {0, 1, 0}});
             const uint32_t a = static_cast<uint32_t>(j * n.x + i), c = a + static_cast<uint32_t>(n.x);

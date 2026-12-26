@@ -67,7 +67,14 @@ void District::harbour() {
     const float slope = std::atan2(9.0f, 40.0f), run = std::sqrt(9.0f * 9 + 40 * 40);
     fixed("Slipway", {104, -4.5f - 0.5f * std::cos(slope), 174 - 0.5f * std::sin(slope)}, {8, 1, run}, M::Concrete, -1, glm::vec3(0.70f), glm::angleAxis(slope, glm::vec3(1, 0, 0)));
     for (float x : {100.0f, 108.0f}) fixed("Slipway", {x, -4.0f, 178}, {0.5f, 10, 24}, M::Concrete, -1, glm::vec3(0.62f));
-    sea({-900, kQuay - 12}, {1400, 1300}, kSea);
+    // In four pieces, because a tsunami replaces the one in the middle: from the middle of its first squares to that of its last.
+    const glm::vec2 lo = land::kBayLo + land::kBaySquare * 0.5f, hi = land::kBayLo + land::kBaySquare * (glm::vec2(land::kBay) - 0.5f);
+    sea({lo.x, kQuay - 12}, hi, kSea);
+    bay_ = paint_.back();
+    paint_.pop_back();
+    sea({-900, kQuay - 12}, {lo.x, 1300}, kSea);
+    sea({hi.x, kQuay - 12}, {1400, 1300}, kSea);
+    sea({lo.x, hi.y}, {hi.x, 1300}, kSea);
     pools_.push_back({{kWest, 154}, {kEast, 292}, kSea});
     for (int i = 0; i < 22; ++i) {                           // bollards and old tyres along the edge
         const float x = 112 + 10.4f * f(i);

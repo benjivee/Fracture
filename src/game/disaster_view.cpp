@@ -9,6 +9,7 @@ namespace fr {
 void App::startDisaster(Disasters::Kind k) {
     if (work_.active()) { say("No disasters in a challenge"); return; }
     if (k == Disasters::Kind::Flood) { say(slides_->flood()); return; }
+    if (k == Disasters::Kind::Tsunami) { say(slides_->surge()); return; }
     const Grabber::Aim now = aim(1);
     const glm::vec3 me = player_->feet(1);
     glm::vec3 to = me;

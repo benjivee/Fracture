@@ -1,12 +1,17 @@
-# Browser build 0.32.0 test report (2026-12-26)
+# Browser build 0.33.0 test report (2026-12-26)
 
 ## Passed
+- The tsunami, 2 new simulation tests: the sea draws back by 3 m, the wave reaches the quay after 23 seconds and is up to 7 m deep there and in East City, breaks things in both and nothing far away,
+  drains until everything is as dry as before, can come again, be stopped and be swept away by a rebuild. Recordings hold the same wave, also after saving.
+  That found a mistake: in a saved recording the wave never ended. Mended.
+- `disasters.mjs` starts it from the picker with real clicks: sirens, the wave at the quay, its roar, what it breaks, and a calm sea afterwards.
 - The small map in the corner still drew every building as a rectangle, and so did the damage frames of the big map. Both now show the outline worked out from the parts each building was built of,
   152 in all. A new simulation test checks every one, and that Meridian tower has ten corners. `outlines.mjs`, new, reads the colours at the corners of that tower on the small map, whole and damaged.
 - The ground and the tool in hand flickered on a fast Mac with thousands of loose pieces. At most 24,576 things were handed to the graphics chip for one picture, shadows included, and shadows
   far away are renewed only now and then. So with very much in view some pictures went over that limit and left out what came last: large flat ground, tools, hills. The limit is gone.
   New: `flicker.mjs` compares pictures of a world that stands still, with more than that in view. In 0.30.0 559 of 14,400 points jumped, now none. It was not tried on a real Mac.
 - The flood of Red Canyon ended at the edges of the canyon as if at a pane of glass. A new simulation test follows it over the border: the surface has no step there, it gets shallower and ends by itself.
+- 0.33.0: all 119 simulation tests and all 20 browser checks passed, two only when repeated: the wave had more to do than the busy computer managed in the time given, and one picture of a replay came a moment late.
 - 0.32.0: all 117 simulation tests and all 19 browser checks passed.
 - 0.31.0: all 116 simulation tests passed. One needed a change: the crate that a tornado has to lift lay under a fallen wall this time, so now there are four of them (they fly 38 m high).
 - 0.31.0: all 18 browser checks passed, four only when repeated. Crater, storm and recording had failed while everything ran at once on a slow computer. Landing the helicopter failed again, and

@@ -721,13 +721,13 @@ void Renderer::drop(Picture& p) {
     p = {};
 }
 
-void Renderer::sheet(const std::vector<Vertex>& points, const std::vector<uint8_t>& wet) {
-    const MeshRange& r = ranges_[static_cast<size_t>(MeshId::Count) + static_cast<size_t>(sheetCell())];
+void Renderer::sheet(int which, const std::vector<Vertex>& points, const std::vector<uint8_t>& wet) {
+    const MeshRange& r = ranges_[static_cast<size_t>(MeshId::Count) + static_cast<size_t>(sheetCell(which))];
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, vertices_);
     glBufferSubData(GL_ARRAY_BUFFER, static_cast<GLintptr>(r.vertexOffset) * static_cast<GLintptr>(sizeof(Vertex)), static_cast<GLsizeiptr>(points.size() * sizeof(Vertex)), points.data());
     // Only the squares with something in them are drawn. The rest of the list stays empty triangles.
-    const glm::ivec2 n = land::kWater;
+    const glm::ivec2 n = sheetSize(which);
     std::vector<uint32_t> ix;
     ix.reserve(r.indexCount);
     const uint32_t first = static_cast<uint32_t>(r.vertexOffset);

@@ -1,4 +1,4 @@
-FRACTURE 0.32.0 - Maps with the real shape of every building
+FRACTURE 0.33.0 - Tsunami
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -84,6 +84,8 @@ Press Q, Disasters, and click one. They are also on Tab, World, with a slider fo
 - Meteor shower: twelve smaller ones around that spot.
 Stop it, in the same row, ends a disaster early. Holding G rebuilds everything.
 - Break the dam: the lake of Red Canyon runs down on the town. Do it again and the dam is mended first.
+- Tsunami: the sirens of the harbour sound and the sea draws back. After about 20 seconds a wave comes over the breakwater, into Harbor Bay, East City and downtown. It tears at the houses by the sea,
+  carries off containers, boats and cars, and runs off again after a minute and a half. "Stop it" lets the water run off sooner. Watch it from a roof or from a helicopter.
 BETWEEN THE REGIONS
 Trees have leaves that sway in the wind (Tab, World, Wind), and grass grows wherever nothing covers the ground. Look at the shore, too: the water is clear where it is shallow.
 The regions flow into each other. Sand lies on the first roads of the industrial district, and the air changes on the way.

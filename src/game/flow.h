@@ -41,6 +41,8 @@ public:
     glm::vec2 velocity(size_t c) const { const size_t i = c % static_cast<size_t>(w), j = c / static_cast<size_t>(w); return {(u_[c + j] + u_[c + j + 1]) * 0.5f, (v_[c] + v_[c + static_cast<size_t>(w)]) * 0.5f * (i < static_cast<size_t>(w) ? 1.0f : 0.0f)}; }
     glm::vec2 velocity(glm::vec2 p) const { const auto c = find(p); return c ? velocity(*c) : glm::vec2(0); }
     double volume() const;
+    // Sets the speed across the borders of row j towards smaller z, for waves that come in from outside.
+    void drive(int i, int j, float towards) { v(i, j) = towards; }
     void still();                                            // stops everything
     // Depths in tenths of a metre, for the recordings.
     std::vector<uint8_t> pack() const;

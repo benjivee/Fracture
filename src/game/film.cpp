@@ -143,7 +143,7 @@ template <class S> void f(S& s, Recorder::Tick& t, Shared& a) {
             now[i] = static_cast<uint8_t>((old.empty() ? 0 : old[i]) + d);
             ++i;
         }
-        if constexpr (S::reading) t.sheets[k] = std::make_shared<const std::vector<uint8_t>>(std::move(now));
+        if constexpr (S::reading) t.sheets[k] = n ? std::make_shared<const std::vector<uint8_t>>(std::move(now)) : nullptr;         // the wave is over
         a.sheets[k] = t.sheets[k];
     }
     f(s, t.walker); f(s, t.lost); f(s, t.fresh);

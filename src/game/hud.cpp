@@ -56,8 +56,8 @@ const char* pictureOf(VehicleKind k) {
     default: return icon::kCar;
     }
 }
-constexpr const char* kDisasterPictures[] = {icon::kTornado, icon::kActivity, icon::kFlame, icon::kSparkles, icon::kDam};
-constexpr const char* kDisasterWords[] = {"Goes from building to building for a minute", "Shakes everything around you", "One big one, where you look", "Twelve small ones around that spot", "The lake of Red Canyon floods the town"};
+constexpr const char* kDisasterPictures[] = {icon::kTornado, icon::kActivity, icon::kFlame, icon::kSparkles, icon::kDam, icon::kWaves};
+constexpr const char* kDisasterWords[] = {"Goes from building to building for a minute", "Shakes everything around you", "One big one, where you look", "Twelve small ones around that spot", "The lake of Red Canyon floods the town", "Out of the sea, over Harbor Bay and East City"};
 constexpr const char* kWeatherPictures[] = {icon::kSun, icon::kCloud, icon::kCloudRain, icon::kCloudLightning, icon::kCloudFog, icon::kSnowflake};
 } // namespace
 
@@ -317,8 +317,8 @@ void App::disasterButtons(float full) {
         if (i % across) ImGui::SameLine(0, 10);
         if (card(kDisasterPictures[i], Disasters::kNames[i], kDisasterWords[i], {w, 76}, false, {1.0f, 0.42f, 0.30f, 1})) { setMenu(false); startDisaster(static_cast<Disasters::Kind>(i)); }
     }
-    ImGui::BeginDisabled(!disasters_->active());
-    if (button(icon::kX, "Stop it", {full, 0})) { disasters_->stop(); setMenu(false); say("It is dying down"); }
+    ImGui::BeginDisabled(!disasters_->active() && !slides_->surging());
+    if (button(icon::kX, "Stop it", {full, 0})) { disasters_->stop(); slides_->calm(); setMenu(false); say("It is dying down"); }
     ImGui::EndDisabled();
 }
 

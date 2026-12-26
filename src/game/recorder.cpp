@@ -68,6 +68,7 @@ void Recorder::step(const Physics& p, const Destruction& d, const Fire& f, const
             t->walker = w;
             t->vehicles = cars_ = std::make_shared<const std::vector<Garage::Vehicle>>(g.vehicles());
             t->sheets[0] = sheet_;
+            t->sheets[1] = surge_;
             t->lost = lost_;
             tape(t);
         }
@@ -115,6 +116,13 @@ void Recorder::step(const Physics& p, const Destruction& d, const Fire& f, const
             t->own += sheet_->size();
         }
         t->sheets[0] = sheet_;
+        if (!sl->surging()) surge_ = nullptr;
+        else if (surgeVersion_ != sl->bayVersion && (!surge_ || number_ % 3 == 0)) {
+            surgeVersion_ = sl->bayVersion;
+            surge_ = std::make_shared<const std::vector<uint8_t>>(sl->bay.pack());
+            t->own += surge_->size();
+        }
+        t->sheets[1] = surge_;
     }
     t->ropes = p.ropes();
     t->tornado = x.tornado();

@@ -34,6 +34,10 @@ constexpr float kRiver = -204, kDam = -174.5f, kLake = 17, kMouth = -96;        
 constexpr float kSquare = 3;
 constexpr glm::ivec2 kWater{160, 164};
 constexpr int kCanyonWide = 80;
+// The bay and the shore behind it, where a tsunami runs in from the south: squares of 4 metres.
+constexpr float kBaySquare = 4;
+constexpr glm::vec2 kBayLo{-84, -92};
+constexpr glm::ivec2 kBay{206, 123};
 // The wall between the canyon and the sea has a mouth for the river, half as wide as `kMouthHalf` tells, and arches for the floods.
 constexpr float kWallZ = 150.6f, kMouthHalf = 12, kArchHalf = 6;
 constexpr float kArches[] = {-300, -276, -252, -228, -180, -156, -132, -108};

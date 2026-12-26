@@ -6,12 +6,13 @@ namespace fr {
 namespace {
 constexpr float dt = Physics::kStep;
 constexpr int kDamRow = static_cast<int>((land::kDam - land::kCanyonLo.y) / land::kSquare);        // the row of squares it stands in
-constexpr float kBrook = -1.2f, kSea = -1.6f;                // how high the river and the sea stand
+constexpr float kBrook = -1.2f;                              // how high the river stands
 constexpr int kPlenty = 2200;                                // with so much falling already, no more is torn down
 }
 
 Slides::Slides(Physics& p, Destruction& d)
-    : lake(land::kCanyonLo, land::kSquare, land::kWater.x, land::kWater.y, {.drag = 0.0011f}), physics_(p), destruction_(d) {
+    : lake(land::kCanyonLo, land::kSquare, land::kWater.x, land::kWater.y, {.drag = 0.0011f}), bay(land::kBayLo, land::kBaySquare, land::kBay.x, land::kBay.y, {.drag = 0.0009f}), physics_(p), destruction_(d) {
+    shore();
     drain_.resize(lake.bed.size());
     for (int j = 0; j < lake.h; ++j) for (int i = 0; i < lake.w; ++i) {
         const size_t c = lake.cell(i, j);
@@ -47,6 +48,11 @@ void Slides::reset(int dam) {
     tick_ = still_ = blow_ = 0;
     broken_ = false;
     nearLake_.clear();
+    age_ = -1;
+    nearBay_.clear();
+    std::fill(bay.deep.begin(), bay.deep.end(), 0.0f);
+    bay.still();
+    ++bayVersion;
     std::fill(lake.deep.begin(), lake.deep.end(), 0.0f);
     lake.still();
     fill();
@@ -111,6 +117,7 @@ std::string Slides::flood() {
 float Slides::shaking(glm::vec3 at) const {
     float s = 0;
     if (const Flow* f = &lake; f->awake && f->speed > 4) if (const auto m = loudest(*f)) s = std::max(s, std::clamp(1.1f - glm::distance(at, *m) / 130, 0.0f, 1.0f) * std::min(0.45f, f->speed * 0.02f));
+    if (age_ > kComes) if (const auto m = roaring(at)) s = std::max(s, 0.5f * std::clamp(1.15f - glm::distance(at, *m) / 110, 0.0f, 1.0f));
     return s;
 }
 
@@ -154,7 +161,7 @@ void Slides::press(Flow& f, std::vector<ObjectId>& near) {
         if (o && o->desc.dynamic && !bi.IsActive(o->body) && Water::carries(f, *o, glm::length(f.velocity(glm::vec2(o->curr.pos.x, o->curr.pos.z))))) bi.ActivateBody(o->body);
     }
     if (physics_.movingCount() > kPlenty) return;
-    for (int n = 0; n < 9; ++n) {
+    for (int n = &f == &bay ? 26 : 9; n > 0; --n) {              // the wave comes in on a front of half a mile
         const ObjectId i = near[rng_() % near.size()];
         const Object* o = physics_.get(i);
         if (!o || !destruction_.isStanding(i)) continue;
@@ -177,6 +184,7 @@ void Slides::press(Flow& f, std::vector<ObjectId>& near) {
 
 void Slides::step() {
     ++tick_;
+    if (age_ >= 0) sea();
     if (blow_ > 0 && --blow_ == 0) {                         // charges at the foot and halfway up of the dam
         for (float x : {-9.0f, 0.0f, 9.0f}) destruction_.explode({land::kRiver + x, 4.2f, land::kDam + 3.4f}, 15);
         for (float x : {-3.0f, 3.0f}) destruction_.explode({land::kRiver + x, 12, land::kDam + 2.6f}, 13);
