@@ -45,6 +45,8 @@ struct Noise { enum Kind { Break, Knock, Bend } kind; glm::vec3 at; MaterialId m
 class Destruction {
 public:
     static constexpr int kSolveWork = 2500;             // block sums a step, about 2 ms on a slow machine
+    static constexpr float kLarger = 45;                // how much larger than life a building in trouble leans and sags
+    static constexpr float kWave = 190;                 // metres a second: a little slower than sound, so one can see it run
     int maxDebris = 350;                                // loose pieces kept, a graphics setting
     explicit Destruction(Physics& p) : physics_(p) {}
     const Physics& physics() const { return physics_; }
@@ -120,6 +122,13 @@ public:
         float worst = 0;                                // load of the hardest working part
         glm::vec2 sway{0};                              // sideways push, in shares of the weight
         int hold = 0;                                   // steps during which repair props keep it from giving way
+        int groan = 0;                                  // steps until what is overloaded gives way: first it bends, and one can see and hear it
+        bool warned = false;                            // it has groaned: nothing waits any more until it holds again
+        int failing = 0;                                // and until this step, however well it seems to hold
+        struct Doomed { int joint; ObjectId a, b; };    // a joint between two objects, or -1 and an object
+        std::vector<Doomed> doomed;                     // what lets go when the groaning is over
+        float high = 0;                                 // of its tallest part
+        bool leaning = false;                           // some of its parts are still on their way to where the load pushes them
         bool changed = false, balanced = true;
         Frame frame;
         std::vector<int> frameParts, frameJoints;
@@ -145,6 +154,10 @@ private:
         float extra = 0;                                // weight of rubble lying on it, newtons
         float use = 0;
         int site = 0, plan = -1;                        // the building, and the original part it is or was cut from
+        // How far the load has pushed it, drawn larger than life: see lean().
+        Transform rest;                                 // where it stands without that
+        glm::vec3 shift{0}, turn{0}, shiftTo{0}, turnTo{0}, shift0{0}, turn0{0};     // now, where it is going, and what counts as nothing: how the whole building settled
+        bool known = false, leans = false;              // the last two are set; it is not at rest
     };
     struct Joint {
         int a = -1, b = -1;
@@ -187,6 +200,7 @@ private:
     void shatter(ObjectId id, glm::vec3 at, float radius, glm::vec3 dir, float push);
     std::vector<Piece> cutUp(const Object& o, uint32_t seed) const;
     void bend(ObjectId id, float energy, glm::vec3 dir);
+    void sag(ObjectId id, float angle);
     void regroup(const std::vector<Physics::Group>& groups);
     std::vector<std::vector<ObjectId>> connected(const std::vector<ObjectId>& ids) const;
     void impacts();
@@ -196,8 +210,15 @@ private:
     void rubble();
     void loads();
     bool judge(Site& s, bool breakThings);
+    void giveWay(Site& s);                              // breaks what is doomed
     void buildFrame(Site& s, int index);
     void hinges();
+    void lean(Site& s);                                 // after a solve: where its parts go
+    void leaning();                                     // moves them there
+    void straighten(int site);
+    void snap();                                        // tall pieces break in two while they fall
+    void waves();                                       // blast waves on their way out
+    const Transform& place(const Part& k) const { return k.leans ? k.rest : physics_.objects()[k.object].curr; }
     void tidy();
     void topple();                                      // big pieces that landed upright do not stay up
     void blasts();
@@ -224,6 +245,8 @@ private:
     std::vector<Puff> puffs_;
     std::vector<Noise> noises_;
     std::vector<Blast> blastsDone_;
+    struct Front { glm::vec3 at; float size, r; std::vector<std::pair<float, ObjectId>> met; size_t next; };      // met: panes and loose things, nearest first
+    std::vector<Front> fronts_;
     std::vector<glm::vec3> nuclear_;
     std::mt19937 rng_{7};
     bool dirty_ = false;

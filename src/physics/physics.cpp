@@ -567,6 +567,15 @@ void Physics::move(ObjectId id, glm::vec3 to) {
     bodies().ActivateBodiesInAABox(bodies().GetTransformedShape(o->body).GetWorldSpaceBounds(), {}, {});
 }
 
+void Physics::pose(ObjectId id, const Transform& to) {
+    Object* o = get(id);
+    if (!o || o->shared || o->desc.dynamic) return;
+    o->curr = to;
+    spots_[id].pos = to.pos;
+    movers_.push_back(id);
+    bodies().SetPositionAndRotation(o->body, toJolt(to.pos), toJolt(to.rot), EActivation::DontActivate);
+}
+
 void Physics::setBelt(ObjectId id, glm::vec3 speed) {
     Object* o = get(id);
     if (!o) return;

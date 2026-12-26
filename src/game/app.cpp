@@ -1043,6 +1043,19 @@ void App::scene(const std::string& full) {
             break;
         }
     }
+    // "fall 90 6 40 0.5 Parking garage": a second and a half after two charges of 6 kg at its foot, from 40 m away.
+    if (int after, at = 0; std::sscanf(name.c_str(), "fall %d %*f %*f %*f %n", &after, &at) == 1 && at > 0) {
+        float kg = 0, far = 0, yaw = 0;
+        std::sscanf(name.c_str(), "fall %*d %f %f %f", &kg, &far, &yaw);
+        for (const auto& t : destruction_->sites()) {
+            if (t.name != name.substr(static_cast<size_t>(at))) continue;
+            const glm::vec3 foot{t.centre.x, 1.0f, t.centre.z}, from = foot + far * glm::vec3(std::sin(yaw), 0, std::cos(yaw));
+            stand({from.x, 0.2f, from.z}, yaw, std::atan2(t.centre.y * 0.8f, far));
+            for (glm::vec2 k : {glm::vec2(-7, -7), glm::vec2(-2, -7)}) destruction_->explode(foot + glm::vec3(k.x, 0, k.y), kg);
+            skip(after);
+            break;
+        }
+    }
     if (name == "lean") {                                                 // the front columns are gone
         stand({1, 0.05f, 6.0f}, 2.12f, 0.12f);
         for (int k = 0; k < 3; ++k) destruction_->remove(district_->office.columns[0][2][k]);

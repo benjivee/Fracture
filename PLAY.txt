@@ -1,4 +1,4 @@
-FRACTURE 0.38.0 - A stealth bomber, pipe bombs, and your own keys
+FRACTURE 0.39.0 - Physics: buildings, blasts, planes and cars
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -18,6 +18,12 @@ Towards the east the sand turns into dry grass (Dust Hills) and then into green 
 WHAT BREAKS
 Everything that stands on the ground: every wall, fence, hedge, bush, tree, boulder, machine and building, also the big factory halls and the two tall chimneys behind the industrial district.
 Only the land itself stays: hills and cliffs, the ground (it gets craters), the quays and piers of the harbour, and the mountain round the secret base.
+
+HOW IT BREAKS
+- A building that loses too much does not vanish at once. It creaks, dust runs out of its joints, floors sag and it leans, then it comes down piece by piece. Steel bends before it tears, brick and glass burst.
+- Falling pieces as big as a house break in the air and on landing. Rubble has its real weight and can take the next floor with it.
+- A blast wave runs on beyond the fire. You see it as a ring of dust. Windows far away burst when it arrives, a moment later than the bang, and loose things are pushed over.
+- Hold G to rebuild: everything stands straight again.
 
 THE EDGE OF THE MAP
 There is no wall. Hills, woods, desert and the open sea go on. After about 100 metres out there your steps get shorter and you turn round. Planes and helicopters turn by themselves.
@@ -51,8 +57,9 @@ At the back a blast door opens to a tunnel, and that goes down to the bunker wit
 Outside are the runway ("Base runway" on the map), more planes and trucks under camouflage nets, helicopters, a wrecking crane, a control tower and barracks. Gates, nets, doors, boulders and buildings can be destroyed. The mountain itself is land and stays.
 Look at a plane, a helicopter, a tank or the crane and press E to get in. Q also has the tank, the helicopter and the crane, anywhere.
 Planes
-- W faster, S slower. Hold W along the runway, look up a little when it is fast enough, and it takes off.
-- It flies where you look. A and D turn too, Space goes up, Shift goes down.
+- W gives the engines more power, S takes it away. Hold W along the runway, look up a little when it is fast enough, and it takes off. The heavy ones need more runway than the fighter jet.
+- It flies where you look: it leans over and comes round. A and D turn too, Space goes up, Shift goes down. Tight turns and steep climbs cost speed, going down gives it back.
+- The wings need speed. Too slow and too steep, and it shakes and falls: point the nose down, hold W, and it catches itself. "Power" shows what the engines do. Close to the ground they help you, so landing stays easy.
 - Bomber and B-2: Click drops a nuclear bomb. Fighter jet: Click fires rockets, R drops the bomb. The ring on the ground shows where it will land. Be high up and keep going! The next one is ready a while later.
 - To land: slow down with S, come in low over the runway and hold S. Flying into a building wrecks both. Far outside the map a plane turns back by itself.
 Helicopter: Space up, Shift down, W A S D along, it turns to where you look. Click fires rockets.

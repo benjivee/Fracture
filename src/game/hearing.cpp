@@ -121,7 +121,7 @@ void App::hear(float dt) {
     // Driving: a car changes gear, a heavy engine turns slowly and does not.
     else {
         const Garage::Vehicle& d = *garage_->driven();
-        const float fast = std::abs(garage_->speed(d)), share = fast / d.model->topSpeed, gas = std::abs(garage_->input.gas);
+        const float fast = std::abs(garage_->speed(d)), share = fast / d.model->topSpeed, gas = d.cruise > 0 ? d.throttle : std::abs(garage_->input.gas);
         const bool light = d.model == &vehicleModel(VehicleKind::Racer) || d.model == &vehicleModel(VehicleKind::Car) || d.model == &vehicleModel(VehicleKind::PoliceCar);
         const float gears = std::min(share, 1.4f) * 4, gear = std::min(std::floor(gears), 4.0f);
         const float turns = light ? 0.62f + 0.55f * (gears - gear) + 0.17f * gear : 0.70f + 0.62f * std::min(share, 1.4f);

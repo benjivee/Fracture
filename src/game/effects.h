@@ -7,7 +7,7 @@
 namespace fr {
 class Effects {
 public:
-    int maxDust = 90, maxFlames = 180, maxCrumbs = 220;
+    int maxDust = 260, maxFlames = 180, maxCrumbs = 220;
     std::vector<Cue>* log = nullptr;                         // everything asked for is noted here, for the replays
     void repeat(const Cue& c);
     void add(const Puff& p);

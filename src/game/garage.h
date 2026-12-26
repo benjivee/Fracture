@@ -56,7 +56,9 @@ public:
         bool boosting = false, grounded = false, flooded = false;
         float aim = 0, rise = 0;                             // of what turns on top, against the vehicle, radians
         float rotor = 0, power = 0;                          // where the rotor stands, and how fast it or the engine runs, 0 to 1
-        float bank = 0, cruise = 0;                          // a plane: how it leans, and the speed it keeps
+        float bank = 0, cruise = 0;                          // a plane: how it leans, and how fast it flies; 0 on the ground
+        float throttle = 0, pull = 1;                        // of its engines, 0 to 1, and how many times its own weight the wings carry
+        bool stalling = false, sliding = false;              // too slow for its wings; tyres that have let go
         glm::vec3 going{0};                                  // the speed it was given in the last step
         int stunned = 0;                                     // steps it tumbles after flying into something
         ObjectId ball = kNoObject;
@@ -100,6 +102,7 @@ private:
     void drive(Vehicle& v, bool on);
     void hover(Vehicle& v, bool on);
     void glide(Vehicle& v, bool on);
+    static float stallSpeed(const VehicleModel& m) { return m.lift * 0.82f; }
     void swing(Vehicle& v, bool on);
     bool crash(Vehicle& v);
     void turnTo(Vehicle& v, glm::quat want, float quick);

@@ -57,6 +57,7 @@ void Destruction::clear() {
     parts_.clear(); freeParts_.clear(); joints_.clear(); freeJoints_.clear(); partOf_.clear();
     torn_.clear(); debris_.clear(); resting_.clear(); puffs_.clear(); squashed_.clear(); noises_.clear();
     nuclear_.clear();
+    fronts_.clear();
     sites_.assign(1, {}); plans_.clear(); planJoints_.clear(); fuses_.clear();
     turn_ = 0;
     rng_.seed(7);
@@ -347,6 +348,8 @@ void Destruction::clearLeftovers(int s) {
 
 bool Destruction::repair(int s, glm::vec3 at, float reach) {
     if (s < 0) return false;
+    straighten(s);
+    sites_[size_t(s)].warned = false;
     sites_[size_t(s)].hold = 45;
     // Parts were planned from the ground up, so the lowest number that something can hold comes first.
     int pick = -1, joint = -1;
@@ -424,20 +427,20 @@ void Destruction::buildFrame(Site& site, int index) {
         if (!o) continue;
         node[p] = static_cast<int>(frame_.nodes.size());
         frameParts_.push_back(static_cast<int>(p));
-        frame_.nodes.push_back({glm::dvec3(o->curr.pos), k.anchored ? glm::dvec3(0) : glm::dvec3(o->mass * g * site.sway.x, -(o->mass * g + k.extra), o->mass * g * site.sway.y), k.anchored});
+        frame_.nodes.push_back({glm::dvec3(place(k).pos), k.anchored ? glm::dvec3(0) : glm::dvec3(o->mass * g * site.sway.x, -(o->mass * g + k.extra), o->mass * g * site.sway.y), k.anchored});
     }
     for (size_t i = 0; i < joints_.size(); ++i) {
         const Joint& j = joints_[i];
         if (!j.alive || node[size_t(j.a)] < 0 || node[size_t(j.b)] < 0) continue;
-        const Object &a = *physics_.get(parts_[size_t(j.a)].object), &b = *physics_.get(parts_[size_t(j.b)].object);
+        const Transform &a = place(parts_[size_t(j.a)]), &b = place(parts_[size_t(j.b)]);
         FrameJoint f;
         f.a = node[size_t(j.a)];
         f.b = node[size_t(j.b)];
-        f.at = glm::dvec3(a.curr.pos + a.curr.rot * j.at);
-        f.n = glm::dvec3(a.curr.rot * j.n);
-        f.u = glm::dvec3(a.curr.rot * j.u);
+        f.at = glm::dvec3(a.pos + a.rot * j.at);
+        f.n = glm::dvec3(a.rot * j.n);
+        f.u = glm::dvec3(a.rot * j.u);
         f.v = glm::cross(f.n, f.u);
-        const double reach = std::max(0.25, std::abs(glm::dot(f.at - glm::dvec3(a.curr.pos), f.n)) + std::abs(glm::dot(f.at - glm::dvec3(b.curr.pos), f.n)));
+        const double reach = std::max(0.25, std::abs(glm::dot(f.at - glm::dvec3(a.pos), f.n)) + std::abs(glm::dot(f.at - glm::dvec3(b.pos), f.n)));
         const double area = j.w * j.h, k = j.modulus * 1e9 * j.g.stiff * area / reach;
         f.pull = k;
         f.slide = 0.4 * k;
@@ -484,6 +487,7 @@ bool Destruction::judge(Site& site, bool breakThings) {
         const Object& o = *physics_.get(k.object);
         if (k.anchored || o.desc.shape != ShapeKind::Box) continue;
         const Strength& st = strength(o.desc.mat);
+        const Transform& home = place(k);
         const glm::vec3 s = o.desc.size;
         const int L = longest(s);
         // Bending across the middle: add up everything that acts on one half.
@@ -492,11 +496,11 @@ bool Destruction::judge(Site& site, bool breakThings) {
             if (s[axis] < 3 * s[t]) continue;
             glm::vec3 e(0);
             e[axis] = 1;
-            const glm::dvec3 dir(o.curr.rot * e);
+            const glm::dvec3 dir(home.rot * e);
             glm::dvec3 m = glm::cross(dir * (0.25 * s[axis]), glm::dvec3(0, -0.5 * (o.mass * gravity_ + k.extra), 0));
             for (int fi : frame_.links(n)) {
                 const FrameJoint& f = frame_.joints[size_t(fi)];
-                const glm::dvec3 r = f.at - glm::dvec3(o.curr.pos);
+                const glm::dvec3 r = f.at - glm::dvec3(home.pos);
                 if (glm::dot(r, dir) <= 0.02) continue;
                 const double sign = f.b == static_cast<int>(n) ? -1 : 1;
                 m += sign * (glm::cross(r, f.n * f.force.x + f.u * f.force.y + f.v * f.force.z) + f.n * f.moment.x + f.u * f.moment.y + f.v * f.moment.z);
@@ -505,8 +509,8 @@ bool Destruction::judge(Site& site, bool breakThings) {
             // Bending the thin way and bending the deep way each meet their own resistance.
             glm::vec3 et(0), ew(0);
             et[t] = ew[w] = 1;
-            const double full = o.desc.fill * (o.desc.profile ? 2.0 : 1.0) * st.bending * 1e6 * s[t] * s[w] / 6;
-            const float use = static_cast<float>((std::abs(glm::dot(m, glm::dvec3(o.curr.rot * ew))) / s[t] + std::abs(glm::dot(m, glm::dvec3(o.curr.rot * et))) / s[w]) / full);
+            const double full = o.desc.fill * std::max(0.4, 1 - 1.5 * static_cast<double>(glm::length(o.desc.bend))) * (o.desc.profile ? 2.0 : 1.0) * st.bending * 1e6 * s[t] * s[w] / 6;
+            const float use = static_cast<float>((std::abs(glm::dot(m, glm::dvec3(home.rot * ew))) / s[t] + std::abs(glm::dot(m, glm::dvec3(home.rot * et))) / s[w]) / full);
             worst_ = std::max(worst_, use);
             parts_[size_t(frameParts_[n])].use = std::max(k.use, use);
             if (use > 1) bad.push_back({use, k.object, o.curr.pos, false});
@@ -514,14 +518,14 @@ bool Destruction::judge(Site& site, bool breakThings) {
         // Buckling: a slender column gives way sideways long before it is crushed.
         glm::vec3 e(0);
         e[L] = 1;
-        const glm::vec3 up = o.curr.rot * e;
+        const glm::vec3 up = home.rot * e;
         if (std::abs(up.y) > 0.8f && s[L] > 5 * std::min(s[(L + 1) % 3], s[(L + 2) % 3])) {
             double push = 0;
             bool braced = false;
             for (int fi : frame_.links(n)) {
                 const FrameJoint& f = frame_.joints[size_t(fi)];
                 const bool isA = f.a == static_cast<int>(n);
-                const double y = f.at.y - o.curr.pos.y;
+                const double y = f.at.y - home.pos.y;
                 if (y < 0.3 * s[L]) continue;
                 const int other = parts_[size_t(frameParts_[size_t(isA ? f.b : f.a)])].object == kNoObject ? -1 : (isA ? f.b : f.a);
                 if (other >= 0) {
@@ -538,24 +542,70 @@ bool Destruction::judge(Site& site, bool breakThings) {
             if (use > 1) bad.push_back({use, k.object, o.curr.pos, true});
         }
     }
-    if (!breakThings || (over.empty() && bad.empty())) return false;
+    if (!breakThings) return false;
+    if (over.empty() && bad.empty()) { if (tick_ > site.failing) site.warned = false; return false; }
+    // Nothing big snaps without a warning. It groans, dust trickles out of the joints, and it leans and sags until it lets go.
+    if (!site.small && site.high > 2.5f && !site.warned && site.sway == glm::vec2(0)) {      // not while an earthquake shakes it
+        const float use = std::max(over.empty() ? 0 : std::max_element(over.begin(), over.end())->first, bad.empty() ? 0 : std::max_element(bad.begin(), bad.end(), [](auto& x, auto& y) { return x.use < y.use; })->use);
+        site.groan = static_cast<int>(std::clamp(26.0f + 1.1f * site.high, 26.0f, 90.0f) / std::clamp(use, 1.0f, 3.0f));
+        site.warned = true;
+        // What is hopelessly overloaded lets go in any case, also when a window falls out meanwhile and everything has to be worked out anew.
+        site.doomed.clear();
+        for (auto& [u, j] : over) if (u > 3) site.doomed.push_back({j, parts_[size_t(joints_[size_t(j)].a)].object, parts_[size_t(joints_[size_t(j)].b)].object});
+        for (const Bad& b : bad) if (b.use > 3) site.doomed.push_back({-1, b.id, kNoObject});
+        for (size_t i = 0; i < over.size() && i < 14; ++i) {
+            const Joint& j = joints_[size_t(over[i * over.size() / std::min<size_t>(14, over.size())].second)];
+            const Object& a = *physics_.get(parts_[size_t(j.a)].object);
+            const glm::vec3 at = a.curr.pos + a.curr.rot * j.at;
+            puff(at, {0, -0.4f, 0}, 0.3f, 4, a.desc.mat == MaterialId::Steel || a.desc.mat == MaterialId::Glass ? MaterialId::Concrete : a.desc.mat);
+            if (i < 3) noise(Noise::Bend, at, MaterialId::Steel, 60000);
+        }
+        return false;
+    }
+    site.failing = tick_ + 150;
     std::sort(over.begin(), over.end(), [](auto& x, auto& y) { return x.first != y.first ? x.first > y.first : x.second < y.second; });
     std::sort(bad.begin(), bad.end(), [](auto& x, auto& y) { return x.use != y.use ? x.use > y.use : x.id < y.id; });
     const float top = std::max(over.empty() ? 0 : over[0].first, bad.empty() ? 0 : bad[0].use);
     // Worst first, together with any that are nearly as bad. The rest get another chance once the load has moved.
     int count = 0;
     for (auto& [use, j] : over) if (use > 3 || (use >= 0.7f * top && count++ < 12)) breakJoint(j, true);
-    if (!bad.empty() && bad[0].use >= 0.8f * top) {
-        const Bad b = bad[0];
-        const Object& o = *physics_.get(b.id);
-        if (strength(o.desc.mat).breaks == Breaks::Bends) {
+    count = 0;
+    for (const Bad& b : bad) {
+        if (b.use < 0.8f * top && b.use < 3) break;
+        const Object* o = physics_.get(b.id);
+        if (!o) continue;
+        const bool steel = strength(o->desc.mat).breaks == Breaks::Bends;
+        if (count == 0 && steel && isBar(*o) && !site.small && b.use < 2.5f && glm::length(o->desc.bend) < 0.30f) {
+            sag(b.id, 0.13f);                                // steel gives slowly: it hangs through further and further before it lets go
+            site.groan = 9;
+            return false;
+        }
+        if (steel) {
             bend(b.id, 40000, {0, -1, 0});
             std::vector<int> js = parts_[size_t(partOf(b.id))].joints;
-            for (int j : js) if (physics_.get(b.id)) breakJoint(j, true);
+            for (int k : js) if (physics_.get(b.id)) breakJoint(k, true);
         } else shatter(b.id, b.at, 0.3f, {0, -1, 0}, 0);
+        if (++count >= (b.use < 3 ? 1 : top < 8 ? 6 : 60)) break;           // hopelessly overloaded: many at once
     }
     site.changed = true;
     return true;
+}
+
+void Destruction::giveWay(Site& s) {
+    int shattered = 0;
+    const std::vector<Site::Doomed> list = std::move(s.doomed);
+    for (const Site::Doomed& d : list) {
+        if (d.joint >= 0) {
+            const Joint& j = joints_[size_t(d.joint)];
+            if (j.alive && parts_[size_t(j.a)].object == d.a && parts_[size_t(j.b)].object == d.b) breakJoint(d.joint, true);
+        } else if (const Object* o = physics_.get(d.a); o && isStanding(d.a) && ++shattered < 60) {
+            if (strength(o->desc.mat).breaks == Breaks::Bends) {
+                bend(d.a, 40000, {0, -1, 0});
+                for (std::vector<int> js = partOf(d.a) < 0 ? std::vector<int>{} : parts_[size_t(partOf(d.a))].joints; int j : js) breakJoint(j, true);
+            } else shatter(d.a, o->curr.pos, 0.3f, {0, -1, 0}, 0);
+        }
+    }
+    s.failing = tick_ + 150;
 }
 
 void Destruction::settle() {
@@ -568,6 +618,8 @@ void Destruction::settle() {
         buildFrame(s, static_cast<int>(i));
         s.balanced = s.frame.solve();
         judge(s, false);
+        for (Part& k : parts_) if (k.site == static_cast<int>(i)) k.known = false;
+        lean(s);
     }
 }
 
@@ -585,6 +637,15 @@ void Destruction::still() {
 void Destruction::loads() {
     if (gravity_ != physics_.settings().gravity) { gravity_ = physics_.settings().gravity; for (Site& s : sites_) s.changed = true; }
     for (Site& s : sites_) if (s.hold > 0 && --s.hold == 0) s.changed = true;
+    for (Site& s : sites_) {
+        if (s.groan <= 0 || --s.groan > 0) continue;
+        if (s.hold == 0 && !s.changed && s.balanced && !s.frame.nodes.empty()) judge(s, true);        // nothing new since it was worked out: it lets go now
+        else {
+            s.changed = true;
+            if (s.hold == 0 && !s.doomed.empty()) giveWay(s);
+        }
+        s.doomed.clear();
+    }
     for (size_t n = 0; n < sites_.size(); ++n) {
         const size_t i = (turn_ + n) % sites_.size();
         Site& s = sites_[i];
@@ -595,10 +656,13 @@ void Destruction::loads() {
         }
         if (s.balanced) continue;
         turn_ = i;                                           // carry on with this one next time
-        if (!s.frame.nodes.empty() && !s.frame.solve(kSolveWork)) return;
+        if (!s.frame.nodes.empty() && !s.frame.solve(s.frame.nodes.size() > 900 ? kSolveWork * 5 / 2 : kSolveWork)) return;
         s.balanced = true;
         turn_ = i + 1;
-        if (!s.frame.nodes.empty()) judge(s, s.hold == 0);
+        if (!s.frame.nodes.empty()) {
+            if (s.hold == 0) lean(s);
+            judge(s, s.hold == 0 && s.groan == 0);
+        }
         return;
     }
 }
@@ -1034,6 +1098,14 @@ void Destruction::bend(ObjectId id, float energy, glm::vec3 dir) {
     regroup({{all, o->desc.dynamic}});
 }
 
+void Destruction::sag(ObjectId id, float angle) {
+    const Object& o = *physics_.get(id);
+    const glm::vec3 s = o.desc.size;
+    const int L = longest(s), u = (L + 1) % 3, v = (L + 2) % 3;
+    const float moment = 250e6f * s[u] * s[v] * std::min(s[u], s[v]) * 0.25f * std::max(0.2f, o.desc.fill);
+    bend(id, (angle + 0.02f) * moment / std::max(energyScale, 0.01f), {0, -1, 0});
+}
+
 // Knocks joints loose around a blow. Nearby joints go first, until the energy is used up.
 void Destruction::shock(ObjectId id, glm::vec3 at, float energy) {
     const int start = partOf(id);
@@ -1144,6 +1216,23 @@ void Destruction::explode(glm::vec3 at, float kg, bool fuel, float dig) {
         take(id, energy, nearestOn(*o, at), safeDir(o->curr.pos - at), std::min(14.0f, 13.0f * size / (1 + 0.6f * d * d)));
     }
     puffs_.push_back({at, {0, 1.5f, 0}, 1.6f * size, 40, MaterialId::Concrete, true});
+    // The wave runs on: panes far away burst when it gets there, and loose things are knocked about.
+    if (fronts_.size() < 12) {
+        Front w{at, size, 0, {}, 0};
+        const float wide = std::min(150.0f, 24.0f * size);
+        const auto& spots = physics_.spots();
+        for (ObjectId i = 0; i < physics_.objects().size(); ++i) {
+            const glm::vec3 to = spots[i].pos - at;
+            const float d2 = glm::dot(to, to);
+            if (d2 > wide * wide || spots[i].reach > 9) continue;
+            const Object& o = physics_.objects()[i];
+            if (!o.alive || o.desc.armour > 0) continue;
+            const float d = std::sqrt(d2);
+            if (o.desc.mat == MaterialId::Glass ? o.desc.dynamic || o.desc.structural : o.desc.dynamic && !o.shared && d > reach && d < 17 * size && o.mass < 400) w.met.push_back({d, i});
+        }
+        std::sort(w.met.begin(), w.met.end());
+        fronts_.push_back(std::move(w));
+    }
     if (blastsDone_.size() < 32) blastsDone_.push_back({at, kg, fuel, dig});
     release();
     splitBodies();
@@ -1277,12 +1366,14 @@ void Destruction::remove(ObjectId id) {
 
 // ---------------------------------------------------------------- every step
 
+static bool powders(MaterialId m) { return m == MaterialId::Concrete || m == MaterialId::Brick || m == MaterialId::Stone; }
+
 void Destruction::impacts() {
     const std::vector<Impact> list = physics_.takeImpacts();
     // One blow can touch many parts of two bodies at once. Count its energy once.
     std::map<std::pair<uint32_t, uint32_t>, std::vector<const Impact*>> blows;
     for (const Impact& i : list) if (i.a != kNoObject && i.b != kNoObject) blows[{i.bodyA.GetIndexAndSequenceNumber(), i.bodyB.GetIndexAndSequenceNumber()}].push_back(&i);
-    int breaks = 0;
+    int breaks = 0, clouds = 0;
     for (auto& [key, hits] : blows) {
         const Impact* top = hits[0];
         for (const Impact* h : hits) if (h->mass * h->speed * h->speed > top->mass * top->speed * top->speed) top = h;
@@ -1293,6 +1384,13 @@ void Destruction::impacts() {
         const bool breakA = A->desc.dynamic || A->desc.structural, breakB = B->desc.dynamic || B->desc.structural;
         if (breakA) noise(Noise::Knock, top->point, A->desc.mat, energy);
         if (breakB) noise(Noise::Knock, top->point, B->desc.mat, energy);
+        // Tonnes of concrete that come down send up a cloud, and it rolls outward.
+        if (energy > 12000 && clouds < 4 && (powders(A->desc.mat) || powders(B->desc.mat))) {
+            ++clouds;
+            const float size = std::clamp(1.9f * std::cbrt(energy * 2e-5f), 1.8f, 5.5f), a = 6.2831853f * random();
+            const MaterialId m = powders(A->desc.mat) ? A->desc.mat : B->desc.mat;
+            puff(top->point, {std::cos(a) * 1.8f * size, 0.5f * size, std::sin(a) * 1.8f * size}, size, 15, m);
+        }
         const float share = breakA && breakB ? 0.5f : 0.8f;
         const bool many[2] = {A->shared, B->shared};
         float used = 0;
@@ -1433,7 +1531,7 @@ void Destruction::topple() {
     for (ObjectId id : first) {
         const Object& o = *physics_.get(id);
         const std::vector<ObjectId> all = physics_.bodyMembers(id);
-        if (all.size() < 25 || bi.GetLinearVelocity(o.body).Length() > (all.size() > 250 ? 1.5f : 0.5f) || bi.GetAngularVelocity(o.body).Length() > 0.15f) continue;
+        if (all.size() < 25 || bi.GetLinearVelocity(o.body).Length() > (all.size() > 60 ? 1.5f : 0.5f) || bi.GetAngularVelocity(o.body).Length() > 0.15f) continue;
         if (std::any_of(all.begin(), all.end(), [&](ObjectId m) { return physics_.objects()[m].desc.armour > 0; })) continue;     // a plane stands on its wheels
         float lo = 1e9f, hi = -1e9f;
         glm::vec2 a(1e9f), b(-1e9f);
@@ -1450,7 +1548,7 @@ void Destruction::topple() {
         if (hi - lo < 4) continue;
         const uint32_t key = o.body.GetIndexAndSequenceNumber();
         const auto seen = upright_.find(key);
-        if ((now[key] = (seen == upright_.end() ? 0 : seen->second) + 1) < 3) continue;
+        if ((now[key] = (seen == upright_.end() ? 0 : seen->second) + 1) < (all.size() > 60 ? 2 : 3)) continue;
         now[key] = 0;
         std::vector<ObjectId> feet;
         glm::vec3 mid(0);
@@ -1499,6 +1597,178 @@ void Destruction::topple() {
         bi.SetLinearAndAngularVelocity(o->body, toJolt(glm::cross(t.spin, toGlm(bi.GetCenterOfMassPosition(o->body)) - t.pivot)), toJolt(t.spin));
     }
 }
+
+// ---------------------------------------------------------------- giving way
+
+// The solver says how far every part gives under its load: a few millimetres. Drawn that small nobody would see that a building is in
+// trouble. So what has changed since it was built is shown many times larger, and the parts really stand there. The loads are still
+// worked out for the places at rest.
+void Destruction::lean(Site& s) {
+    if (s.small || s.frame.moves.size() != s.frameParts.size()) return;
+    s.high = 0;
+    float most = 0;
+    for (size_t n = 0; n < s.frameParts.size(); ++n) {
+        Part& k = parts_[size_t(s.frameParts[n])];
+        const Move& m = s.frame.moves[n];
+        s.high = std::max(s.high, place(k).pos.y);
+        if (!k.known) { k.known = true; k.shift0 = glm::vec3(m.shift); k.turn0 = glm::vec3(m.turn); }
+        if (!k.anchored) most = std::max(most, glm::distance(glm::vec3(m.shift), k.shift0));
+    }
+    // Tall ones may lean further.
+    const float cap = std::min(0.75f, 0.10f + 0.013f * s.high), want = cap * (1 - std::exp(-most * kLarger / cap)), by = most > 2e-5f && want > 0.012f ? want / most : 0;
+    bool any = false;
+    for (size_t n = 0; n < s.frameParts.size(); ++n) {
+        Part& k = parts_[size_t(s.frameParts[n])];
+        const Object& o = physics_.objects()[k.object];
+        if (k.anchored || o.shared || o.desc.dynamic) continue;
+        const Move& m = s.frame.moves[n];
+        k.shiftTo = (glm::vec3(m.shift) - k.shift0) * by;
+        k.turnTo = (glm::vec3(m.turn) - k.turn0) * by;
+        if (const float t = glm::length(k.turnTo); t > 0.12f) k.turnTo *= 0.12f / t;
+        if (glm::length(k.shift) > 0.02f && glm::length(k.shiftTo) < glm::length(k.shift)) {      // what has given stays bent, also when the load finds another way
+            k.shiftTo = glm::mix(k.shift, k.shiftTo, 0.25f);
+            k.turnTo = glm::mix(k.turn, k.turnTo, 0.25f);
+        }
+        if (glm::distance(k.shiftTo, k.shift) < 0.008f && glm::distance(k.turnTo, k.turn) < 0.001f) continue;
+        if (!k.leans) { k.leans = true; k.rest = o.curr; }
+        any = true;
+    }
+    s.leaning = s.leaning || any;
+}
+
+void Destruction::leaning() {
+    if (std::none_of(sites_.begin(), sites_.end(), [](const Site& s) { return s.leaning; })) return;
+    for (Site& s : sites_) {
+        if (!s.leaning) continue;
+        const float quick = s.groan > 0 ? 0.07f : 0.045f;
+        glm::vec3 lo(1e9f), hi(-1e9f);
+        s.leaning = false;
+        for (size_t n = 0; n < s.frameParts.size(); ++n) {
+            Part& k = parts_[size_t(s.frameParts[n])];
+            if (!k.leans || k.object == kNoObject || !k.standing) continue;
+            const glm::vec3 a = k.shiftTo - k.shift, b = k.turnTo - k.turn;
+            if (glm::dot(a, a) < 1e-6f && glm::dot(b, b) < 1e-7f) continue;
+            s.leaning = true;
+            if (s.frameParts.size() > 500 && (n + static_cast<size_t>(tick_)) % 2) continue;       // big ones take turns
+            const float step = s.frameParts.size() > 500 ? 2 * quick : quick;
+            k.shift += a * step;
+            k.turn += b * step;
+            const float t = glm::length(k.turn);
+            const glm::quat q = t > 1e-6f ? glm::angleAxis(t, k.turn / t) : glm::quat(1, 0, 0, 0);
+            physics_.pose(k.object, {k.rest.pos + k.shift, glm::normalize(q * k.rest.rot)});
+            if (glm::dot(a, a) < 6e-4f) continue;            // too little to wake anything for
+            lo = glm::min(lo, k.rest.pos);
+            hi = glm::max(hi, k.rest.pos);
+        }
+        if (s.leaning && tick_ % 12 == 0 && hi.x >= lo.x) physics_.wake(lo - glm::vec3(1), hi + glm::vec3(1));      // what lies on its floors comes along
+    }
+}
+
+// Before anything is mended the props push everything back to where it belongs.
+void Destruction::straighten(int site) {
+    for (Part& k : parts_) {
+        if (k.site != site || !k.leans || k.object == kNoObject) continue;
+        if (k.standing) physics_.pose(k.object, k.rest);
+        k.leans = false;
+        k.shift = k.turn = k.shiftTo = k.turnTo = glm::vec3(0);
+    }
+    sites_[size_t(site)].leaning = false;
+}
+
+// Nothing that is as big as a house is one stiff block. What tips over breaks across the middle, and a wide piece that drops breaks along it.
+void Destruction::snap() {
+    std::set<uint32_t> seen;
+    std::vector<ObjectId> first;
+    for (const Part& p : parts_) {
+        const Object* o = p.object == kNoObject || p.standing ? nullptr : physics_.get(p.object);
+        if (o && o->shared && o->desc.dynamic && seen.insert(o->body.GetIndexAndSequenceNumber()).second) first.push_back(p.object);
+    }
+    JPH::BodyInterface& bi = physics_.bodies();
+    for (ObjectId id : first) {
+        const Object& o = *physics_.get(id);
+        if (!bi.IsActive(o.body)) continue;
+        const float spin = bi.GetAngularVelocity(o.body).Length(), fall = -bi.GetLinearVelocity(o.body).GetY();
+        if (spin < 0.10f && fall < 4) continue;
+        const std::vector<ObjectId> all = physics_.bodyMembers(id);
+        if (all.size() > 8 && fall > 1.2f)                   // it trails dust, most of it where it breaks
+            for (size_t i = 0; i < 2 + std::min<size_t>(4, all.size() / 20); ++i) {
+                const glm::vec3 at = physics_.objects()[all[rng_() % all.size()]].curr.pos;
+                puff(at, {4 * (random() - 0.5f), -0.3f * fall, 4 * (random() - 0.5f)}, 2.6f + 1.8f * random(), 15, MaterialId::Concrete);
+            }
+        if (all.size() < 30 || std::any_of(all.begin(), all.end(), [&](ObjectId m) { return physics_.objects()[m].desc.armour > 0; })) continue;
+        const int p0 = partOf(id);
+        if (p0 < 0 || parts_[size_t(p0)].plan < 0) continue;
+        // Its own upright, and how big it is that way and across.
+        const glm::mat3 now = glm::mat3_cast(o.curr.rot * glm::inverse(plans_[size_t(parts_[size_t(p0)].plan)].desc.at.rot));
+        glm::vec3 lo(1e9f), hi(-1e9f);
+        for (ObjectId m : all) { const glm::vec3 at = glm::transpose(now) * physics_.objects()[m].curr.pos; lo = glm::min(lo, at); hi = glm::max(hi, at); }
+        const glm::vec3 size = hi - lo;
+        const float upright = now[1].y;                      // 1: straight up
+        int axis = -1;
+        if (upright < 0.985f && upright > 0.2f && spin > 0.10f && size.y > 13 && size.y > 0.9f * std::min(size.x, size.z)) axis = 1;
+        else if (fall > 4 && std::max(size.x, size.z) > 11) axis = size.x > size.z ? 0 : 2;
+        if (axis < 0) continue;
+        const float at = lo[axis] + size[axis] * (axis == 1 ? 0.36f + 0.22f * random() : 0.35f + 0.3f * random());
+        const glm::vec3 along = now[axis];
+        std::set<int> cut;
+        for (ObjectId m : all) {
+            const int p = partOf(m);
+            if (p < 0) continue;
+            const bool above = glm::dot(physics_.objects()[m].curr.pos, along) > at;
+            for (int j : parts_[size_t(p)].joints) {
+                const Joint& k = joints_[size_t(j)];
+                if (above != glm::dot(physics_.objects()[parts_[size_t(k.a == p ? k.b : k.a)].object].curr.pos, along) > at) cut.insert(j);
+            }
+        }
+        int n = 0;
+        for (int j : cut) breakJoint(j, n++ % 3 == 0);
+        // The far part lags behind the turning, so a gap opens.
+        std::vector<ObjectId> far;
+        for (ObjectId m : all) if (physics_.get(m) && glm::dot(physics_.objects()[m].curr.pos, along) > at) far.push_back(m);
+        splitBodies();
+        if (far.empty() || !physics_.get(far[0])) continue;
+        const JPH::BodyID body = physics_.objects()[far[0]].body;
+        if (axis == 1) bi.SetAngularVelocity(body, bi.GetAngularVelocity(body) * 0.55f);
+        else bi.SetAngularVelocity(body, bi.GetAngularVelocity(body) + toJolt(glm::cross(glm::vec3(0, 1, 0), along) * -0.25f));
+    }
+}
+
+void Destruction::waves() {
+    if (fronts_.empty()) return;
+    JPH::BodyInterface& bi = physics_.bodies();
+    int panes = 0;
+    for (Front& w : fronts_) {
+        w.r += kWave * Physics::kStep;
+        const float size = w.size;
+        if (w.r < 11 * size && w.r > 2 * size)               // dust jumps up from the ground as it passes
+            for (int i = 0; i < 7; ++i) {
+                const float a = 6.2831853f * random();
+                puff({w.at.x + std::cos(a) * w.r, w.at.y + 0.2f, w.at.z + std::sin(a) * w.r}, {std::cos(a) * 5, 0.6f, std::sin(a) * 5}, 0.35f + 0.10f * size, 2, MaterialId::Concrete);
+            }
+        while (w.next < w.met.size() && w.met[w.next].first < w.r && panes < 40) {
+            const auto [d, id] = w.met[w.next++];
+            const Object* o = physics_.get(id);
+            if (!o) continue;
+            const glm::vec3 way = safeDir(o->curr.pos - w.at);
+            const float force = size / std::max(d, 1.0f);    // 1 at the edge of the fireball
+            if (o->desc.mat == MaterialId::Glass && (o->desc.structural || o->desc.dynamic)) {
+                if (random() > 34 * force - 1.0f) continue;  // the further, the more of them hold
+                ++panes;
+                if (panes < 9) take(id, 60000, o->curr.pos, way, std::min(9.0f, 40 * force));
+                else { puff(o->curr.pos, way * 2.0f, 0.4f, 5, MaterialId::Glass); if (panes % 4 == 0) noise(Noise::Break, o->curr.pos, MaterialId::Glass, solidVolume(*o)); remove(id); }
+            } else if (o->desc.dynamic && !o->shared) {
+                const glm::vec3 e = extentOf(*o);
+                const float v = std::min(5.0f, 260.0f * force * std::max({e.x * e.y, e.y * e.z, e.x * e.z}) / std::max(o->mass, 0.5f));
+                if (v > 0.3f) bi.AddLinearVelocity(o->body, toJolt((way + glm::vec3(0, 0.35f, 0)) * v));
+            }
+        }
+    }
+    std::erase_if(fronts_, [](const Front& w) { return w.next >= w.met.size() && w.r > 11 * w.size; });
+    if (!panes) return;
+    release();
+    splitBodies();
+}
+
 void Destruction::step() {
     ++tick_;
     impacts();
@@ -1510,7 +1780,10 @@ void Destruction::step() {
     release();
     splitBodies();
     hinges();
+    waves();
+    leaning();
     if (tick_ % 10 == 0) tidy();
+    if (tick_ % 12 == 0) snap();
     if (tick_ % 20 == 0) topple();
     std::erase_if(squashed_, [&](ObjectId i) {                             // rubber springs back
         Object* o = physics_.get(i);

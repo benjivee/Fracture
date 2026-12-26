@@ -95,7 +95,9 @@ TEST_CASE("losing one side's ground columns brings that side down") {
     s.report("+x ground columns gone");
     CHECK_FALSE(s.d.isStanding(s.b.floors[0][1][0]));
     CHECK_FALSE(s.d.isStanding(s.b.floors[1][1][1]));
-    s.run(20);                                       // stacks that stood up on their own have crumbled by now
+    float t = 12;
+    for (; t < 60 && s.p.movingCount() >= 30; t += 2) s.run(2);      // it comes down bit by bit, and then lies still
+    std::printf("  still after %.0f s\n", static_cast<double>(t));
     CHECK(s.p.movingCount() < 30);
 }
 TEST_CASE("explosives, and an exact rebuild afterwards") {

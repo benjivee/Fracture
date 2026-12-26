@@ -6,8 +6,10 @@ with cars, trees and street lights between them.
 Downtown has skyscrapers, a hospital, a school, police and fire stations, a mall, a cinema, a train station, a hotel and a stadium.
 No two buildings are alike: some are round, bent, stepped, twisted or L-shaped, with domes, spires, gables, vaults and saw-tooth roofs (`src/game/shapes.cpp`). A test compares all of them from above.
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
+What is overloaded warns first: it creaks, sags and leans, then it comes down storey by storey and breaks up on the way (`src/destruction/destruction.cpp`: `judge`, `lean`, `snap`). Blast waves run on and burst windows streets away.
 
 Eleven kinds of vehicle can be driven or flown: a racer, the parked cars, a ram truck, a bulldozer, a rocket truck, a wrecking crane, a tank, a helicopter, a fighter jet, a bomber and a B-2. They go through walls, as far as their weight and steel allow.
+Planes fly by their wings (`Garage::glide`): lift grows with the square of the speed, they bank to turn, tight turns cost speed, and too slow means they stall. Cars lean on their springs and slide when the tyres let go.
 Aircraft, tank and crane have bodies cut from smooth outlines (`src/render/airframe.cpp`): when a wing or a fin breaks off, it is still that piece of the aircraft.
 
 The military base hides in the red rocks: three gates in the cliff lead into halls with tanks, a bomber and a B-2 stealth bomber, and a tunnel goes down to a bunker full of nuclear bombs. Outside there are a runway, camouflage nets and a control tower. The bomber drops nuclear bombs: a fireball, a pressure wave that runs through the city, and a mushroom cloud that stands for most of a minute.
@@ -88,6 +90,7 @@ Every tool is there from the start, at full strength. Five challenges with stars
 
 ![A nuclear bomb over the city](docs/pictures/nuke.jpg)
 
+![A tower coming down](docs/pictures/039-tower.jpg)
 ![The B-2 in its hall](docs/pictures/038-b2.jpg)
 ![Changing the keys](docs/pictures/038-keys.jpg)
 ![Behind the fence of the airport the land goes on](docs/pictures/037-east.jpg)

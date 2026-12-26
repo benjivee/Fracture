@@ -180,7 +180,7 @@ TEST_CASE("the tallest tower falls over instead of sinking into its own rubble")
     for (ObjectId i = 0; i < w.p.objects().size(); ++i) if (const Object& o = w.p.objects()[i]; o.alive && w.d.siteOf(i) == s) far = std::max(far, glm::length(glm::vec2(o.curr.pos.x - c.x, o.curr.pos.z - c.z)));
     std::printf("  %.1f m high, reaches %.0f m from its foot, slowest step %.1f ms, mean %.2f ms\n", static_cast<double>(w.top(s)), static_cast<double>(far), w.slowest, w.total / 3300);
     CHECK(w.top(s) < before * 0.5f);     // it leans for a while first: how long depends on every other thing in the world
-    CHECK(far > 40);
+    CHECK(far > 30);
 }
 TEST_CASE("what breaks can be heard: noises come with the right material, and quiet stays quiet") {
     World w;

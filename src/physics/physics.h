@@ -141,6 +141,7 @@ public:
     struct Rest { JPH::BodyID body; ObjectId on; };
     std::vector<Rest> takeRests();                           // loose bodies lying on building parts this step
     void move(ObjectId id, glm::vec3 to);                    // slides a fixed object, such as a door
+    void pose(ObjectId id, const Transform& to);             // shifts and tilts a fixed object a little. Wakes nothing: see wake()
     void setBelt(ObjectId id, glm::vec3 speed);
     void loosen(ObjectId id);                                // turns a fixed object into a loose one
     // Holes in the ground, see dig.h. Of a fixed box only these rectangles stay (x and z of two corners, in the world); a hill gets other triangles;

@@ -218,7 +218,7 @@ std::vector<VehicleModel> makeModels() {
         }
         std::vector<VehicleModel::Wheel> w{{{6.6f, 0.45f, -0.3f}, 0.45f, 0.26f, true}, {{6.6f, 0.45f, 0.3f}, 0.45f, 0.26f, true}};
         for (float x : {-1.6f, -3.1f}) for (float z : {-1.7f, 1.7f}) w.push_back({{x, 0.52f, z}, 0.52f, 0.36f, false});
-        VehicleModel v{"Bomber", "Click drops a nuclear bomb", p, w, {0.13f, 0.15f, 0.17f}, 58, 10, 1.2f, 3.5e6f, 140, {9.1f, 2.3f, 0}, {1.0f, 1.0f}, {7.6f, 3.1f, 0}, 25.0f, 8.0f};
+        VehicleModel v{"Bomber", "Click drops a nuclear bomb", p, w, {0.13f, 0.15f, 0.17f}, 58, 7.5f, 1.2f, 3.5e6f, 140, {9.1f, 2.3f, 0}, {1.0f, 1.0f}, {7.6f, 3.1f, 0}, 25.0f, 8.0f};
         v.nukes = true;
         v.fly = Fly::Wings;
         v.lift = 25;
@@ -241,7 +241,7 @@ std::vector<VehicleModel> makeModels() {
             {"Nozzle", {-4.35f, 1.70f, 0}, {0.70f, 0.90f, 0.90f}, M::Steel, kDark, 0.05f, false, 0, true}};
         wings(p, 0.0f, 1.75f, 0.55f, {{2.8f, 0.16f, 1.6f}, {1.8f, 0.12f, 1.5f}}, 0.07f);
         std::vector<VehicleModel::Wheel> w{{{3.6f, 0.34f, 0}, 0.34f, 0.22f, true}, {{-1.2f, 0.40f, -1.1f}, 0.40f, 0.28f, false}, {{-1.2f, 0.40f, 1.1f}, 0.40f, 0.28f, false}};
-        VehicleModel v{"Fighter jet", "Click fires rockets. {R} drops a nuclear bomb", p, w, grey, 88, 16, 1.2f, 1.6e6f, 50, {6.6f, 1.7f, 0}, {0.8f, 0.8f}, {2.3f, 2.60f, 0}, 14.5f, 4.6f};
+        VehicleModel v{"Fighter jet", "Click fires rockets. {R} drops a nuclear bomb", p, w, grey, 88, 17, 1.2f, 1.6e6f, 50, {6.6f, 1.7f, 0}, {0.8f, 0.8f}, {2.3f, 2.60f, 0}, 14.5f, 4.6f};
         v.rockets = v.nukes = true;
         v.fly = Fly::Wings;
         v.lift = 30;
@@ -270,7 +270,7 @@ std::vector<VehicleModel> makeModels() {
         for (float side : {-1.0f, 1.0f}) p.push_back({"Jet engine", {1.6f, 1.48f, side * 4.3f}, {2.9f, 1.34f, 1.34f}, M::Steel, kBare, 0.03f, false, 0, true});
         std::vector<VehicleModel::Wheel> w{{{7.6f, 0.45f, -0.3f}, 0.45f, 0.24f, true}, {{7.6f, 0.45f, 0.3f}, 0.45f, 0.24f, true}};
         for (float x : {-0.6f, -1.9f}) for (float z : {-2.3f, 2.3f}) w.push_back({{x, 0.52f, z}, 0.52f, 0.36f, false});
-        VehicleModel v{"Airliner", "A passenger plane, white and gentle", p, w, {0.84f, 0.85f, 0.87f}, 60, 9, 1.2f, 3.5e6f, 140, {10.6f, 3.0f, 0}, {1.4f, 1.4f}, {9.3f, 3.9f, 0}, 32.0f, 10.0f};
+        VehicleModel v{"Airliner", "A passenger plane, white and gentle", p, w, {0.84f, 0.85f, 0.87f}, 60, 6.5f, 1.2f, 3.5e6f, 140, {10.6f, 3.0f, 0}, {1.4f, 1.4f}, {9.3f, 3.9f, 0}, 32.0f, 10.0f};
         v.fly = Fly::Wings;
         v.lift = 26;
         v.turn = 0.50f;
@@ -292,7 +292,7 @@ std::vector<VehicleModel> makeModels() {
         for (float x : {-1.1f, -2.3f}) for (float z : {-2.5f, 2.5f}) w.push_back({{x, 0.50f, z}, 0.50f, 0.34f, false});
         for (auto& q : p) { q.at *= kStealthSize; q.size *= kStealthSize; }
         for (auto& q : w) { q.at *= kStealthSize; q.radius *= kStealthSize; q.wide *= kStealthSize; }
-        VehicleModel v{"B-2 bomber", "Click drops a nuclear bomb", p, w, {0.075f, 0.082f, 0.095f}, 64, 11, 1.2f, 3.5e6f, 140, {4.7f, 1.7f, 0}, {1.0f, 0.6f}, {3.52f, 2.56f, 0}, 25.0f, 9.0f};
+        VehicleModel v{"B-2 bomber", "Click drops a nuclear bomb", p, w, {0.075f, 0.082f, 0.095f}, 64, 8, 1.2f, 3.5e6f, 140, {4.7f, 1.7f, 0}, {1.0f, 0.6f}, {3.52f, 2.56f, 0}, 25.0f, 9.0f};
         v.nukes = true;
         v.fly = Fly::Wings;
         v.lift = 25;
@@ -597,7 +597,9 @@ void Garage::drive(Vehicle& v, bool on) {
         v.rise += std::clamp(std::clamp(up2, -0.12f, 0.60f) - v.rise, -1.2f * dt, 1.2f * dt);
     }
     const float target = in.gas * (in.gas > 0 ? m.topSpeed * (v.boosting ? 1.45f : 1.0f) : m.fly == VehicleModel::Fly::Wings ? 4.0f : m.topSpeed * 0.45f), power = m.pull * (v.boosting ? 2.0f : 1.0f);
-    constexpr float kRest = 0.12f, kReach = 0.35f;                                         // how far the springs give under its own weight, and where the rays start
+    const bool car = !m.tracks && m.fly == VehicleModel::Fly::No && !m.crane;
+    const float kRest = car ? 0.17f : 0.12f, kReach = car ? 0.42f : 0.35f;                 // how far the springs give under its own weight, and where the rays start
+    bool slid = false;
     v.grounded = false;
     if (m.boat && deep > -0.5f && up.y > 0.3f) {                                           // the screw pushes, the keel keeps it from sliding sideways
         v.grounded = true;
@@ -621,7 +623,7 @@ void Garage::drive(Vehicle& v, bool on) {
         s.spin = std::fmod(s.spin + (in.brake && on ? 0 : fast) / w.radius * dt, 6.2831853f);
         if (!hit) continue;
         v.grounded = true;
-        const float k = share * g / kRest, c = 1.1f * std::sqrt(k * share);
+        const float k = share * g / kRest, c = (car && on ? closing > 0 ? 0.65f : 1.15f : 1.2f) * std::sqrt(k * share);      // soft over a bump, firm on the way back
         s.load = std::clamp(k * give + c * std::clamp(closing, -4.0f, 4.0f), 0.0f, share * g * 5);
         const glm::vec3 normal = glm::dot(hit->normal, up) > 0.3f ? hit->normal : up;
         glm::vec3 side = glm::cross(fwd0, normal);
@@ -633,15 +635,21 @@ void Garage::drive(Vehicle& v, bool on) {
         float push;
         if (in.brake) push = -std::clamp(along * share / dt * 0.5f, -share * 9, share * 9);
         else if (in.gas == 0) push = -along * share * (m.tracks ? 6.0f : 0.5f);
-        else push = std::clamp((target - along) * share * 4, -share * power, share * power) * (along * in.gas < 0 ? 1.6f : 1.0f);
+        else {
+            const float rev = car ? std::clamp(along / std::max(1.0f, m.topSpeed * (v.boosting ? 1.45f : 1.0f)), 0.0f, 1.0f) : 0;      // an engine pulls hardest when it is slow
+            const float engine = power * (car ? 1.3f - 0.4f * rev : 1.0f);
+            push = std::clamp((target - along) * share * 4, -share * engine, share * engine) * (along * in.gas < 0 ? 1.6f : 1.0f);
+        }
         const bool sliding = in.brake && on && !w.steers && !m.tracks;                     // the brake locks the back wheels, so the tail comes round
         glm::vec2 force(push, -across * share / dt * 0.55f);
         const float limit = m.grip * (m.tracks ? 0.5f + 0.5f * road : road) * s.load * (sliding ? 0.6f : 1.0f);
-        if (const float f = glm::length(force); f > limit) force *= limit / f;
-        const float lift = std::max(0.0f, glm::dot(com - hit->point, up)) * 0.8f;           // acts a little below the middle, so it leans but seldom rolls over
+        // Tyres hold best just before they slip. Once they slide they hold less, until the driver catches it.
+        if (const float f = glm::length(force); f > limit) { force *= limit / f * (car && (v.sliding || std::abs(across) > 2.5f) ? 0.80f : 1.0f); slid = slid || std::abs(across) > 1.5f; }
+        const float lift = std::max(0.0f, glm::dot(com - hit->point, up)) * (car ? 0.66f : 0.8f);           // acts below the middle, so it leans into its springs but seldom rolls over
         bi.AddForce(o.body, toJolt(normal * s.load), toJolt(hub));
         bi.AddForce(o.body, toJolt(fwd * force.x + side * force.y), toJolt(hit->point + up * lift));
     }
+    v.sliding = slid;
     // Hung up on the edge of a crater, with wheels in the air: it claws its way out.
     if (on && physics_.dug && in.gas != 0 && !m.boat && m.fly == VehicleModel::Fly::No && std::abs(fast) < 2.5f && up.y > 0.3f) {
         const float half = m.wheels.empty() ? 1.0f : std::abs(m.wheels[0].at.x) + 0.6f;
@@ -781,7 +789,8 @@ void Garage::hover(Vehicle& v, bool on) {
     if (on && std::abs(fast) > 3) ram(v, fast);
 }
 
-// A plane rolls on its wheels like a car until it is fast enough. From then on it flies to where the driver looks.
+// A plane rolls on its wheels like a car until it is fast enough. From then on lift, weight, thrust and drag move it, and the
+// controls lean and pull it so that it comes round to where the driver looks.
 void Garage::glide(Vehicle& v, bool on) {
     constexpr float dt = Physics::kStep;
     JPH::BodyInterface& bi = physics_.bodies();
@@ -799,46 +808,64 @@ void Garage::glide(Vehicle& v, bool on) {
         if (on) { input.brake = input.gas < 0 && fast > 1; input.boost = false; }            // Space and Shift are for the air
         drive(v, on);
         input = keep;
-        if (on && v.grounded && fast > m.lift && (input.look.y > 0.02f || input.brake || fast > m.lift * 1.35f)) { v.cruise = fast; v.going = glm::vec3(0); v.bank = 0; }
+        if (on && v.grounded && fast > m.lift && (input.look.y > 0.02f || input.brake || fast > m.lift * 1.35f)) { v.cruise = fast; v.going = glm::vec3(0); v.bank = 0; v.throttle = 1; }
         return;
     }
     if (!bi.IsActive(o.body)) { v.cruise = 0; return; }
-    if (crash(v) || v.stunned > 0) { if (--v.stunned <= 0 && glm::length(velocity(v)) < m.lift * 0.6f) v.cruise = 0; return; }
+    if (crash(v) || v.stunned > 0) { v.stalling = false; if (--v.stunned <= 0 && glm::length(velocity(v)) < m.lift * 0.6f) v.cruise = 0; return; }
     const DriveInput in = on ? input : DriveInput{};
-    const float room = height(v);
-    // Speed: W faster, S slower, and it keeps what it has.
-    const float slowest = m.lift * 0.86f;
-    v.cruise = std::clamp(v.cruise + (on ? in.gas * m.pull * 0.9f : -3.0f) * dt, on ? slowest : 8.0f, m.topSpeed);
+    const float room = height(v), g = std::max(1.0f, physics_.settings().gravity), stall = stallSpeed(m);
+    // Where the driver wants to go.
     glm::vec3 to = on ? in.look : glm::normalize(glm::vec3(ahead.x, -0.35f, ahead.z));
-    to.y = std::clamp(to.y + (in.brake ? 0.55f : 0.0f) - (in.boost ? 0.45f : 0.0f), -0.70f, 0.70f);
+    to.y = std::clamp(to.y + (in.brake ? 0.55f : 0.0f) - (in.boost ? 0.45f : 0.0f), -0.75f, 0.75f);
     if (o.curr.pos.y > kCeiling) to.y = std::min(to.y, -0.05f);
     if (o.curr.pos.x < kSkyLo.x || o.curr.pos.x > kSkyHi.x || o.curr.pos.z < kSkyLo.y || o.curr.pos.z > kSkyHi.y) {
         v.away = true;
         to = {(kSkyLo.x + kSkyHi.x) * 0.5f - o.curr.pos.x, 0, (kSkyLo.y + kSkyHi.y) * 0.5f - o.curr.pos.z};
         to = glm::normalize(to) + glm::vec3(0, 0.05f, 0);
     }
-    const bool slow = v.cruise < m.lift * 1.12f;
+    const bool slow = speed < stall * 1.38f;
     if (on && room < 14 && slow && to.y < 0) to.y = std::max(to.y, -0.05f - 0.012f * room);  // the last metres of a landing are gentle
+    if (on && v.throttle > 0.5f) to.y = std::min(to.y, std::max(0.10f, 0.10f + 1.6f * (speed / m.lift - 1.0f)));      // with the engines on it gathers speed before it climbs steeply
     to = glm::normalize(to);
-    // The nose comes round at a limited rate, and the wings lean into the turn.
-    const glm::vec3 dir = glm::length(now) > 1 ? glm::normalize(now) : ahead;
-    const float off = std::acos(std::clamp(glm::dot(dir, to), -1.0f, 1.0f)), rate = m.turn * std::min(1.0f, off * 3.0f);
-    glm::vec3 next = to;
-    if (off > rate * dt) {
-        glm::vec3 axis = glm::cross(dir, to);
-        axis = glm::length(axis) > 1e-4f ? glm::normalize(axis) : glm::vec3(0, 1, 0);
-        next = glm::angleAxis(rate * dt, axis) * dir;
-    }
-    const float side = std::remainder(std::atan2(-to.z, to.x) - std::atan2(-dir.z, dir.x), 6.2831853f);
-    v.bank += (std::clamp(-side * 1.8f, -0.95f, 0.95f) * std::min(1.0f, room / 12) - v.bank) * 2.5f * dt;
-    v.going = next * (speed + std::clamp(v.cruise - speed, -9 * dt, 9 * dt));
+
+    // The wings carry what the square of the speed allows. That has to hold the plane up and bend its way round, both at once,
+    // and it always points out of the top of the plane: so to turn it has to lean first.
+    const glm::vec3 dir = speed > 1 ? now / speed : ahead;
+    const glm::vec3 right = glm::normalize(glm::cross(dir, glm::vec3(0, 1, 0)) + ahead * 1e-4f), top = glm::cross(right, dir);
+    const float most = std::min({speed * speed / (stall * stall), std::clamp(m.turn * m.topSpeed / 9.81f, 2.2f, 7.0f)}) * g;
+    const float off = std::acos(std::clamp(glm::dot(dir, to), -1.0f, 1.0f));
+    glm::vec3 way = to - dir * glm::dot(to, dir);
+    way = glm::length(way) > 1e-4f ? glm::normalize(way) : top;
+    if (off > 2.6f) way = right * (glm::dot(right, to) < 0 ? -1.0f : 1.0f);                   // straight behind: round, not over
+    const float bend = std::min(speed * std::min(m.turn, off * 1.7f), std::sqrt(std::max(0.0f, most * most * 0.95f - g * g * 0.5f)) + 1.0f);
+    const float up = glm::dot(way, top) * bend + top.y * g, across = glm::dot(way, right) * bend;
+    const float leanMost = std::min(m.turn > 0.9f ? 2.0f : 1.15f, 0.10f + room * 0.07f), quick = m.turn * 2.4f;
+    const float lean = std::clamp(std::atan2(across, std::max(up, (m.turn > 0.9f ? -1.0f : 0.45f) * g)), -leanMost, leanMost);
+    v.bank += std::clamp((lean - v.bank) * 3.5f, -quick, quick) * dt;
+    float carried = std::clamp(up * std::cos(v.bank) + across * std::sin(v.bank), -0.6f * g, most);
+    if (const float c = std::cos(v.bank); c > 0.15f) carried = std::min(carried, std::max(up, 0.3f * g) / c);        // a hard turn does not carry it upward
+    v.pull = carried / g;
+    v.stalling = on && most < 1.06f * g && room > 1.5f;
+    // The engines, the air, and the weight, which slows it down on the way up and makes it faster on the way down.
+    v.throttle = std::clamp(v.throttle + (on ? in.gas * 0.8f : -1.0f) * dt, 0.0f, 1.0f);
+    const float rel = speed / m.topSpeed;
+    float drive = m.pull * (v.throttle - rel * rel) - 0.8f * v.pull * v.pull * stall * stall / std::max(speed * speed, 25.0f) - (in.gas < 0 && speed > stall * 1.1f ? 3.5f : 0.0f);
+    const float least = stall * (room < 35 ? 1.14f : 0.94f);                                   // close to the ground the engines help the landing
+    if (on && speed < least && dir.y < 0.12f) drive = std::max(drive, (least - speed) * 2 + dir.y * g);
+    v.going = now + (dir * drive + (top * std::cos(v.bank) + right * std::sin(v.bank)) * carried - glm::vec3(0, g, 0)) * dt;
     bi.SetLinearVelocity(o.body, toJolt(v.going + glm::vec3(0, physics_.settings().gravity * dt, 0)));
-    float climb = std::asin(std::clamp(next.y, -1.0f, 1.0f)) + (slow ? 0.07f : 0.0f);
+    v.cruise = std::max(speed, 0.1f);
+    // The slower it is, the higher the nose has to be for the same lift. Without enough of it the nose drops, and the wings shake.
+    const glm::vec3 next = glm::length(v.going) > 1 ? glm::normalize(v.going) : dir;
+    float climb = std::asin(std::clamp(next.y, -1.0f, 1.0f)) + (v.stalling ? -0.05f : 0.15f * std::max(0.0f, carried) / std::max(most, 1.0f));
     if (room < 5 && climb < 0.03f) climb = 0.03f;            // the back wheels first
-    turnTo(v, yawed(std::atan2(-next.z, next.x)) * glm::angleAxis(climb, glm::vec3(0, 0, 1)) * glm::angleAxis(v.bank, glm::vec3(1, 0, 0)), 7);
+    const float shake = v.stalling ? 0.05f * std::sin(static_cast<float>(tick_) * 0.9f) : 0;
+    turnTo(v, yawed(std::atan2(-next.z, next.x)) * glm::angleAxis(climb, glm::vec3(0, 0, 1)) * glm::angleAxis(v.bank + shake, glm::vec3(1, 0, 0)), 7);
+    if (speed < 6 && room < 2.5f) { v.cruise = 0; v.stalling = false; v.throttle = 0; v.going = glm::vec3(0); return; }       // it came to rest somewhere: wheels again
     v.grounded = false;
     for (auto& w : v.wheels) { w.before = w.drop; w.drop = std::max(w.drop - 0.5f * dt, 0.0f); }
-    if (room < 0.25f && next.y < 0.02f && std::abs(v.bank) < 0.35f && slow) { v.cruise = 0; v.going = glm::vec3(0); return; }          // down
+    if (room < 0.25f && next.y < 0.02f && std::abs(v.bank) < 0.35f && slow) { v.cruise = 0; v.stalling = false; v.throttle = 0; v.going = glm::vec3(0); return; }          // down
     ram(v, glm::length(v.going));
 }
 

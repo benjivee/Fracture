@@ -20,7 +20,8 @@ void Effects::add(const Puff& p) {
     for (int i = 0; i < clouds && static_cast<int>(smoke_.size()) < maxDust; ++i) {
         const float s = p.size * random(0.8f, 1.5f);
         const glm::vec3 off(random(-1, 1), random(-0.4f, 0.8f), random(-1, 1));
-        smoke_.push_back({p.at + off * p.size * 0.5f, p.speed * 0.5f + off * 0.5f, s, s * random(0.5f, 0.9f), 0, random(1.6f, 3.6f), random(0, 6.28f), glm::vec4(dustColor(p.mat), random(0.35f, 0.6f))});
+        const float big = std::max(0.0f, p.size - 1);        // the clouds of a collapse hang in the air for a while
+        smoke_.push_back({p.at + off * p.size * 0.5f, p.speed * 0.5f + off * 0.5f, s, s * random(0.5f, 0.9f) / (1 + 0.5f * big), 0, random(1.6f, 3.6f) * (1 + big), random(0, 6.28f), glm::vec4(dustColor(p.mat), random(0.35f, 0.6f) * (1 + 0.45f * std::min(big, 1.0f)))});
     }
     for (int i = 0; i < p.count && static_cast<int>(crumbs_.size()) < maxCrumbs; ++i) {
         const glm::vec3 off(random(-1, 1), random(-0.5f, 1), random(-1, 1));

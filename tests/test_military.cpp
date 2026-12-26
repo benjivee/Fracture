@@ -173,6 +173,46 @@ TEST_CASE("both planes take off, turn, and land again") {
     }
 }
 
+TEST_CASE("a plane flies by its wings: it leans to turn, falls when it is too slow, and is caught again") {
+    for (VehicleKind kind : {VehicleKind::Bomber, VehicleKind::Stealth, VehicleKind::Jet, VehicleKind::Airliner}) {
+        Base b;
+        const VehicleModel& m = vehicleModel(kind);
+        CAPTURE(m.name);
+        REQUIRE(b.get(kind, {-278, 0.02f, -481}, 0));
+        for (int i = 0; i < 60 && b.g.driven()->cruise <= 0; ++i) b.run(0.25f, {1, 0, false, false, to(0, 0.1f)});
+        REQUIRE(b.g.driven()->cruise > 0);
+        for (int i = 0; i < 40 && b.at().y < 120; ++i) b.run(0.5f, {1, 0, false, false, to(-0.7f, 0.30f)});
+        REQUIRE(b.g.driven());
+        const float high = b.at().y;
+        CHECK(high > 100);
+        b.run(2, {1, 0, false, false, to(-0.7f, 0)});
+        // Straight and level: no lean, one time its own weight.
+        CHECK(std::abs(b.g.driven()->bank) < 0.15f);
+        CHECK(b.g.driven()->pull == doctest::Approx(1).epsilon(0.25));
+        // Round: it leans to that side and the wings carry more.
+        b.run(1.2f, {1, 0, false, false, to(-2.6f, 0)});
+        CHECK(std::abs(b.g.driven()->bank) > 0.5f);
+        CHECK(b.g.driven()->pull > 1.4f);
+        for (int i = 0; i < 30 && std::abs(b.g.driven()->bank) > 0.1f; ++i) b.run(0.25f, {1, 0, false, false, to(-2.6f, 0)});
+        // Nose high up without power: it gets slower, lets go and drops.
+        float least = 99, before = b.at().y;
+        bool stalled = false;
+        for (int i = 0; i < 60; ++i) { b.run(0.25f, {-1, 0, true, false, to(-2.6f, 0.7f)}); least = std::min(least, glm::length(b.g.velocity(*b.g.driven()))); stalled = stalled || b.g.driven()->stalling; before = std::max(before, b.at().y); if (stalled && b.g.velocity(*b.g.driven()).y < -3) break; }
+        CHECK(stalled);
+        CHECK(least < m.lift);
+        CHECK(b.g.velocity(*b.g.driven()).y < 0);
+        // Nose down, full power: it flies again.
+        const float low = b.at().y;
+        b.run(3, {1, 0, false, false, to(-2.6f, -0.35f)});
+        b.run(3, {1, 0, false, false, to(-2.6f, 0.1f)});
+        REQUIRE(b.g.driven());
+        CHECK(!b.g.driven()->stalling);
+        CHECK(b.g.velocity(*b.g.driven()).y > 0);
+        CHECK(b.g.health(*b.g.driven()) == 1);
+        std::printf("  %s: %.0f m high, slowest %.0f m/s, let go at %.0f m, flies again at %.0f m with %.0f m/s\n", m.name, double(before), double(least), double(low), double(b.at().y), double(glm::length(b.g.velocity(*b.g.driven()))));
+    }
+}
+
 TEST_CASE("a plane lands on the runway and rolls to a stop") {
     for (VehicleKind kind : {VehicleKind::Bomber, VehicleKind::Stealth, VehicleKind::Jet}) {
         Base b;
@@ -221,8 +261,8 @@ TEST_CASE("a plane that flies into a tower breaks it and blows up") {
     REQUIRE(b.get(VehicleKind::Jet, {-278, 0.02f, -481}, 0));
     while (b.g.driven()->cruise <= 0) b.run(0.25f, {1, 0, false, false, to(0, 0.1f)});
     b.run(2, {1, 0, false, false, to(0, 0.3f)});
-    const int s = b.site("Control tower");
-    for (int i = 0; i < 200 && b.g.driven(); ++i) { const glm::vec3 v = b.d.sites()[size_t(s)].centre + glm::vec3(0, 12, 0) - b.at(); b.run(0.1f, {1, 0, false, false, glm::normalize(v)}); }
+    const int s = b.site("Crown building");
+    for (int i = 0; i < 260 && b.g.driven(); ++i) { const glm::vec3 v = b.d.sites()[size_t(s)].centre + glm::vec3(0, 20, 0) - b.at(); b.run(0.1f, {1, 0, false, false, glm::normalize(v)}); }
     CHECK(!b.g.driven());
     CHECK(b.g.takeWreck());
     b.run(6);

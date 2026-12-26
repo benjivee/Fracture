@@ -301,9 +301,9 @@ void App::drawDriving() {
     using Fly = VehicleModel::Fly;
     const VehicleModel& m = *v.model;
     const bool up = m.fly == Fly::Wings && v.cruise > 0;
-    const char* keys = m.fly == Fly::Wings ? up ? "{W} faster  {S} slower  {Space} up  {Shift} down" : "Hold {W}, then look up to take off" : m.fly == Fly::Rotor ? "{Space} up  |  {Shift} down  |  Click rocket"
+    const char* keys = m.fly == Fly::Wings ? up ? "{W} more power  {S} less  {Space} up  {Shift} down" : "Hold {W}, then look up to take off" : m.fly == Fly::Rotor ? "{Space} up  |  {Shift} down  |  Click rocket"
                      : m.crane ? "Click  push the ball   |   {R}  cable" : m.cannon ? "Click  fire   |   {Shift}  boost" : m.rockets ? "Click  rocket   |   {Shift}  boost" : "{Shift}  boost   |   {Space}  brake";
-    d->AddText(font_, 14, {a.x + 18, a.y + 76}, col(kQuiet), keys::word(keys).c_str());
+    d->AddText(font_, 14, {a.x + 18, a.y + (up ? 84.0f : 76.0f)}, col(kQuiet), keys::word(keys).c_str());
     const ImVec2 mid(sz.x * 0.5f, sz.y * 0.5f);
     if (m.armed() || up) d->AddCircle(mid, 9, col(kInk, 0.9f), 28, 1.6f);
     if (m.fly != Fly::No) {                                  // how high, and what the bombs are doing
@@ -313,7 +313,13 @@ void App::drawDriving() {
         const ImVec2 t = font_->CalcTextSizeA(17, 9999, 0, h);
         d->AddRectFilled({mid.x - t.x * 0.5f - 14, sz.y - 62}, {mid.x + t.x * 0.5f + 14, sz.y - 28}, col(kPanel, 0.75f), 7);
         d->AddText(font_, 17, {mid.x - t.x * 0.5f, sz.y - 54}, m.nukes && ready ? col(kAccent) : col(kInk), h);
-        if (up && v.cruise < m.lift) centred(d, font_, 16, {mid.x, sz.y - 92}, col(kInk), "Slow enough to land. Look down gently over the runway");
+        if (up) {                                            // its engines, beside the speed
+            d->AddText(font_, 14, {a.x + 18, a.y + 62}, col(kQuiet), "Power");
+            d->AddRectFilled({a.x + 92, a.y + 67}, {b.x - 18, a.y + 74}, col(kInk, 0.14f), 3);
+            d->AddRectFilled({a.x + 92, a.y + 67}, {a.x + 92 + (b.x - 18 - a.x - 92) * v.throttle, a.y + 74}, col(kInk, 0.75f), 3);
+        }
+        if (up && v.stalling) centred(d, font_, 20, {mid.x, sz.y * 0.30f}, IM_COL32(255, 90, 60, 255), keys::word("Too slow, it is falling: nose down and hold {W}").c_str());
+        else if (up && v.cruise < m.lift * 1.1f) centred(d, font_, 16, {mid.x, sz.y - 92}, col(kInk), "Slow enough to land. Look down gently over the runway");
     }
 }
 

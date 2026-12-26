@@ -93,7 +93,7 @@ TEST_CASE("a parked city car can be driven away and left") {
     CHECK(r.ahead().z > 0.99f);
     CHECK(r.p.bodyMembers(car).size() == body.size() - 4);    // the wheels are the garage's now
     const glm::vec3 from = r.at();
-    r.run(1.2f, {1, 0});                                      // not as far as the next one
+    r.run(1.0f, {1, 0});                                      // not as far as the next one
     CHECK(glm::distance(from, r.at()) > 4);
     r.run(3, {0, 0, true});
     const glm::vec3 out = r.g.leave();
