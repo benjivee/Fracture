@@ -10,6 +10,7 @@ Flow::Flow(glm::vec2 low, float size, int wide, int high, Style s) : lo(low), st
     deep.resize(n, 0);
     rough.resize(n, 0);
     held.resize(n, 0);
+    brook.resize(n, 0);
     out_.resize(n, 0);
     u_.resize(static_cast<size_t>((w + 1) * h), 0);
     v_.resize(static_cast<size_t>(w * (h + 1)), 0);
@@ -83,7 +84,6 @@ void Flow::run(float dt, float gravity) {
         if (side < 0 && i + 1 < w) carried += side * (v_[f + 1] - now);
         vn_[f] = border(a, b, now, side, carried);
     }
-    if (openEnd) for (int i = 0; i < w; ++i) { const size_t c = cell(i, h - 1); vn_[c + static_cast<size_t>(w)] = deep[c] > kDry ? std::max(2.0f, std::sqrt(g * deep[c])) : 0; }
     u_.swap(un_);
     v_.swap(vn_);
     // How much crosses every border. No square gives away more than it has.
@@ -94,12 +94,10 @@ void Flow::run(float dt, float gravity) {
     std::fill(out_.begin(), out_.end(), 0.0f);
     for (int j = 0; j < h; ++j) for (int i = 1; i < w; ++i) { const size_t b = cell(i, j); float& q = un_[static_cast<size_t>(j * W + i)]; q = across(b - 1, b, u(i, j)); if (q > 0) out_[b - 1] += q; else out_[b] -= q; }
     for (int j = 1; j < h; ++j) for (int i = 0; i < w; ++i) { const size_t b = cell(i, j), a = b - static_cast<size_t>(w); float& q = vn_[b]; q = across(a, b, v(i, j)); if (q > 0) out_[a] += q; else out_[b] -= q; }
-    if (openEnd) for (int i = 0; i < w; ++i) { const size_t c = cell(i, h - 1); float& q = vn_[c + static_cast<size_t>(w)]; q = v_[c + static_cast<size_t>(w)] * deep[c]; out_[c] += q; }
     for (size_t c = 0; c < out_.size(); ++c) out_[c] = out_[c] * k > deep[c] ? deep[c] / (out_[c] * k) : 1.0f;        // now: the share that may leave
     auto move = [&](size_t a, size_t b, float q) { const float m = q * k * (q > 0 ? out_[a] : out_[b]); deep[a] -= m; deep[b] += m; };
     for (int j = 0; j < h; ++j) for (int i = 1; i < w; ++i) if (const float q = un_[static_cast<size_t>(j * W + i)]; q != 0) { const size_t b = cell(i, j); move(b - 1, b, q); speed = std::max(speed, std::abs(u(i, j)) * std::min(1.0f, deep[b] * 4)); }
     for (int j = 1; j < h; ++j) for (int i = 0; i < w; ++i) if (const size_t b = cell(i, j); vn_[b] != 0) { move(b - static_cast<size_t>(w), b, vn_[b]); speed = std::max(speed, std::abs(v(i, j)) * std::min(1.0f, deep[b] * 4)); }
-    if (openEnd) for (int i = 0; i < w; ++i) { const size_t c = cell(i, h - 1); deep[c] -= vn_[c + static_cast<size_t>(w)] * k * out_[c]; }
     for (float& d : deep) d = std::max(0.0f, d);
 }
 } // namespace fr

@@ -65,12 +65,12 @@ TEST_CASE("a tornado tears buildings apart, carries things off and ends") {
     o.name = "Crate"; o.mat = MaterialId::Wood; o.size = glm::vec3(1); o.fill = 0.3f;
     const int b = s.site("Mill flats");
     const glm::vec3 c = s.d.sites()[size_t(b)].centre;
-    o.at.pos = c + glm::vec3(3, 0.6f, 13);
-    const ObjectId crate = s.p.add(o);
+    std::vector<ObjectId> crates;                            // several: one alone can be buried under a wall before the wind has it
+    for (glm::vec2 at : {glm::vec2(3, 13), {-6, 14}, {9, 15}, {0, 18}}) { o.at.pos = c + glm::vec3(at.x, 0.6f, at.y); crates.push_back(s.p.add(o)); }
     s.x.start(Disasters::Kind::Tornado, c, c + glm::vec3(0, 0, 40));
     float high = 0;
-    for (int i = 0; i < 65; ++i) { s.run(1); if (const Object* q = s.p.get(crate)) high = std::max(high, q->curr.pos.y); }
-    std::printf("  the crate flew %.0f m high\n", double(high));
+    for (int i = 0; i < 65; ++i) { s.run(1); for (ObjectId k : crates) if (const Object* q = s.p.get(k)) high = std::max(high, q->curr.pos.y); }
+    std::printf("  the highest crate flew %.0f m high\n", double(high));
     s.report("tornado");
     CHECK(!s.x.active());
     CHECK(high > 8);

@@ -31,7 +31,7 @@ Harbor Bay has water that things float or sink in, boats to drive, cranes, conta
 Green Valley has a farm, a windmill, a forest, a brook with bridges and a village. 25 golden gears are hidden in the regions.
 
 The airport has a terminal to walk through, a tower, hangars and airliners that can be flown.
-Red Canyon has a dam with a lake behind it and a clay town below it. The water is computed: it runs through whatever hole is made in the dam, down the canyon and between the houses, and pushes on everything in its way.
+Red Canyon has a dam with a lake behind it and a clay town below it. The water is computed: it runs through whatever hole is made in the dam, down the canyon and between the houses, and pushes on everything in its way. From there it runs on into the industrial area, gets shallower and ends by itself, or leaves for the sea through arches in the southern wall.
 
 Trees carry thousands of leaves that let the sun through and sway in the wind, meadows are covered with blades of grass, sand lies in ripples, water gets clear and foams at the shore, and mountains stand on the horizon. All of it is computed: there are no picture files in the game.
 

@@ -6,14 +6,40 @@ namespace fr {
 namespace {
 constexpr float dt = Physics::kStep;
 constexpr int kDamRow = static_cast<int>((land::kDam - land::kCanyonLo.y) / land::kSquare);        // the row of squares it stands in
+constexpr float kBrook = -1.2f, kSea = -1.6f;                // how high the river and the sea stand
 constexpr int kPlenty = 2200;                                // with so much falling already, no more is torn down
 }
 
 Slides::Slides(Physics& p, Destruction& d)
-    : lake(land::kCanyonLo, land::kSquare, land::kWater.x, land::kWater.y, {}), physics_(p), destruction_(d) {
-    lake.openEnd = true;
-    for (int j = 0; j < lake.h; ++j) for (int i = 0; i < lake.w; ++i) lake.bed[lake.cell(i, j)] = land::height(lake.middle(i, j));
-    for (float& b : lake.bed) b = std::max(b, -1.2f);        // the river is always there: see District::desert()
+    : lake(land::kCanyonLo, land::kSquare, land::kWater.x, land::kWater.y, {.drag = 0.0011f}), physics_(p), destruction_(d) {
+    drain_.resize(lake.bed.size());
+    for (int j = 0; j < lake.h; ++j) for (int i = 0; i < lake.w; ++i) {
+        const size_t c = lake.cell(i, j);
+        const glm::vec2 p = lake.middle(i, j);
+        const bool canyon = i < land::kCanyonWide;
+        float& bed = lake.bed[c];
+        bed = land::height(p);
+        Drain& d = drain_[c];
+        const bool wall = canyon && std::abs(p.y - land::kWallZ) < land::kSquare * 0.5f;
+        if (canyon && p.y > land::kCanyonHi.y) bed = -9;     // beyond the wall lies the sea
+        if (p.x > land::kCoastHi.x && p.y > 164) bed = -9;   // and beyond the quay of the harbour
+        d.sea = bed < kSea && !(canyon && p.y < land::kCanyonHi.y);
+        if (canyon && !d.sea) { lake.brook[c] = bed < kBrook; bed = std::max(bed, kBrook); }      // the river is always there: see District::desert()
+        if (d.sea) bed = kSea - 0.05f;
+        if (wall) {
+            bool open = std::abs(p.x - land::kRiver) < land::kMouthHalf;
+            for (float a : land::kArches) open |= std::abs(p.x - a) < land::kArchHalf;
+            if (!open) bed = std::max(bed, 6.0f);
+        }
+        if (!canyon && p.x < land::kCoastLo.x + 3 && p.y > 153) bed = 3;                          // the breakwater
+        // The further it gets from the canyon, the more of it finds a gully, a cellar or a sand hill to vanish in. So it gets thinner and ends by itself.
+        const float away = std::max(0.0f, p.x - land::kCanyonHi.x);
+        d.sinks = 0.004f + 0.022f * glm::smoothstep(0.0f, 110.0f, away) + 0.25f * glm::smoothstep(110.0f, 200.0f, away);
+    }
+}
+
+void Slides::fill() {
+    for (int j = 0; j < kDamRow; ++j) for (int i = 0; i < land::kCanyonWide; ++i) { const size_t c = lake.cell(i, j); lake.deep[c] = std::max(0.0f, land::kLake - lake.bed[c]); }
 }
 
 void Slides::reset(int dam) {
@@ -23,7 +49,7 @@ void Slides::reset(int dam) {
     nearLake_.clear();
     std::fill(lake.deep.begin(), lake.deep.end(), 0.0f);
     lake.still();
-    for (int j = 0; j < kDamRow; ++j) for (int i = 0; i < lake.w; ++i) { const size_t c = lake.cell(i, j); lake.deep[c] = std::max(0.0f, land::kLake - lake.bed[c]); }
+    fill();
     rock_.clear();
     lookAtDam();
     ++version;
@@ -33,7 +59,7 @@ void Slides::reset(int dam) {
 void Slides::lookAtDam() {
     constexpr float slot = 0.8f;
     constexpr int kSlots = static_cast<int>(kRim / slot + 0.5f);
-    std::vector<uint32_t> full(static_cast<size_t>(lake.w), 0);
+    std::vector<uint32_t> full(land::kCanyonWide, 0);
     const auto& spots = physics_.spots();
     const auto& objects = physics_.objects();
     for (ObjectId i = 0; i < objects.size(); ++i) {
@@ -41,7 +67,7 @@ void Slides::lookAtDam() {
         const Object& o = objects[i];
         const glm::vec3 h = o.desc.shape == ShapeKind::Cell ? glm::vec3(spots[i].across * 0.5f) : o.desc.size * 0.5f, p = o.curr.pos;
         if (p.y < 0) continue;
-        for (int c = 0; c < lake.w; ++c) {
+        for (int c = 0; c < land::kCanyonWide; ++c) {
             const float x = lake.lo.x + lake.step * (static_cast<float>(c) + 0.5f);
             if (std::abs(x - p.x) > h.x - 0.2f) continue;
             for (int s = 0; s < kSlots; ++s) if (const float y = (static_cast<float>(s) + 0.5f) * slot; std::abs(y - p.y) < h.y) full[static_cast<size_t>(c)] |= 1u << s;
@@ -50,7 +76,7 @@ void Slides::lookAtDam() {
     if (rock_.empty()) for (uint32_t f : full) rock_.push_back(~f);
     for (size_t c = 0; c < full.size(); ++c) full[c] |= rock_[c];
     bool open = false;
-    for (int c = 0; c < lake.w; ++c) {
+    for (int c = 0; c < land::kCanyonWide; ++c) {
         const size_t q = lake.cell(c, kDamRow);
         const float ground = std::max(-1.2f, land::height(lake.middle(c, kDamRow)));
         float sill = ground;
@@ -70,7 +96,7 @@ std::string Slides::flood() {
     const float level = lake.top({land::kRiver, -230});
     if (level < 12 || broken_) {
         destruction_.rebuild(dam_);
-        for (int j = 0; j < kDamRow; ++j) for (int i = 0; i < lake.w; ++i) { const size_t c = lake.cell(i, j); lake.deep[c] = std::max(0.0f, land::kLake - lake.bed[c]); }
+        fill();
         for (size_t c = lake.cell(0, kDamRow); c < lake.deep.size(); ++c) lake.deep[c] = 0;
         lake.still();
         broken_ = false;
@@ -160,8 +186,12 @@ void Slides::step() {
     if (lake.awake && tick_ % 2 == 0) {
         lake.run(2 * dt, 9.81f);
         double wet = 0;
-        const float sinks = (broken_ ? 0.006f : 0.05f) * 2 * dt;                               // the ground takes some of it
-        for (size_t c = lake.cell(0, kDamRow + 1); c < lake.deep.size(); ++c) if (lake.deep[c] > 0) { lake.deep[c] = std::max(0.0f, lake.deep[c] - sinks); wet += lake.deep[c]; }
+        const float whole = broken_ ? 0 : 0.05f;                                               // the dam stands again: what is left dries up
+        for (size_t c = lake.cell(0, kDamRow + 1); c < lake.deep.size(); ++c) if (float& d = lake.deep[c]; d > 0) {
+            if (drain_[c].sea) d *= 1 - 0.8f * 2 * dt;       // it spreads in the sea
+            d = std::max(0.0f, d - std::max(whole, drain_[c].sinks) * 2 * dt);                  // the ground takes some of it
+            if (!drain_[c].sea) wet += d;
+        }
         ++version;
         still_ = lake.speed < 0.25f && wet < 60 ? still_ + 1 : 0;
         if (still_ > 60) { still_ = 0; if (!broken_) lake.still(); else if (lake.speed < 0.05f) lake.awake = false; }
@@ -171,7 +201,7 @@ void Slides::step() {
         const float level = lake.top({land::kRiver, -230});
         if (level < land::kLake - 0.05f) {
             const float to = std::min(land::kLake, level + 0.09f);
-            for (int j = 0; j < kDamRow; ++j) for (int i = 0; i < lake.w; ++i) { const size_t c = lake.cell(i, j); if (lake.bed[c] < to) lake.deep[c] = std::max(lake.deep[c], to - lake.bed[c]); }
+            for (int j = 0; j < kDamRow; ++j) for (int i = 0; i < land::kCanyonWide; ++i) { const size_t c = lake.cell(i, j); if (lake.bed[c] < to) lake.deep[c] = std::max(lake.deep[c], to - lake.bed[c]); }
             ++version;
         }
     }

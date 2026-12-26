@@ -87,7 +87,7 @@ TEST_CASE("the dam breaks, the flood tears at the town, and everything can be re
     w.list(-400, -84, before);
     CHECK(reached > 3);
     CHECK(reached < 40);
-    CHECK(deepest > 0.9f);
+    CHECK(deepest > 0.5f);                                   // it was deeper while the water could not leave the canyon
     CHECK(w.lost(-400, -84, before) > 100);
     CHECK(w.lost(-400, -84, before) < 2400);
     w.city.build();
@@ -96,6 +96,29 @@ TEST_CASE("the dam breaks, the flood tears at the town, and everything can be re
     CHECK(w.s.lake.depth({-150, 32}) == 0);
     w.run(3);
     CHECK_FALSE(w.s.flooding());
+}
+
+TEST_CASE("the flood runs on past every border of the canyon, gets shallower and ends by itself") {
+    Wild w;
+    w.run(1);
+    w.s.flood();
+    const Flow& l = w.s.lake;
+    auto most = [&](float x0, float x1, float z0, float z1) { float d = 0; for (float x = x0; x < x1; x += 3) for (float z = z0; z < z1; z += 3) d = std::max(d, l.depth({x, z})); return d; };
+    float steepest = 0, sea = 0;
+    for (int t = 0; t < 95; ++t) {
+        w.run(1);
+        sea = std::max(sea, most(-320, -90, 152, 158));
+        // Never a wall of water: from one square to the next across the border the surface hardly changes, once the front has passed.
+        if (t > 60) for (float z = -80; z < 115; z += 3) steepest = std::max(steepest, std::abs(l.depth({-85.5f, z}) - l.depth({-82.5f, z})));
+    }
+    const float inside = most(-130, -90, -60, 60), near = most(-80, -60, -60, 60), far = most(-40, -20, -60, 60), end = most(60, 154, -200, 140);
+    std::printf("depth: canyon %.2f, industrial area %.2f, further on %.2f, at the end %.2f, step at the border %.2f, sea %.2f\n", inside, near, far, end, steepest, sea);
+    CHECK(near > 0.12f);
+    CHECK(near < inside + 0.05f);
+    CHECK(far < near);
+    CHECK(end < 0.09f);                                      // nothing is drawn below that
+    CHECK(steepest < 0.35f);
+    CHECK(sea > 0.02f);                                      // it leaves through the wall on that side
 }
 
 TEST_CASE("a recording shows the flood again, also after saving") {

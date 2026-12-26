@@ -68,7 +68,24 @@ void District::desert() {
     street({-300, 28}, {-212, 36}, {0.86f, 0.74f, 0.62f});
     street({-154, -58}, {-146, 28}, {0.90f, 0.76f, 0.62f});
     street({-154, 36}, {-146, 124}, {0.90f, 0.76f, 0.62f});
-    fixed("Canyon wall", {-204, 1.5f, 150.6f}, {240, 9.0f, 1.2f}, M::Stone, kStrata, kWhite);
+    // The wall towards the sea. The river leaves through its mouth, and floods through the arches too. Bars keep everybody else in.
+    {
+        std::vector<glm::vec3> holes{{land::kRiver, land::kMouthHalf, 3.4f}};                     // x, half its width, how high it is open
+        for (float a : land::kArches) holes.push_back({a, land::kArchHalf, 2.6f});
+        std::sort(holes.begin(), holes.end(), [](auto& a, auto& b) { return a.x < b.x; });
+        const float z = land::kWallZ, top = 6;
+        float from = land::kCanyonLo.x;
+        auto solid = [&](float a, float b, float low) { fixed("Canyon wall", {(a + b) * 0.5f, (low + top) * 0.5f, z}, {b - a, top - low, 1.2f}, M::Stone, kStrata, kWhite); };
+        for (const glm::vec3& h : holes) {
+            solid(from, h.x - h.y, -3);
+            solid(h.x - h.y, h.x + h.y, h.z);
+            const int n = static_cast<int>(h.y * 2 / 0.75f + 0.5f);
+            for (int i = 1; i < n; ++i) fixed("River bars", {h.x - h.y + h.y * 2 * f(i) / f(n), (h.z - 3) * 0.5f, z}, {0.09f, h.z + 3, 0.09f}, M::Steel, kPaint, glm::vec3(0.16f, 0.14f, 0.13f));
+            from = h.x + h.y;
+        }
+        solid(from, land::kCanyonHi.x, -3);
+        fixed("Seabed", {land::kRiver, -3.1f, z + 20}, {240, 1, 40}, M::Stone, kDirt, {0.55f, 0.52f, 0.42f});       // the shore outside
+    }
     // The river, which is never quite dry. App::layWater() draws it.
     pools_.push_back({{land::kRiver - 13, land::kDam + 16}, {land::kRiver + 13, 150}, -1.2f});
 

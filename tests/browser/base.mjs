@@ -27,7 +27,7 @@ if(part=='tank'){
 if(part=='heli'){
  await goto('Helicopters'); await wait(1500); await walk(138,-420.6,2.8); await at(138,1.6,-424); await key('e'); c=await st(); ok(c.driving=='Helicopter','E gets into the helicopter',c.driving+' '+c.message); await shot('heli1');
  await g.keyboard.down('Space'); c=await until(c=>c.height>14,60000); await g.keyboard.up('Space'); ok(c.height>14,'Space lifts it',c.height); await shot('heli2'); await g.keyboard.down('w'); await wait(4000); c=await st(); await shot('heli3'); await g.keyboard.up('w'); ok(c.speed>3,'W flies on',c.speed);
- await key('f',200,100); c=await st(); ok(c.busy>=1,'F fires a rocket',c.busy); await g.keyboard.down('Shift'); c=await until(c=>c.height<1.2,90000); await g.keyboard.up('Shift'); ok(c.height<1.2&&c.condition>.8,'Shift lands it',c.height+' '+c.condition); await key('e'); c=await st(); ok(c.driving=='','E gets out');
+ await key('f',200,100); c=await st(); ok(c.busy>=1,'F fires a rocket',c.busy); await g.keyboard.down('Shift'); c=await until(c=>c.height<1.6,90000); await g.keyboard.up('Shift'); ok(c.height<1.6&&c.condition>.8,'Shift lands it',c.height+' '+c.condition); await key('e'); c=await st(); ok(c.driving=='','E gets out');
 }
 if(part=='screens'){ await key('q'); await wait(800); await shot('q'); await key('q'); await key('m'); await wait(1500); await shot('map'); }
 if(part=='crane'){

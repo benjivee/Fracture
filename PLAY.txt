@@ -1,4 +1,4 @@
-FRACTURE 0.30.0 - No two buildings alike
+FRACTURE 0.31.0 - A steady picture, and a flood without borders
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -98,6 +98,8 @@ E at the green button of the lift takes you to the top. Break one mast and all c
 RED CANYON (west end of the main street, or M)
 A clay town, a power house and a dam with a lake behind it, with two boats. Blow a hole in the dam with anything you like, and the water finds it:
 the bigger the hole, the bigger the flood. It carries off cars, boulders and you, and breaks walls. Mend the dam and the lake fills up again.
+The flood does not stop at the canyon: it runs on into the industrial area and over the beach, shallower the further it gets, and out to the sea
+through the barred arches in the wall.
 INSIDE THE BUILDINGS
 Walk in through a door, or make one. Office blocks, flats, shops, the hospital, the school, the police station, the factory and more have
 stairs, rooms with doorways and furniture. Just walk up the steps, no jumping needed.

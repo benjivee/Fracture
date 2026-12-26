@@ -24,7 +24,7 @@ public:
     Style style;
     std::vector<float> bed, deep, rough;                     // rough: extra drag, where buildings stand
     std::vector<uint8_t> held;                               // squares that do not move yet
-    bool openEnd = false;                                    // runs out over the far edge in z
+    std::vector<uint8_t> brook;                              // squares that are drawn wet even when nothing has run there: a river that never dries up
     bool awake = false;
     float speed = 0;                                         // the fastest square in the last step
 

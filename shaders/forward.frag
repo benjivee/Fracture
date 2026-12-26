@@ -73,7 +73,7 @@ void wornRoad(vec3 world, float dist, inout vec3 col, inout float rough, inout v
     bool lane = max(size.x, size.y) > wide * 1.15 && wide > 5.0 && wide < 14.0;
     float across = size.x < size.y ? vLocal.x : vLocal.z, along = size.x < size.y ? p.y : p.x, half_ = wide * 0.5, edge = half_ - abs(across);
     if (lane) {
-        float c = abs(abs(across) - wide * 0.25), track = exp(-pow((c - 0.78) / 0.30, 2.0)), drip = exp(-pow(c / 0.32, 2.0));
+        float c = abs(abs(across) - wide * 0.25), track = exp(-(c - 0.78) * (c - 0.78) / 0.09), drip = exp(-c * c / 0.1024);         // not pow(): it knows no negative numbers
         float uneven = texture(noiseTex, vec2(along * 0.018, across * 0.10)).r;
         col *= 1.0 + 0.16 * track * (0.4 + uneven) - 0.24 * drip * smoothstep(0.35, 0.75, uneven);
         rough = mix(rough, rough * 0.80, track);
@@ -564,7 +564,7 @@ void main() {
     float NoL = clamp(dot(N, L), 0.0, 1.0), NoV = clamp(dot(N, V), 1e-3, 1.0), NoH = clamp(dot(N, H), 0.0, 1.0), VoH = clamp(dot(V, H), 0.0, 1.0);
     vec3 f0 = mix(vec3(0.04), albedo, metal), diffuse = albedo * (1.0 - metal);
     float a = rough * rough, a2 = a * a;
-    float D = a2 / (PI * pow(NoH * NoH * (a2 - 1.0) + 1.0, 2.0));
+    float lobe = NoH * NoH * (a2 - 1.0) + 1.0, D = a2 / (PI * lobe * lobe);
     float Vis = 0.5 / mix(2.0 * NoL * NoV, NoL + NoV, a);
     vec3 Fr = f0 + (1.0 - f0) * pow(1.0 - VoH, 5.0);
     float geo = max(dot(geoN, L), 0.0);

@@ -29,9 +29,14 @@ constexpr glm::vec2 kCanyonLo{-324, -290}, kCanyonHi{-84, 150};
 // Open country between the regions: dry hills from the canyon to the valley, and a coast with dunes from the canyon to the harbour.
 constexpr glm::vec2 kSteppeLo{-84, -290}, kSteppeHi{96, -86}, kCoastLo{-84, 120}, kCoastHi{96, 294};
 constexpr float kRiver = -204, kDam = -174.5f, kLake = 17, kMouth = -96;        // Red Canyon: the middle of the river, the dam, the height of the lake, and where the canyon opens
-// The squares of the moving water, 3 metres each.
+// The squares of the moving water, 3 metres each, from the north-west corner of the canyon. They reach far beyond it, over the industrial
+// area and into the sea, so that a flood can run out there. The first `kCanyonWide` of a row lie in the canyon.
 constexpr float kSquare = 3;
-constexpr glm::ivec2 kWater{80, 146};
+constexpr glm::ivec2 kWater{160, 164};
+constexpr int kCanyonWide = 80;
+// The wall between the canyon and the sea has a mouth for the river, half as wide as `kMouthHalf` tells, and arches for the floods.
+constexpr float kWallZ = 150.6f, kMouthHalf = 12, kArchHalf = 6;
+constexpr float kArches[] = {-300, -276, -252, -228, -180, -156, -132, -108};
 // What is seen of the hills, cut into pieces that can be drawn one by one. Corners three by three, in shares of `size` around `pos`.
 struct Piece { glm::vec3 pos{0}, size{1}; int which = 0; bool rock = false; std::vector<glm::vec3> corners; };
 const std::vector<Piece>& pieces();

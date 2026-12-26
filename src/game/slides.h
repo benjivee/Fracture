@@ -22,6 +22,8 @@ public:
     static constexpr float kRim = 19.2f;                     // of the dam
 
 private:
+    struct Drain { float sinks = 0; bool sea = false; };     // metres a second that vanish in the ground
+    void fill();
     void lookAtDam();
     void press(Flow& f, std::vector<ObjectId>& near);
     float random() { return static_cast<float>(rng_()) / 4294967296.0f; }
@@ -30,6 +32,7 @@ private:
     int dam_ = -1, tick_ = 0, still_ = 0, blow_ = 0;
     bool broken_ = false;
     std::vector<ObjectId> nearLake_;
+    std::vector<Drain> drain_;                               // for every square
     std::vector<uint32_t> rock_;                             // per column of squares: what no block covers when the dam is whole. There it meets the cliff
     std::string news_;
     std::mt19937 rng_{23};

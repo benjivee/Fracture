@@ -21,7 +21,9 @@ float canyon(float x, float z) {
     const float bend = z < kDam - 20 || (z > kDam + 12 && z < kMouth) ? (noise(z * 0.05f, x > kRiver ? 3.0f : 7.0f) - 0.5f) * 12 : 0;
     float d = std::abs(x - kRiver) - half + bend;
     d = std::max(d, z < kDam - 60 ? kCanyonLo.y + 16 - z : -1.0f);                             // the far end of the lake
-    if (std::abs(x - kRiver) > 15) d = std::max(d, (z - (kCanyonHi.y - 7)) * 0.42f);       // a low bank at the southern edge
+    bool low = std::abs(x - kRiver) <= 15;                   // a low bank at the southern edge, with ways through it for the river and for floods
+    for (float a : kArches) low |= std::abs(x - a) < kArchHalf + 1;
+    if (!low) d = std::max(d, (z - (kCanyonHi.y - 7)) * 0.42f);
     d = std::max(d, (kCanyonLo.x + 20 - x) * 1.2f);          // red rocks along the western edge
     // Steps of rock, each with a steep face.
     float h = 0;

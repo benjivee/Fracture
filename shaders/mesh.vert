@@ -12,6 +12,7 @@ out vec3 vLocalN;
 flat out vec4 vRot, vSize, vTint, vMisc;
 flat out float vRound;
 out float vFoam;
+invariant gl_Position;                // some chips would else work it out a little differently in every pass
 void main() {
     vec3 p, n;
     if (iPos.w > 0.0) {                       // rounded box: corners keep their size at any scale

@@ -57,7 +57,7 @@ public:
     FrameStats stats() const { return stats_; }
 
 private:
-    static constexpr int kMaxItems = 24576, kBloom = 5, kCascades = 3, kRain = 3, kWide = 4, kMaps = 5, kSurfaces = 21, kTexture = 512;
+    static constexpr int kBloom = 5, kCascades = 3, kRain = 3, kWide = 4, kMaps = 5, kSurfaces = 21, kTexture = 512;
     struct Batch { size_t mesh; int first, count; bool leaves = false; };
     struct Target { GLuint tex = 0, fbo = 0; int w = 0, h = 0; };
     GLuint program(const char* vert, const char* frag, const std::string& defines = "");

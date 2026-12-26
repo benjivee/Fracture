@@ -17,14 +17,14 @@ template <class Deep, class Speed> std::vector<Vertex> surfaceOf(const Flow& f, 
     constexpr float thin = 0.09f;                             // a thinner layer would lie level with the roads and flicker through them
     for (size_t c = 0; c < n; ++c) {
         const float d = deep(c);
-        if (d > thin || f.bed[c] < -1.1f) { wet[c] = 1; top[c] = f.bed[c] + d; continue; }
+        if (d > thin || f.brook[c]) { wet[c] = 1; top[c] = f.bed[c] + d; continue; }
         float near = f.bed[c] - 7;                           // well under the hill, whose own triangles are larger than these squares
         bool shore = false;
         for (int k = 0; k < 4; ++k) {
             const int i = static_cast<int>(c % w) + (k == 0) - (k == 1), j = static_cast<int>(c / w) + (k == 2) - (k == 3);
             if (i < 0 || j < 0 || i >= f.w || j >= f.h) continue;
             const size_t o = f.cell(i, j);
-            if (const float e = deep(o); e > thin || f.bed[o] < -1.1f) { near = shore ? std::min(near, f.bed[o] + e) : f.bed[o] + e; shore = true; }
+            if (const float e = deep(o); e > thin || f.brook[o]) { near = shore ? std::min(near, f.bed[o] + e) : f.bed[o] + e; shore = true; }
         }
         top[c] = shore ? std::min(f.bed[c] - 0.5f, near) : near;
     }
@@ -57,13 +57,21 @@ void App::layWater() {
         while (from > 0 && now - from < 5 && ticks[static_cast<size_t>(from - 1)]->sheets[0] == a) --from;
         while (to + 1 < static_cast<int>(ticks.size()) && to - now < 5 && ticks[static_cast<size_t>(to)]->sheets[0] == a) ++to;
         const auto& b = ticks[static_cast<size_t>(to)]->sheets[0];
+        // Recordings from before 0.31 know only the canyon, 80 by 146 squares.
+        constexpr size_t oldWide = 80, oldSize = 80 * 146;
+        const bool old = a && b && a->size() == oldSize && b->size() == oldSize;
+        auto kept = [&](const std::vector<uint8_t>& s, size_t c) {
+            if (!old) return s[c];
+            const size_t i = c % static_cast<size_t>(f.w), o = c / static_cast<size_t>(f.w) * oldWide + i;
+            return i < oldWide && o < oldSize ? s[o] : uint8_t{0};
+        };
         const float part = to > from ? std::clamp((show_->at() - static_cast<float>(from)) / static_cast<float>(to - from), 0.0f, 1.0f) : 0;
-        const bool ok = a && b && a->size() == f.deep.size() && b->size() == f.deep.size();
+        const bool ok = old || (a && b && a->size() == f.deep.size() && b->size() == f.deep.size());
         if (laid_ == -2 && (!ok || a == b) && laidFrom_ == a.get()) return;
         laid_ = -2;
         laidFrom_ = a.get();
-        auto deep = [&](size_t c) { return ok ? 0.1f * glm::mix(static_cast<float>((*a)[c]), static_cast<float>((*b)[c]), part) : f.deep[c]; };
-        const auto points = surfaceOf(f, wet, deep, [&](size_t c, float slope) { const float m = mud(f, c); return m > 0 && ok && (*a)[c] > 1 ? m + 0.7f * glm::smoothstep(0.03f, 0.25f, slope) : 0.0f; });
+        auto deep = [&](size_t c) { return ok ? 0.1f * glm::mix(static_cast<float>(kept(*a, c)), static_cast<float>(kept(*b, c)), part) : f.deep[c]; };
+        const auto points = surfaceOf(f, wet, deep, [&](size_t c, float slope) { const float m = mud(f, c); return m > 0 && ok && kept(*a, c) > 1 ? m + 0.7f * glm::smoothstep(0.03f, 0.25f, slope) : 0.0f; });
         renderer_->sheet(points, wet);
         return;
     }

@@ -519,7 +519,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
                 for (auto& [near, d] : list) {
                     const bool flat = m == static_cast<size_t>(MeshId::Box) && (!picture || dot > 0 || d->bevel * focal * static_cast<float>(rh_) * 0.5f < 0.7f * near);
                     const bool few = crown && (picture ? near > (set_.fine ? 10.0f : 5.0f) * glm::length(d->size) || dot > 0 : stage >= 2);           // fewer, larger sheets from far away
-                    if ((flat || few) == (far == 1) && out.size() < kMaxItems) write(*d, flat);
+                    if ((flat || few) == (far == 1)) write(*d, flat);
                 }
                 const int count = static_cast<int>(out.size()) - first;
                 if (count) (picture ? solid : casters[stage]).push_back({!far ? m : crown ? m + 1 : static_cast<size_t>(MeshId::FlatBox), first, count, sheets});
