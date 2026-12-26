@@ -148,7 +148,7 @@ void District::desert() {
 void District::country() {
     Destruction& d = destruction_;
     for (int k : {land::Steppe, land::Coast}) hills(k, kWild, k == land::Steppe ? kStrata : static_cast<int>(Surface::Stone), glm::vec3(0));
-    fixed("Hedge", {68, 1.4f, land::kSteppeLo.y}, {56, 2.8f, 1.6f}, M::Stone, static_cast<int>(Surface::Leaves), {0.09f, 0.17f, 0.05f});
+    for (glm::vec2 e : {glm::vec2(40, 68), {84, 96}}) fixed("Hedge", {(e.x + e.y) * 0.5f, 1.4f, land::kSteppeLo.y}, {e.y - e.x, 2.8f, 1.6f}, M::Stone, static_cast<int>(Surface::Leaves), {0.09f, 0.17f, 0.05f});
 
     uint32_t seed = 77;
     auto random = [&](float a, float b) { seed = seed * 1664525u + 1013904223u; return a + (b - a) * static_cast<float>(seed >> 8) / 16777216.0f; };

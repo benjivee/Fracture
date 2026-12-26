@@ -229,8 +229,8 @@ void main() {
     float off = vMisc.y;
     vec2 shift = vec2(off, 0.0625 + floor(off * 16.0) * 0.125); // centres boards on planks, varies per object
     vec4 alb = vec4(0), det = vec4(0); vec3 bump = vec3(0);
-    bool snowy = abs(vSize.w - 20.0) < 0.5, strata = abs(vSize.w - 21.0) < 0.5, wild = abs(vSize.w - 23.0) < 0.5, plant = vSize.w > 23.5 && vSize.w < 27.5, car = vSize.w > 27.5, water = vSize.w > 18.5 && !snowy && !strata && !wild && !plant && !car;
-    float layer = car ? 6.0 : plant ? (vSize.w < 24.5 ? 18.0 : vSize.w < 25.5 ? 19.0 : vSize.w < 26.5 ? 17.0 : 20.0) : snowy || wild ? 9.0 : strata ? 5.0 : vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
+    bool snowy = abs(vSize.w - 20.0) < 0.5, strata = abs(vSize.w - 21.0) < 0.5, wild = abs(vSize.w - 23.0) < 0.5, plant = vSize.w > 23.5 && vSize.w < 27.5, car = vSize.w > 27.5, lava = abs(vSize.w - 22.0) < 0.5 && vTint.g > 0.5, water = vSize.w > 18.5 && !lava && !snowy && !strata && !wild && !plant && !car;
+    float layer = car ? 6.0 : plant ? (vSize.w < 24.5 ? 18.0 : vSize.w < 25.5 ? 19.0 : vSize.w < 26.5 ? 17.0 : 20.0) : lava ? 5.0 : snowy || wild ? 9.0 : strata ? 5.0 : vSize.w > 15.0 ? 12.0 : vSize.w;                // rows of windows and signs are painted steel underneath
     addAxis(w.x, lp.zy + shift, dx.zy, dy.zy, vec3(0, 0, 1), vec3(0, 1, 0), layer, alb, det, bump);
     addAxis(w.y, lp.zx + shift, dx.zx, dy.zx, vec3(0, 0, 1), vec3(1, 0, 0), layer, alb, det, bump);
     addAxis(w.z, lp.xy + shift, dx.xy, dy.xy, vec3(1, 0, 0), vec3(0, 1, 0), layer, alb, det, bump);
@@ -265,6 +265,30 @@ void main() {
         albedo *= mix(1.0, (0.62 + 0.76 * gully) * (0.70 + 0.60 * ledge) * (0.80 + 0.40 * crumb), wall);
         lamp = albedo;
         N = normalize(N + (vec3(0.0, 1.2, 0.0) * (ledge - 0.5) + vec3(-geoN.z, 0.0, geoN.x) * (texture(noiseTex, along * vec2(0.055, 0.008) + vec2(0.01, 0.0)).r - gully) * 5.0) * wall);
+    }
+    if (lava) {
+        // A dark crust that drifts along, and between its plates and wherever it is thin the glow from below. Two copies take turns, so that it can flow for ever.
+        float hot = vFoam, t = F.opts.z * 0.11, glow = 0.0, coarse = 0.0;
+        vec2 way = geoN.xz / (0.08 + length(geoN.xz)) * 5.0 * hot;
+        for (int i = 0; i < 2; ++i) {
+            float ph = fract(t + 0.5 * float(i)), turn = floor(t + 0.5 * float(i));
+            vec2 q = vWorld.xz - way * (ph - 0.5) + vec2(turn * 3.7, turn * 1.9 + 5.0 * float(i));
+            float bend = texture(noiseTex, q * 0.021).r, n = texture(noiseTex, q * 0.045 + 0.06 * bend).r, m = texture(noiseTex, q * 0.16 + 0.1 * n).r;
+            float seam = 1.0 - smoothstep(0.0, 0.10, abs(n - 0.5)), fine = 1.0 - smoothstep(0.0, 0.07, abs(m - 0.5));
+            float w2 = 1.0 - abs(2.0 * ph - 1.0);
+            glow += w2 * (0.75 * seam + 0.35 * fine + 0.45 * smoothstep(0.45, 0.75, bend));
+            coarse += w2 * (0.6 * m + 0.4 * n);
+        }
+        float open = smoothstep(0.02, 0.35, hot);
+        glow = clamp(glow * (0.30 + 0.62 * hot) + smoothstep(0.70, 1.0, hot) * 0.22 - 0.24, 0.0, 1.0) * open;
+        vec2 rp = vWorld.xz * 0.12, e = vec2(0.006, 0.0);                                  // ropes and slabs of rock
+        float r0 = texture(noiseTex, rp).r + 0.5 * texture(noiseTex, rp * 4.3).r;
+        vec2 dents = vec2(texture(noiseTex, rp + e.xy).r + 0.5 * texture(noiseTex, rp * 4.3 + e.xy * 4.3).r, texture(noiseTex, rp + e.yx).r + 0.5 * texture(noiseTex, rp * 4.3 + e.yx * 4.3).r) - r0;
+        albedo = lamp = mix(vec3(0.095, 0.087, 0.083) * (0.25 + 1.0 * smoothstep(0.45, 1.05, r0)) * (0.75 + 0.5 * alb.a), vec3(0.060, 0.054, 0.052) * (0.55 + 0.95 * coarse), open);
+        seen = mix(vec3(0.75, 0.035, 0.003), vec3(4.6, 1.05, 0.10), smoothstep(0.20, 0.95, glow)) * smoothstep(0.02, 0.55, glow);
+        rough = 0.86;
+        metal = 0.0;
+        N = normalize(mix(N, geoN, 0.25 + 0.5 * glow) - vec3(dents.x, 0.0, dents.y) * 4.0 * (1.0 - glow) / (1.0 + 0.02 * dist));
     }
     if (car && !glass) {
         int kind = int(vSize.w + 0.5);
@@ -390,6 +414,12 @@ void main() {
             albedo = mix(albedo, broken(gu, gx, gy, 16.0, away) * vec3(1.02, 0.93, 0.84), sa);
             laid = mix(laid, textureGrad(detailTex, vec3(gu, 16.0), gx, gy), sa);
         }
+        if (wild && land.g > 0.01) {                                         // ash and cinders of the volcano, black with a touch of rust
+            float cinder = cover(land.g, 0.6 * patchy + 0.4 * texture(noiseTex, vWorld.xz * 0.05).r);
+            vec3 black = mix(vec3(0.030, 0.028, 0.028), vec3(0.085, 0.045, 0.032), smoothstep(0.52, 0.75, texture(noiseTex, vWorld.zx * 0.017 + vWorld.y * 0.01).r)) * (0.55 + 1.1 * alb.a);
+            albedo = mix(albedo, black, cinder);
+            gr *= 1.0 - cinder;
+        }
         // Rock comes through where it is steep.
         float steep = wild ? smoothstep(0.86, 0.76, geoN.y + 0.16 * (patchy - 0.5)) * smoothstep(0.985, 0.95, geoN.y) : 0.0;
         if (woods) {
@@ -397,7 +427,7 @@ void main() {
             albedo = mix(albedo, vec3(0.034, 0.058, 0.022) * (0.35 + 1.5 * crowns), where);
             steep = 0.0;
         }
-        if (steep > 0.0) albedo = mix(albedo, mix(vec3(0.24, 0.23, 0.21), redRock(vWorld), smoothstep(0.1, 0.5, land.r) * step(vWorld.z, 60.0)) * (0.55 + 0.8 * alb.a), steep);
+        if (steep > 0.0) albedo = mix(albedo, mix(mix(vec3(0.24, 0.23, 0.21), redRock(vWorld), smoothstep(0.1, 0.5, land.r) * step(vWorld.z, 60.0)), vec3(0.075, 0.066, 0.063), wild ? land.g : 0.0) * (0.55 + 0.8 * alb.a), steep);
         land.g *= 1.0 - 0.8 * steep;
         float loose = max(gr, sa) * (1.0 - steep);
         N = normalize(mix(N, normalize(geoN + vec3(laid.x * 2.0 - 1.0, 0.0, laid.y * 2.0 - 1.0) * (1.0 - 0.6 * away)), loose));
@@ -407,7 +437,7 @@ void main() {
         metal = 0.0;
         lamp = albedo;
     }
-    if (vSize.w > 15.0 && !water && !snowy && !strata && !wild && !plant && !car) {
+    if (vSize.w > 15.0 && !water && !lava && !snowy && !strata && !wild && !plant && !car) {
         bool alongX = vSize.x > vSize.z;
         vec2 q = alongX ? vLocal.xy : vLocal.zy, size = alongX ? vSize.xy : vSize.zy, aa = max(alongX ? abs(dx.xy) + abs(dy.xy) : abs(dx.zy) + abs(dy.zy), vec2(0.001)) * 1.5;
         float side = alongX ? vLocalN.z : -vLocalN.x;
@@ -479,7 +509,7 @@ void main() {
     if (!glass && !car) albedo *= 0.80 + 0.40 * broad;
     if (layer == 0.0) albedo *= 1.0 - 0.22 * smoothstep(0.55, 0.0, vWorld.y) * smoothstep(0.25, 0.75, texture(noiseTex, vWorld.xz * 0.12 + vWorld.y * 0.06).r);
 
-    if (!glass && !car && !wild && !water && !snowy && !strata && !plant) {
+    if (!glass && !car && !wild && !water && !lava && !snowy && !strata && !plant) {
         if (geoN.y > 0.9) {
             if (layer == 8.0 && matt < 0.5) wornRoad(vWorld, dist, albedo, rough, N, det.w);
             else if ((layer == 12.0 || layer == 6.0) && vSize.w < 15.0 && vWorld.y < 0.19 && vSize.y < 0.07) {             // lines on the road, worn off by tyres
@@ -533,7 +563,7 @@ void main() {
     }
     float ao = det.w;
     // Rain and snow lie only where the sky can be seen from: a depth map from straight above tells.
-    float white = max(F.air.z * (1.0 - 0.9 * land.r), land.g * (layer == 8.0 ? 0.52 : 1.1)), damp = F.air.y * (1.0 - 0.85 * land.r) * (1.0 - land.g);
+    float white = F.air.z * (1.0 - 0.9 * land.r), damp = F.air.y * (1.0 - 0.85 * land.r) * (1.0 - land.g);
     if (damp + white > 0.004 && !glass && !snowy && !woods) {
         vec4 q = F.shadow[3] * vec4(vWorld + geoN * 0.18 + vec3(0.0, 0.10, 0.0), 1.0);
         float open = any(greaterThan(abs(q.xy), vec2(0.98))) ? 1.0 : texture(shadowMap, vec4(q.xy * 0.5 + 0.5, 3.0, q.z * 0.5 + 0.5));

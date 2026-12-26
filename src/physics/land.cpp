@@ -56,6 +56,28 @@ float coast(float x, float z) {
     return std::max(-9.0f, shore + dune + head);
 }
 
+// A cone with a crater. The rim is lower in the east, and from there a gully runs down to the plain with the village.
+float volcano(float x, float z) {
+    const glm::vec2 d = glm::vec2(x, z) - kCrater;
+    const float r = glm::length(d), a = std::atan2(d.y, d.x), out = std::clamp((r - kRim) / (kFoot - kRim), 0.0f, 1.0f);
+    const float ribs = 0.5f + 0.5f * std::sin(a * 9 + 3 * noise(a * 2 + 9, r * 0.02f)), breach = std::exp(-a * a / 0.09f);
+    float h = kTop * std::pow(1 - out, 1.45f) - 5.5f * ribs * out * (1 - out) * 2.2f + 3 * (noise(x * 0.08f, z * 0.08f) - 0.5f) * smooth(1, 0.8f, out);
+    h -= 9 * breach * smooth(kFoot, kRim + 6, r);
+    h -= 3.5f * std::exp(-d.y * d.y / 90) * smooth(0, 24, d.x) * smooth(kFoot + 14, kFoot - 30, r);          // the gully
+    if (r < kRim) h = glm::mix(kPit, h, smooth(kCraterFloor, kRim, r));
+    h = std::max(h, 0.0f);
+    if (r >= kFoot) h = 0;
+    // Banks of old lava on both sides of the gully lead whatever comes down it to the village.
+    const float off = (std::abs(z - kCrater.y) - 31 - 3 * noise(x * 0.05f, z > kCrater.y ? 7.0f : 2.0f)) / 8;
+    h += 5.0f * std::max(0.0f, 1 - off * off) * smooth(-118, -92, x) * smooth(-10, -28, x);
+    // Bare hills close the west and the north, and meet the canyon and the dry hills in the south.
+    const float roll = 6 * noise(x * 0.03f + 11, z * 0.03f) + 2.5f * noise(x * 0.08f, z * 0.08f + 4), east = smooth(96, 74, x);
+    h = std::max(h, (9 + roll) * smooth(-300, -320, x));
+    h = std::max(h, (7 + roll) * smooth(-478, -496, z) * east);
+    const float south = x < kCanyonHi.x ? canyon(x, kCanyonLo.y) : steppe(x, kSteppeLo.y);
+    return std::max(0.0f, glm::mix(h, south, smooth(kVolcanoHi.y - 32, kVolcanoHi.y, z)));
+}
+
 Grid make(glm::vec2 lo, glm::vec2 hi, float (*f)(float, float)) {
     Grid g;
     g.lo = lo;
@@ -98,7 +120,7 @@ std::vector<glm::vec3> Grid::triangles(const std::vector<uint8_t>& without) cons
 }
 
 const Grid& grid(int which) {
-    static const Grid all[] = {make(kCanyonLo, kCanyonHi, canyon), make(kSteppeLo, kSteppeHi, steppe), make(kCoastLo, kCoastHi, coast)};
+    static const Grid all[] = {make(kCanyonLo, kCanyonHi, canyon), make(kSteppeLo, kSteppeHi, steppe), make(kCoastLo, kCoastHi, coast), make(kVolcanoLo, kVolcanoHi, volcano)};
     return all[which];
 }
 float height(glm::vec2 p) {

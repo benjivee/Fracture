@@ -3,12 +3,12 @@
 #include "physics/land.h"
 
 namespace fr {
-const std::array<District::Area, 10>& District::areas() {
-    static const std::array<Area, 10> all{{{"Industrial District", kDistrictLo, kDistrictHi, {0.21f, 0.18f, 0.15f}}, {"Metro City", kCityLo, kCityHi, {0.17f, 0.19f, 0.22f}},
+const std::array<District::Area, 11>& District::areas() {
+    static const std::array<Area, 11> all{{{"Industrial District", kDistrictLo, kDistrictHi, {0.21f, 0.18f, 0.15f}}, {"Metro City", kCityLo, kCityHi, {0.17f, 0.19f, 0.22f}},
                                           {"Harbor Bay", {96, 94}, {342, kHi.y}, {0.20f, 0.20f, 0.19f}}, {"Green Valley", {96, -290}, {342, -80}, {0.13f, 0.21f, 0.11f}},
                                           {"Military Base", {96, kLo.y}, {452, -290}, {0.17f, 0.19f, 0.13f}}, {"Airport", {342, -290}, {736, -80}, {0.17f, 0.20f, 0.20f}},
                                           {"East City", kEastLo, kEastHi, {0.18f, 0.18f, 0.23f}}, {"Red Canyon", land::kCanyonLo, land::kCanyonHi, {0.26f, 0.16f, 0.10f}},
-                                          {"Dust Hills", {land::kSteppeLo.x, land::kSteppeLo.y}, {land::kSteppeHi.x, kDistrictLo.y}, {0.24f, 0.19f, 0.11f}}, {"Sunset Beach", {land::kCoastLo.x, kDistrictHi.y}, {96, 168}, {0.28f, 0.23f, 0.15f}}}};
+                                          {"Dust Hills", {land::kSteppeLo.x, land::kSteppeLo.y}, {land::kSteppeHi.x, kDistrictLo.y}, {0.24f, 0.19f, 0.11f}}, {"Sunset Beach", {land::kCoastLo.x, kDistrictHi.y}, {96, 168}, {0.28f, 0.23f, 0.15f}}, {"Fire Mountain", land::kVolcanoLo, land::kVolcanoHi, {0.16f, 0.08f, 0.07f}}}};
     return all;
 }
 

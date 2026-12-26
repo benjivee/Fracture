@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(FRACTURE VERSION 0.33.0 LANGUAGES C CXX)
+project(FRACTURE VERSION 0.34.0 LANGUAGES C CXX)
 # With Emscripten this builds the game as one page, index.html. With a normal compiler it builds the tests.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,7 +36,7 @@ FetchContent_MakeAvailable(JoltPhysics glm)
 # The simulation has no graphics in it, so tests can run anywhere.
 add_library(fracture_sim STATIC
   src/materials/materials.cpp src/physics/physics.cpp src/player/player.cpp
-  src/tools/grabber.cpp src/tools/breaker.cpp src/tools/spawner.cpp src/tools/builder.cpp src/tools/mender.cpp src/tools/toolbox.cpp src/tools/arsenal.cpp src/game/garage.cpp src/game/nuke.cpp src/game/military.cpp src/game/airport.cpp src/game/wilds.cpp src/game/meadow.cpp src/game/wild_buildings.cpp src/game/flow.cpp src/game/slides.cpp src/game/tsunami.cpp src/physics/land.cpp src/physics/dig.cpp src/game/digging.cpp src/physics/climate.cpp src/game/weather.cpp src/game/disasters.cpp src/game/recorder.cpp src/game/film.cpp src/game/water.cpp src/game/regions.cpp src/game/travel.cpp src/game/outlines.cpp src/game/interiors.cpp src/game/region_buildings.cpp src/game/yard.cpp
+  src/tools/grabber.cpp src/tools/breaker.cpp src/tools/spawner.cpp src/tools/builder.cpp src/tools/mender.cpp src/tools/toolbox.cpp src/tools/arsenal.cpp src/game/garage.cpp src/game/nuke.cpp src/game/military.cpp src/game/airport.cpp src/game/wilds.cpp src/game/fire_mountain.cpp src/game/meadow.cpp src/game/wild_buildings.cpp src/game/flow.cpp src/game/slides.cpp src/game/tsunami.cpp src/game/volcano.cpp src/physics/land.cpp src/physics/dig.cpp src/game/digging.cpp src/physics/climate.cpp src/game/weather.cpp src/game/disasters.cpp src/game/recorder.cpp src/game/film.cpp src/game/water.cpp src/game/regions.cpp src/game/travel.cpp src/game/outlines.cpp src/game/interiors.cpp src/game/region_buildings.cpp src/game/yard.cpp
   src/game/building.cpp src/game/structures.cpp src/game/district.cpp src/game/career.cpp src/game/work.cpp src/game/city.cpp src/game/city_buildings.cpp src/game/downtown.cpp src/game/shapes.cpp src/game/east_city.cpp
   src/destruction/patterns.cpp src/destruction/destruction.cpp src/destruction/fire.cpp src/structure/frame.cpp)
 target_include_directories(fracture_sim PUBLIC src)
@@ -78,7 +78,7 @@ else()
   fracture_dep(doctest doctest doctest/doctest v2.5.3 SOURCE_SUBDIR none)
   FetchContent_MakeAvailable(doctest)
   enable_testing()
-  add_executable(fracture_tests tests/test_main.cpp tests/test_physics.cpp tests/test_structure.cpp tests/test_destruction.cpp tests/test_district.cpp tests/test_career.cpp tests/test_arsenal.cpp tests/test_garage.cpp tests/test_military.cpp tests/test_airport.cpp tests/test_east.cpp tests/test_shapes.cpp tests/test_weather.cpp tests/test_regions.cpp tests/test_wilds.cpp tests/test_tsunami.cpp tests/test_digging.cpp tests/test_interiors.cpp tests/test_disasters.cpp tests/test_recorder.cpp tests/test_travel.cpp)
+  add_executable(fracture_tests tests/test_main.cpp tests/test_physics.cpp tests/test_structure.cpp tests/test_destruction.cpp tests/test_district.cpp tests/test_career.cpp tests/test_arsenal.cpp tests/test_garage.cpp tests/test_military.cpp tests/test_airport.cpp tests/test_east.cpp tests/test_shapes.cpp tests/test_weather.cpp tests/test_regions.cpp tests/test_wilds.cpp tests/test_tsunami.cpp tests/test_volcano.cpp tests/test_digging.cpp tests/test_interiors.cpp tests/test_disasters.cpp tests/test_recorder.cpp tests/test_travel.cpp)
   target_include_directories(fracture_tests PRIVATE ${doctest_SOURCE_DIR}/doctest)
   target_link_libraries(fracture_tests PRIVATE fracture_sim)
   add_test(NAME fracture_tests COMMAND fracture_tests)

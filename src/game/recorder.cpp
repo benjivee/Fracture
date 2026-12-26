@@ -69,6 +69,7 @@ void Recorder::step(const Physics& p, const Destruction& d, const Fire& f, const
             t->vehicles = cars_ = std::make_shared<const std::vector<Garage::Vehicle>>(g.vehicles());
             t->sheets[0] = sheet_;
             t->sheets[1] = surge_;
+            t->sheets[2] = lava_;
             t->lost = lost_;
             tape(t);
         }
@@ -123,6 +124,12 @@ void Recorder::step(const Physics& p, const Destruction& d, const Fire& f, const
             t->own += surge_->size();
         }
         t->sheets[1] = surge_;
+        if (lavaVersion_ != sl->lavaVersion && (!lava_ || !sl->erupting() || number_ % 3 == 0)) {
+            lavaVersion_ = sl->lavaVersion;
+            lava_ = std::make_shared<const std::vector<uint8_t>>(sl->packLava());
+            t->own += lava_->size();
+        }
+        t->sheets[2] = lava_;
     }
     t->ropes = p.ropes();
     t->tornado = x.tornado();

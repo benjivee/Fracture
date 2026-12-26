@@ -22,7 +22,9 @@ const House& houseOf(std::string_view name) {
         {"Maple house 1", Roof::Across, 3.2f, rust, Extra::Veranda, Extra::Chimney, 1}, {"Maple house 2", Roof::Mansard, 2.8f, slate, Extra::Bay, Extra::Chimney, -1}, {"Maple house 3", Roof::Saltbox, 2.8f, brown, Extra::Garage, Extra::Dormers, 1}, {"Maple house 4", Roof::Butterfly, 1.3f, grey, Extra::Glasshouse, Extra::Porch, -1},
         {"Maple house 5", Roof::Gable, 4.4f, green, Extra::Turret, Extra::Porch, -1}, {"Maple house 6", Roof::Hip, 3.0f, red, Extra::Wing, Extra::Bay, 1}, {"Maple house 7", Roof::Vault, 2.0f, blue, Extra::Garage, Extra::Chimney, -1}, {"Maple house 8", Roof::Pyramid, 4.0f, rust, Extra::Apse, Extra::Veranda, 1},
         {"Farmhouse", Roof::Gambrel, 3.4f, red, Extra::Veranda, Extra::Wing, 1}, {"Bakery", Roof::Mansard, 2.4f, rust, Extra::Bay, Extra::Garage, 1}, {"Village shop", Roof::Across, 2.6f, green, Extra::Porch, Extra::Garage, -1}, {"Village inn", Roof::Gable, 3.6f, thatch, Extra::Dormers, Extra::Turret, 1}, {"Cottage", Roof::Hip, 2.6f, thatch, Extra::Chimney, Extra::Glasshouse, -1}, {"Orchard house", Roof::None, 3.2f, blue, Extra::Loft, Extra::Veranda, 1},
-        {"Guard house", Roof::Shed, 1.2f, green, Extra::Bay, Extra::None, 1}, {"Barracks 1", Roof::Gable, 1.8f, green, Extra::Porch, Extra::Chimney, 1}, {"Barracks 2", Roof::Vault, 2.0f, grey, Extra::Apse, Extra::None, -1}, {"Barracks 3", Roof::Gambrel, 2.0f, brown, Extra::Veranda, Extra::None, 1}, {"Fire house", Roof::Barrels, 1.6f, red, Extra::Turret, Extra::Garage, -1}};
+        {"Guard house", Roof::Shed, 1.2f, green, Extra::Bay, Extra::None, 1}, {"Barracks 1", Roof::Gable, 1.8f, green, Extra::Porch, Extra::Chimney, 1}, {"Barracks 2", Roof::Vault, 2.0f, grey, Extra::Apse, Extra::None, -1}, {"Barracks 3", Roof::Gambrel, 2.0f, brown, Extra::Veranda, Extra::None, 1}, {"Fire house", Roof::Barrels, 1.6f, red, Extra::Turret, Extra::Garage, -1},
+        {"Cinder house 1", Roof::Shed, 2.2f, slate, Extra::Porch, Extra::Loft, 1}, {"Cinder house 2", Roof::Gambrel, 3.2f, grey, Extra::Glasshouse, Extra::Chimney, 1}, {"Cinder house 3", Roof::Across, 3.4f, slate, Extra::Apse, Extra::Chimney, -1},
+        {"Cinder house 4", Roof::Pyramid, 3.4f, brown, Extra::Garage, Extra::Bay, -1}, {"Cinder house 5", Roof::Mansard, 3.2f, rust, Extra::Turret, Extra::Veranda, -1}};
     for (const House& h : all) if (name == h.name) return h;
     return all[1];
 }
@@ -265,7 +267,7 @@ void buildBarn(Destruction& d, glm::vec3 at, const char* name) {
     for (int i = 0; i < 7; ++i) k.part("Rafter", {(static_cast<float>(i) - 3) * (L / 6 - 0.03f), top + 0.22f + 0.13f, 0}, {0.13f, 0.26f, D + 0.4f}, M::Wood);
     for (int i = 0; i < 3; ++i) for (int j = 0; j < 4; ++j) k.part("Roof deck", {(static_cast<float>(i) - 1) * bay, top + 0.48f + 0.025f, (static_cast<float>(j) - 1.5f) * (D + 0.4f) / 4}, {bay, 0.05f, (D + 0.4f) / 4}, M::Wood);
     const std::string_view own = name;
-    const Roof roof = own == "Hay barn" ? Roof::Vault : own == "Old barn" ? Roof::Saltbox : Roof::Gambrel;
+    const Roof roof = own == "Hay barn" ? Roof::Vault : own == "Old barn" ? Roof::Saltbox : own == "Sulphur barn" ? Roof::Hip : Roof::Gambrel;
     addRoof(k, roof, {0, top + 0.53f, 0}, L + 0.3f, D + 0.4f, roof == Roof::Vault ? 2.2f : 2.7f, own == "Old barn" ? glm::vec3(0.30f, 0.27f, 0.22f) : own == "Hay barn" ? glm::vec3(0.38f, 0.42f, 0.40f) : glm::vec3(0.17f, 0.18f, 0.20f), false, 3);
     if (own == "Hay barn") {                                 // a silo beside it
         k.footing({L * 0.5f + 2.0f, 0, 0}, {3.4f, 0.7f, 3.4f}, base);

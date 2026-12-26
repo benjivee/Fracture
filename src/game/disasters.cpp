@@ -219,6 +219,7 @@ void Disasters::fall() {
         Meteor& m = meteors_[i];
         if ((m.wait -= dt) > 0) { ++i; continue; }
         m.prev = m.pos;
+        m.vel.y -= m.arc * dt;
         const glm::vec3 to = m.pos + m.vel * dt;
         const float way = glm::length(m.vel) * dt;
         const auto hit = physics_.raycast(m.pos, m.vel / glm::length(m.vel), way + m.size * 0.3f);

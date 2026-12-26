@@ -80,6 +80,7 @@ void District::build() {
     airport();
     eastCity();
     desert();
+    fireMountain();
     country();
     destruction_.settle();
 
@@ -95,7 +96,8 @@ void District::build() {
     physics_.system().OptimizeBroadPhase();
     auto on = [](const char* name, glm::vec2 p, float yaw, float pitch) { return Place{name, {p.x, land::height(p) + 0.2f, p.y}, yaw, pitch}; };
     places_.insert(places_.end(), {on("Dust Hills", {-20, -122}, 0.5f, 0.02f), on("Sunset Beach", {2, 143}, 2.7f, -0.02f),
-               {"Canyon town", {-150, 0.2f, 24}, 0.85f, 0.04f}, {"Canyon dam", {-189, 0.2f, -116}, 0.25f, 0.14f}, {"On the dam", {land::kRiver + 3, 19.7f, land::kDam}, 3.14f, -0.10f}, {"Canyon hotel", {-150, 0.2f, 40}, 2.2f, 0.05f}, {"Rock arch", {-246, 0.2f, 40}, 1.3f, 0.10f}, {"Solar field", {-228, 0.2f, -2}, 0.95f, 0.02f}});
+               {"Canyon town", {-150, 0.2f, 24}, 0.85f, 0.04f}, {"Canyon dam", {-189, 0.2f, -116}, 0.25f, 0.14f}, {"On the dam", {land::kRiver + 3, 19.7f, land::kDam}, 3.14f, -0.10f}, {"Canyon hotel", {-150, 0.2f, 40}, 2.2f, 0.05f}, {"Rock arch", {-246, 0.2f, 40}, 1.3f, 0.10f}, {"Solar field", {-228, 0.2f, -2}, 0.95f, 0.02f},
+               {"Fire Mountain", {-30, 0.2f, -404}, 1.5f, 0.10f}, {"Cinder Village", {74, 0.2f, -399}, 1.5f, 0.04f}, on("Crater rim", {-196, -374}, 0.1f, -0.35f), {"Observatory", {38, 0.2f, -452}, -1.4f, 0.12f}, {"Hot springs", {50, 0.2f, -366}, 3.1f, 0.02f}});
     places_.insert(places_.end(), {{"Harbor Bay", {166, 0.2f, 97}, 3.05f, 0.06f}, {"Container yard", {180, 0.2f, 108}, -2.3f, 0.10f}, {"Freighter", {199, 0.2f, 162.5f}, -2.25f, 0.14f}, {"Fishing pier", {150, 0.2f, 160}, 3.14f, -0.05f}, {"Lighthouse", {337, 0.6f, 236}, 3.14f, 0.25f}, {"Fuel depot", {298, 0.2f, 134}, -2.2f, 0.06f},
                {"Green Valley", {166, 0.2f, -84}, 0.15f, 0.04f}, {"Farm", {129, 0.2f, -90}, 0.35f, 0.06f}, {"Windmill", {158, 0.2f, -116}, 0.55f, 0.25f}, {"Greenhouses", {176, 0.2f, -92}, -0.75f, 0.02f}, {"Village", {278, 0.2f, -226}, -0.75f, 0.12f}, {"Forest cabin", {128, 0.2f, -250}, 0, 0.02f},
                {"Street corner", {29, 0.2f, 38.6f}, -0.70f}, {"Test yard", {-2.5f, 0.1f, 8.5f}, 2.06f}, {"Warehouse", {-17, 0.1f, 41}, 2.75f}, {"Workshop", {5, 0.1f, 39.5f}, 3.0f},

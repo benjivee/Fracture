@@ -8,7 +8,7 @@
 
 namespace fr {
 namespace {
-constexpr uint32_t kMark = 0x4d4c4946, kVersion = 2;         // "FILM"
+constexpr uint32_t kMark = 0x4d4c4946, kVersion = 3;         // "FILM"
 
 struct Out {
     static constexpr bool reading = false;
@@ -95,7 +95,7 @@ template <class S> void f(S& s, Recorder::Pose& p, uint32_t& before, std::vector
     for (int i = 0; i < 3; ++i) { int d = static_cast<int>(std::lround(p.pos[i] * 1000)) - l.pos[i]; f(s, d); l.pos[i] += d; p.pos[i] = static_cast<float>(l.pos[i]) * 0.001f; }
     for (int i = 0; i < 4; ++i) { int d = (p.rot[i] >> 2) - l.rot[i]; f(s, d); l.rot[i] += d; p.rot[i] = static_cast<int16_t>(l.rot[i] * 4); }
 }
-struct Shared { std::shared_ptr<const std::vector<Garage::Vehicle>> cars; std::vector<Last> last; std::shared_ptr<const std::vector<uint8_t>> sheets[2]; uint32_t version = kVersion; };
+struct Shared { std::shared_ptr<const std::vector<Garage::Vehicle>> cars; std::vector<Last> last; std::shared_ptr<const std::vector<uint8_t>> sheets[3]; uint32_t version = kVersion; };
 template <class S> void f(S& s, Recorder::Tick& t, Shared& a) {
     uint32_t before = 0;
     list(s, t.poses, [&](auto& p) { f(s, p, before, a.last); });
@@ -120,8 +120,8 @@ template <class S> void f(S& s, Recorder::Tick& t, Shared& a) {
     list(s, t.nukes, [&](auto& n) { f(s, n.pos); f(s, n.prev); f(s, n.vel); });
     list(s, t.clouds, [&](auto& c) { f(s, c.at); f(s, c.age); });
     list(s, t.scars, [&](auto& p) { f(s, p); });
-    // Water and snow, since version 2: how much each square changed, with runs of squares that did not.
-    if (a.version > 1) for (int k = 0; k < 2; ++k) {
+    // Water and snow, since version 2, and lava, since version 3: how much each square changed, with runs of squares that did not.
+    if (a.version > 1) for (int k = 0; k < (a.version > 2 ? 3 : 2); ++k) {
         bool changed = t.sheets[k] != a.sheets[k];
         f(s, changed);
         if (!changed) { if constexpr (S::reading) t.sheets[k] = a.sheets[k]; continue; }

@@ -244,11 +244,13 @@ void buildGreenhouse(Destruction& d, const char* name, glm::vec3 at) {
 void buildChurch(Destruction& d, glm::vec3 at, ObjectId& bell, const char* name) {
     d.site(name, at);
     Kit k{d, at};
-    constexpr float L = 12, D = 7.2f, t = 0.36f, h = 1.1f, w = 1.5f;
-    constexpr int rows = 4, n = 8;
-    k.footing({-2.2f, 0, 0}, {L + 0.8f, 0.6f, D + 0.8f}, kBase);
+    const bool chapel = std::string_view(name) == "Cinder chapel";      // a short nave and a stout tower with a flat hat
+    constexpr float D = 7.2f, t = 0.36f, h = 1.1f, w = 1.5f;
+    constexpr int rows = 4;
+    const int n = chapel ? 6 : 8;
+    const float L = w * f(n), x0 = 3.8f - L * 0.5f;
+    k.footing({x0, 0, 0}, {L + 0.8f, 0.6f, D + 0.8f}, kBase);
     k.footing({6.2f, 0, 0}, {4.4f, 0.8f, 4.4f}, kBase);
-    const float x0 = -2.2f;
     for (int r = 0; r < rows; ++r) {
         const float y = kBase + (f(r) + 0.5f) * h;
         for (float z : {-1.0f, 1.0f}) for (int i = 0; i < n; ++i) {
@@ -269,9 +271,10 @@ void buildChurch(Destruction& d, glm::vec3 at, ObjectId& bell, const char* name)
     // The tower, with the bell under its spire.
     constexpr float tw = 3.4f, th = 1.4f;
     float y = kBase;
-    for (int r = 0; r < 8; ++r, y += th) {
+    const int storeys = chapel ? 6 : 8;
+    for (int r = 0; r < storeys; ++r, y += th) {
         const float side = tw - t, off = side * 0.5f, s = r % 2 ? -t * 0.5f : t * 0.5f;
-        if (r == 7) {                                        // open on all sides
+        if (r == storeys - 1) {                                        // open on all sides
             for (float x : {-1.0f, 1.0f}) for (float z : {-1.0f, 1.0f}) k.part("Stone post", {6.2f + x * off, y + th * 0.5f, z * off}, {0.5f, th, 0.5f}, M::Stone);
             continue;
         }
@@ -298,8 +301,8 @@ void buildChurch(Destruction& d, glm::vec3 at, ObjectId& bell, const char* name)
             for (int i = 0; i < 4; ++i) k.drum("Round tower", c + glm::vec3(0, kBase + 1.6f * f(i), 0), 0.85f, 0.85f, 1.6f, M::Stone, glm::vec3(0.62f, 0.58f, 0.50f) * (i % 2 ? 0.95f : 1.0f), 0.4f);
             addCone(k, c + glm::vec3(0, kBase + 6.4f, 0), 1.05f, 2.4f, copper, 2);
         }
-    } else
-    for (int s = 0; s < 5; ++s) k.course("Spire", {6.2f, y + 0.26f + 0.6f + 1.2f * f(s), 0}, {3.6f - 0.7f * f(s), 1.2f, 3.6f - 0.7f * f(s)}, glm::vec2(s < 4 ? 2.9f - 0.7f * f(s) : 0.1f), M::Wood, {0.16f, 0.19f, 0.22f}, 0.10f);
+    } else if (chapel) for (int s = 0; s < 2; ++s) k.course("Spire", {6.2f, y + 0.26f + 0.35f + 0.7f * f(s), 0}, {4.4f - 2.1f * f(s), 0.7f, 4.4f - 2.1f * f(s)}, glm::vec2(s ? 0.1f : 2.3f), M::Wood, {0.30f, 0.13f, 0.09f}, 0.10f);
+    else for (int s = 0; s < 5; ++s) k.course("Spire", {6.2f, y + 0.26f + 0.6f + 1.2f * f(s), 0}, {3.6f - 0.7f * f(s), 1.2f, 3.6f - 0.7f * f(s)}, glm::vec2(s < 4 ? 2.9f - 0.7f * f(s) : 0.1f), M::Wood, {0.16f, 0.19f, 0.22f}, 0.10f);
 }
 
 void buildCabin(Destruction& d, glm::vec3 at) {

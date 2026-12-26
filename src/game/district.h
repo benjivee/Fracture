@@ -38,7 +38,7 @@ public:
     std::optional<glm::vec3> takeRing() { return std::exchange(rang_, std::nullopt); }     // the church bell
     static const std::vector<glm::vec3>& finds();            // golden gears hidden about the map
     static const char* regionAt(glm::vec3 p);
-    static const std::array<Area, 10>& areas();
+    static const std::array<Area, 11>& areas();
     // Travelling (travel.cpp). `landing`: free ground at or beside a spot, with a view of it. `arrive`: a place, or free ground
     // beside it when it has fallen or is blocked.
     std::optional<Place> landing(glm::vec2 to, float yaw = 0) const;
@@ -68,6 +68,7 @@ private:
     void hills(int which, int surface, int rock, glm::vec3 tint);        // wilds.cpp, like the three below
     void street(glm::vec2 lo, glm::vec2 hi, glm::vec3 tint);
     void desert();
+    void fireMountain();                                     // fire_mountain.cpp
     void country();                                          // what lies between the regions
     void stepRegions();
     void ground();

@@ -16,7 +16,7 @@ void main() {
     albedo *= mix(vec3(0.80, 0.85, 0.80), vec3(1.24, 1.12, 0.92), tone);
     // Snow lies on them where there is some.
     vec4 land = texture(landTex, landUV(vWorld.xz));
-    float white = max(F.air.z * (1.0 - 0.9 * land.r), land.g * 1.05), lies = min(1.0, white) * smoothstep(0.20, 0.62, N.y * 0.45 + tone * 0.65) * smoothstep(0.45, 0.8, vOpen);
+    float white = F.air.z * (1.0 - 0.9 * land.r), lies = min(1.0, white) * smoothstep(0.20, 0.62, N.y * 0.45 + tone * 0.65) * smoothstep(0.45, 0.8, vOpen);
     albedo = mix(albedo, vec3(0.80, 0.83, 0.88), lies * 0.85);
     float shadow = sunShadow(vWorld, L, 0.6), toSun = dot(N, L), wrap = clamp((toSun + 0.45) / 1.45, 0.0, 1.0);
     vec3 sun = F.sunColor.rgb * shadow;

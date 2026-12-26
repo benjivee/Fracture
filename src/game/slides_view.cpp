@@ -1,4 +1,4 @@
-// The lake and the flood as the player meets them: the surface, the spray, and how they shake and sound. What they do is
+// The lake, the flood, the wave and the lava as the player meets them: the surface, the spray, and how they shake and sound. What they do is
 // in slides.cpp.
 #include "game/app.h"
 #include "render/cells.h"
@@ -104,6 +104,37 @@ void App::layWater() {
         }
         renderer_->sheet(which, points, wet);
     }
+    layLava();
+}
+
+// The lava, hot and cold. It lies on the ground as it was before the first eruption.
+void App::layLava() {
+    const Flow& f = slides_->slope;
+    const size_t n = f.bed.size();
+    std::shared_ptr<const std::vector<uint8_t>> a, b;
+    float part = 0;
+    if (show_) {
+        const auto& ticks = show_->clip().ticks;
+        const int last = static_cast<int>(ticks.size()) - 1, now = std::min(static_cast<int>(show_->at()), last);
+        a = b = ticks[static_cast<size_t>(now)]->sheets[2];
+        for (int to = now + 1; to <= std::min(last, now + 4); ++to) if (ticks[static_cast<size_t>(to)]->sheets[2] != a) { b = ticks[static_cast<size_t>(to)]->sheets[2]; part = (show_->at() - static_cast<float>(now)) / static_cast<float>(to - now); break; }
+        if (!a || a->size() != 2 * n + 1 || !b || b->size() != a->size()) { a = b = nullptr; part = 0; }      // recorded before there was a volcano
+        if (laidLava_ == -2 && lavaFrom_ == a.get() && (a == b || !a)) return;
+        laidLava_ = -2;
+        lavaFrom_ = a.get();
+    } else if (laidLava_ == slides_->lavaVersion) return;
+    else laidLava_ = slides_->lavaVersion;
+    std::vector<uint8_t> wet;
+    if (show_) {
+        const std::vector<uint8_t>&from = a ? *a : slides_->asleep, &to = b ? *b : slides_->asleep;
+        auto mixed = [&](size_t c) { return glm::mix(static_cast<float>(from[c]), static_cast<float>(to[c]), std::clamp(part, 0.0f, 1.0f)); };
+        eruptAge_ = from.back() ? 0.5f * (mixed(2 * n) - 1) : -1;
+        const auto points = surfaceOf(f, wet, [&](size_t c) { return 0.1f * mixed(c); }, [&](size_t c, float) { return 0.95f / 255 * mixed(n + c); });
+        renderer_->sheet(2, points, wet);
+    } else {
+        const auto points = surfaceOf(f, wet, [&](size_t c) { return slides_->rock[c] + slides_->lava.deep[c]; }, [&](size_t c, float) { return 0.95f * slides_->heat[c]; });
+        renderer_->sheet(2, points, wet);
+    }
 }
 
 void App::drawWater(std::vector<DrawItem>& out) const {
@@ -119,6 +150,46 @@ void App::drawWater(std::vector<DrawItem>& out) const {
         d.tint = {which ? 1.0f : 0.02f, 0.065f, 0.075f};     // red: it is the wave, see forward.frag
         out.push_back(d);
     }
+    DrawItem d;                                              // the lava, which nothing shines through
+    d.cell = sheetCell(2);
+    d.pos = middleOf(slides_->slope);
+    d.size = boxOf(slides_->slope);
+    d.surface = static_cast<int>(Surface::Flood);
+    d.tint = {0.10f, 0.95f, 0.10f};                          // green: it is lava, see forward.frag
+    out.push_back(d);
+}
+
+// What stands over the crater: a little steam at all times, and in an eruption a column of ash. All of it follows from the time, for the replays.
+void App::drawPlume(std::vector<DrawItem>& out, std::vector<Dust>& dust, float age, float time) const {
+    const glm::vec3 from(land::kCrater.x, land::kPit + 3, land::kCrater.y);
+    auto fr = [](float v) { return v - std::floor(v); };
+    for (int i = 0; i < 16; ++i) {
+        const float k = static_cast<float>(i), h = fr(k / 16 + time * 0.03f), a = k * 2.4f;
+        dust.push_back({from + glm::vec3(std::cos(a) * 7 + 26 * h * h, 4 + 46 * h, std::sin(a) * 7 + 8 * h * h), 9 + 16 * h, {0.62f, 0.60f, 0.58f, 0.26f * std::min(1.0f, h * 6) * (1 - h)}, a + h});
+    }
+    const float since = age - Slides::kBlast;
+    if (age < 0 || since < 0) return;
+    const float grown = 1 - std::exp(-since / 9), strong = glm::smoothstep(Slides::kCold, Slides::kPours + 4, age), tall = 40 + 230 * grown;
+    if (strong <= 0) return;
+    for (int i = 0; i < 230; ++i) {                          // it rises, widens and drifts away with the wind
+        const float k = static_cast<float>(i), h = fr(k * 0.618034f + time * 0.045f), y = h * tall, a = k * 2.399963f + time * 0.12f;
+        const float r = (8 + 30 * h + 22 * h * h) * std::sqrt(fr(k * 0.7549f)), heat = std::exp(-h * 34) * strong;
+        const glm::vec3 ash = glm::vec3(0.15f, 0.135f, 0.13f) * (0.75f + 0.9f * h + 0.5f * fr(k * 0.43f));
+        dust.push_back({from + glm::vec3(std::cos(a) * r + 70 * h * h, y, std::sin(a) * r + 22 * h * h), 15 + 50 * h, {glm::mix(ash, glm::vec3(1.5f, 0.38f, 0.06f), heat), 0.80f * strong * std::min({1.0f, h * 14, (1 - h) * 3.5f}) * std::min(1.0f, since)}, a});
+    }
+    for (int i = 0; i < 90; ++i) if (age < Slides::kPours + 2) {      // the fountain: drops of lava that go up and come down again
+        const float k = static_cast<float>(i), t = fr(k * 0.618034f + time * 0.31f) * 3.2f, up = 15 + 11 * fr(k * 0.37f), a = k * 2.399963f, y = up * t - 4.9f * t * t;
+        if (t > since || y < -4) continue;
+        DrawItem d;
+        d.mesh = MeshId::Rock;
+        d.pos = from + glm::vec3(std::cos(a) * t * 3.6f * fr(k * 0.71f), y, std::sin(a) * t * 3.6f * fr(k * 0.71f));
+        d.rot = glm::angleAxis(a + t * 4, glm::normalize(glm::vec3(0.4f, 1, 0.2f)));
+        d.size = glm::vec3(0.5f + 1.1f * fr(k * 0.53f));
+        d.surface = static_cast<int>(Surface::Stone);
+        d.tint = {1.6f, 0.50f, 0.12f};
+        d.glow = 14 - 3 * t;
+        out.push_back(d);
+    }
 }
 
 void App::showSlides(float dt) {
@@ -127,6 +198,22 @@ void App::showSlides(float dt) {
     auto random = [&](float a, float b) { seed = seed * 1664525u + 1013904223u; return a + (b - a) * static_cast<float>(seed >> 8) / 16777216.0f; };
     if (const float s = slides_->shaking(player_->feet(1)); s > 0) shake_ = std::max(shake_, s);
     if (std::string s = slides_->takeNews(); !s.empty()) { say(std::move(s)); recount_ = 0; }
+    // Flames and smoke where the lava comes to something new, and over it.
+    if (slides_->erupting()) for (float n = 60 * dt; n > random(0, 1); --n) {
+        const Flow& f = slides_->lava;
+        const glm::vec3 me = player_->feet(1);
+        size_t c = 0;
+        bool ok = false;
+        for (int tries = 0; tries < 12 && !ok; ++tries) {
+            const float a = random(0, 6.283f), r = 90 * std::sqrt(random(0, 1));
+            if (const auto at = f.find({me.x + std::cos(a) * r, me.z + std::sin(a) * r})) { c = *at; ok = f.deep[c] > 0.15f && slides_->heat[c] > 0.3f; }
+        }
+        if (!ok) continue;
+        const glm::vec2 m = f.middle(static_cast<int>(c % static_cast<size_t>(f.w)), static_cast<int>(c / static_cast<size_t>(f.w)));
+        const glm::vec3 at(m.x + random(-1.5f, 1.5f), f.bed[c] + f.deep[c] + 0.1f, m.y + random(-1.5f, 1.5f));
+        if (random(0, 1) < 0.45f) effects_.flame(at, {0, 0.5f, 0}, random(0.4f, 1.1f) * slides_->heat[c]);
+        else effects_.smoke(at, {random(-0.4f, 0.8f), random(1, 2.5f), random(-0.4f, 0.4f)}, random(1, 2.6f), {0.13f, 0.12f, 0.12f, 0.30f}, random(1.5f, 3));
+    }
     // Spray over fast water.
     for (const Flow* flow : {&slides_->lake, &slides_->bay}) {
         const Flow& f = *flow;
@@ -144,8 +231,41 @@ void App::showSlides(float dt) {
     }
 }
 
+// What the lava does to the player: nobody can stand on it.
+void App::feelLava() {
+    player_->toss = glm::vec3(0);
+    const bool now = slides_->erupting();
+    glm::vec3 at = player_->feet(1);
+    if (wasErupting_ && !now) if (const float d = slides_->rockAt({at.x, at.z}); d > 0.1f && at.y < land::height({at.x, at.z}) + d) { if (garage_->driven()) getOut(); at.y = land::height({at.x, at.z}) + d + 0.1f; player_->teleport(at, player_->yaw(), player_->pitch()); }
+    wasErupting_ = now;
+    if (const auto* car = garage_->driven()) {
+        const Object* o = physics_->get(car->frame);
+        if (!o || slides_->hot(o->curr.pos - glm::vec3(0, 0.5f * o->desc.size.y, 0)) < 0.3f) return;
+        fire_->heatAround(o->curr.pos, 3, 0.4f);
+        if ((heatIn_ += Physics::kStep) < 1.2f) return;
+        getOut();
+        say("The lava got your ride!");
+        at = player_->feet(1);
+    }
+    heatIn_ = 0;
+    if (const float hot = slides_->hot(at); hot > 0) {
+        const glm::vec3 way = slides_->wayOut(at) * (3 + 5 * hot);
+        player_->toss = {way.x, 3.5f + 3 * hot, way.z};
+        if (hot > 0.3f) { shake_ = std::max(shake_, 0.25f); if (messageTime_ <= 0.5f) say("Hot! Get off the lava"); }
+    }
+}
+
 void App::hearSlides() {
     const glm::vec3 me = player_->eye(1);
+    // The mountain. Up close even the lake in its crater can be heard.
+    const glm::vec3 crater(land::kCrater.x, land::kTop, land::kCrater.y);
+    if (const float t = slides_->eruptAge(); t >= 0) {
+        const float loud = t < Slides::kBlast ? 0.3f + 0.1f * t : 1 - 0.85f * glm::smoothstep(Slides::kPours - 4, Slides::kPours + 8, t);
+        if (t < Slides::kPours + 8) { sound_.hum(Loop::Rumble, crater, loud, 0.5f, 260); if (t > Slides::kBlast) sound_.hum(Loop::Booster, crater, loud * 0.7f, 0.35f, 200); }
+        if (heardErupt_ < Slides::kBlast && t >= Slides::kBlast) { sound_.play(Snd::Blast, crater, 1.5f, 0.45f, 300); sound_.play(Snd::Thunder, crater, 1.2f, 0.5f, 300); }
+        heardErupt_ = t;
+    } else heardErupt_ = -1;
+    if (glm::distance(glm::vec2(me.x, me.z), land::kCrater) < 420) if (const auto at = slides_->glowing(me)) sound_.hum(Loop::Fire, *at, slides_->erupting() ? 0.9f : 0.6f, 0.6f, 30);
     if (const Flow& f = slides_->lake; f.awake && f.speed > 1.5f) if (const auto at = slides_->loudest(f)) {
         const float loud = std::min(1.0f, f.speed * 0.07f);
         const glm::vec3 near(at->x, std::min(at->y, me.y + 12), at->z);

@@ -30,6 +30,7 @@ public:
     struct Ride { Transform prev, curr; glm::vec3 eye; float back, up; };
     std::optional<float> water;                        // the height of the water here, set before every step
     glm::vec3 stream{0};                               // running water or snow that carries the player, set before every step
+    glm::vec3 toss{0};                                 // when not 0, the speed that something hot underfoot gives the player
     glm::vec3 wind{0};                                 // a storm that can carry the player, set before every step
     bool swimming() const { return swim_; }
     void mount(const Ride& r);

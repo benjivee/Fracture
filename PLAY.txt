@@ -1,4 +1,4 @@
-FRACTURE 0.33.0 - Tsunami
+FRACTURE 0.34.0 - The volcano
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -86,6 +86,8 @@ Stop it, in the same row, ends a disaster early. Holding G rebuilds everything.
 - Break the dam: the lake of Red Canyon runs down on the town. Do it again and the dam is mended first.
 - Tsunami: the sirens of the harbour sound and the sea draws back. After about 20 seconds a wave comes over the breakwater, into Harbor Bay, East City and downtown. It tears at the houses by the sea,
   carries off containers, boats and cars, and runs off again after a minute and a half. "Stop it" lets the water run off sooner. Watch it from a roof or from a helicopter.
+- Volcano: Fire Mountain trembles for 5 seconds, then it breaks out. Glowing rocks fly, some as far as the village, ash rises, and lava creeps down to Cinder Village in about a minute.
+  See FIRE MOUNTAIN below. "Stop it" ends the pouring.
 BETWEEN THE REGIONS
 Trees have leaves that sway in the wind (Tab, World, Wind), and grass grows wherever nothing covers the ground. Look at the shore, too: the water is clear where it is shallow.
 The regions flow into each other. Sand lies on the first roads of the industrial district, and the air changes on the way.
@@ -103,6 +105,10 @@ A clay town, a power house and a dam with a lake behind it, with two boats. Blow
 the bigger the hole, the bigger the flood. It carries off cars, boulders and you, and breaks walls. Mend the dam and the lake fills up again.
 The flood does not stop at the canyon: it runs on into the industrial area and over the beach, shallower the further it gets, and out to the sea
 through the barred arches in the wall.
+FIRE MOUNTAIN (north of Red Canyon, or M)
+A volcano 58 m high with a glowing lake in its crater, and Cinder Village at its foot: a lodge, houses, shops, a chapel, flats, hot springs and an observatory. Walk up to the rim and look in.
+To make it erupt: Q, Disasters, Volcano. The lava burns wood, cars and trees, pushes walls over and flows around what stands. Do not stand in it: it throws you off, and it takes your car.
+After two minutes it is black rock. You can walk and drive on it, and what was in it stays buried. Let it erupt again and the next lava runs over the old. Hold G to get the village back.
 INSIDE THE BUILDINGS
 Walk in through a door, or make one. Office blocks, flats, shops, the hospital, the school, the police station, the factory and more have
 stairs, rooms with doorways and furniture. Just walk up the steps, no jumping needed.
@@ -164,6 +170,7 @@ Public buildings: hospital, school with a gym, police station, fire station, tra
 All of them can be knocked down and rebuilt. Police cars, ambulances, fire trucks and buses are parked there: press E to drive one.
 
 TRY THIS
+- Start the volcano, stand on the main street of Cinder Village and see how long you dare to stay.
 - Take a bomber over downtown, drop the bomb, and press C to look back at it.
 - Shoot one of the bombs in the bomb store with the rifle, from as far away as you can.
 - Swing the wrecking ball through the shops.

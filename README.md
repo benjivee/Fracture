@@ -1,7 +1,7 @@
 # FRACTURE
 
 A destruction and physics sandbox that runs in the browser, written in C++ without a game engine and compiled to WebAssembly.
-This version has seven regions: an industrial district, a city, Harbor Bay, Green Valley, an airport, a military base and Red Canyon. The city has forty blocks now. Hills, a beach and meadows between them let one change into the next. Over 130 buildings, up to 198 m tall, stand because their parts hold each other up,
+This version has eight regions: an industrial district, a city, Harbor Bay, Green Valley, an airport, a military base, Red Canyon and Fire Mountain. The city has forty blocks now. Hills, a beach and meadows between them let one change into the next. Over 140 buildings, up to 198 m tall, stand because their parts hold each other up,
 with cars, trees and street lights between them.
 Downtown has skyscrapers, a hospital, a school, police and fire stations, a mall, a cinema, a train station, a hotel and a stadium.
 No two buildings are alike: some are round, bent, stepped, twisted or L-shaped, with domes, spires, gables, vaults and saw-tooth roofs (`src/game/shapes.cpp`). A test compares all of them from above.
@@ -37,6 +37,8 @@ Trees carry thousands of leaves that let the sun through and sway in the wind, m
 
 Cars have painted bodies with wheel arches, doors, lamps, glass to look through and seats. Roads show lanes worn by tyres, patches, tarred cracks, oil and leaves at the kerb, walls have streaks from the rain, and there are rooms behind the windows of the towers.
 
+Fire Mountain is a volcano with a village at its foot. When it erupts, lava creeps down, sets fire to what burns, pushes over what does not, and cools to rock that can be walked on and driven over.
+
 The regions flow into each other: sand and grass thin out over a hundred metres and more, on the ground, the roads and the roofs, and the haze and the weather change with them. Dirt tracks lead from one to the next.
 
 Most city buildings can be walked through: stairs lead from floor to floor, there are rooms with doorways and furniture, and every floor of the towers has rooms, furniture, light and a lift.
@@ -69,6 +71,10 @@ Every tool is there from the start, at full strength. Five challenges with stars
 ![From the desert into the green hills](docs/pictures/dust-hills.jpg)
 
 ![The town in Red Canyon](docs/pictures/canyon.jpg)
+
+![Lava reaches Cinder Village](docs/pictures/034-lava-village.jpg)
+
+![A tsunami over East City](docs/pictures/033-east-city.jpg)
 
 ![A nuclear bomb over the city](docs/pictures/nuke.jpg)
 
@@ -163,7 +169,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/audio` | The mixer: distance, direction, slow motion, and what is left out when too much happens at once |
 | `src/player` | Walking, jumping, crouching, swimming, the three cameras |
 | `src/tools` | `toolbox` lists the tools and their sets, `arsenal` has guns, rockets, bombs, boosters, winch, laser and flames, `breaker` the hammer, charges and cutter |
-| `src/game` | Main loop, `look` for the style of every screen, `map`, `avatar` for how the character moves, `film` for recordings as bytes and `gallery` for the saved ones, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of challenges and awards, `work` runs a challenge, `board` shows them. `military` builds the base, `wilds` and `wild_buildings` build Red Canyon, `flow` computes water that runs downhill, `slides` has the dam and the flood, `tsunami` the wave from the sea, and `slides_view` how they look and sound, `nuke` has the nuclear bombs, `garage` and `driving` everything that drives and flies, `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map, `outlines` works out the shape of each building for it, and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
+| `src/game` | Main loop, `look` for the style of every screen, `map`, `avatar` for how the character moves, `film` for recordings as bytes and `gallery` for the saved ones, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of challenges and awards, `work` runs a challenge, `board` shows them. `military` builds the base, `wilds` and `wild_buildings` build Red Canyon, `fire_mountain` the volcano and Cinder Village, `flow` computes water that runs downhill, `slides` has the dam and the flood, `tsunami` the wave from the sea, `volcano` the lava, and `slides_view` how they look and sound, `nuke` has the nuclear bombs, `garage` and `driving` everything that drives and flies, `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map, `outlines` works out the shape of each building for it, and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
 | `src/render` | WebGL 2 renderer. `body` has the shapes of the player's character |
 | `assets` | The icons, packed into a font by `tools/make_icons.py`: [Lucide](https://lucide.dev), ISC licence, see `assets/icons-LICENSE.txt` |
 | `shaders` | Lighting, sky, generated material textures |

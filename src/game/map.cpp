@@ -39,7 +39,8 @@ constexpr Mark kMarks[] = {
     {"East City", City, icon::kFlag, false},          {"Expanse tower", City, icon::kBuilding, true},   {"Museum", Public, icon::kLandmark, true},        {"Theater", Public, icon::kStar, false},
     {"Casino", City, icon::kCrown, true},             {"Swimming pool", Public, icon::kDroplets, true}, {"Central gardens", City, icon::kTrees, false},   {"Food hall", City, icon::kShoppingCart, false},
     {"City church", Public, icon::kChurch, false},    {"Seaside park", City, icon::kTrees, true},
-    {"Dust Hills", Desert, icon::kFootprints, true},   {"Sunset Beach", Water_, icon::kSun, true}};
+    {"Dust Hills", Desert, icon::kFootprints, true},   {"Sunset Beach", Water_, icon::kSun, true},
+    {"Fire Mountain", Desert, icon::kMountain, true}, {"Cinder Village", City, icon::kHouse, true},     {"Crater rim", Desert, icon::kFlame, true},      {"Observatory", Public, icon::kBuilding2, false}, {"Hot springs", Water_, icon::kWaves, false}};
 Mark markOf(const District::Place& p) {
     if (p.indoors) return {p.name, Indoors, std::string_view(p.name) == "Tower lift" ? icon::kArrowUpDown : std::string_view(p.name) == "Hotel rooms" ? icon::kBed : icon::kDoorOpen, false};
     for (const Mark& m : kMarks) if (std::string_view(m.place) == p.name) return m;

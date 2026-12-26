@@ -202,7 +202,7 @@ void District::valley() {
     for (auto [a, b] : {std::pair{kWest - 1, 161.0f}, {171.0f, kEast}}) hedge({(a + b) * 0.5f, 1.4f, kNorth}, {b - a, 2.8f, 1.6f});      // the western avenue goes on to the military base
     hedge({kEast, 0, -185}, {1.6f, 5.6f, 210});
     for (auto [a, b] : {std::pair{-286.0f, -262.0f}, {-240.0f, -224.0f}, {-190.0f, -172.0f}, {-138.0f, -118.0f}}) hedge({kWest, 0, (a + b) * 0.5f}, {1.4f, 2.6f, b - a});      // gaps lead into the dry hills
-    const struct { float x, z, wide, tall; } hills[] = {{100, -572, 170, 60}, {200, -590, 210, 84}, {310, -575, 190, 66}, {430, -572, 170, 58}, {-10, -372, 200, 62}, {0, -470, 170, 70}, {560, -470, 200, 74}, {600, -384, 220, 62}, {792, -376, 170, 60},
+    const struct { float x, z, wide, tall; } hills[] = {{100, -572, 170, 60}, {200, -590, 210, 84}, {310, -575, 190, 66}, {430, -572, 170, 58}, {-40, -576, 180, 58}, {-190, -590, 210, 72}, {-330, -584, 190, 60}, {560, -470, 200, 74}, {600, -384, 220, 62}, {792, -376, 170, 60},
                                                                   {826, -200, 180, 58}, {842, -96, 200, 78}, {850, 30, 210, 64}, {836, 128, 180, 46}};      // the last four: east of the city
     for (const auto& h : hills) {
         DrawItem o;
@@ -296,6 +296,7 @@ const std::vector<glm::vec3>& District::finds() {
 
 const char* District::regionAt(glm::vec3 p) {
     if (p.z < kNorth && p.x > 96 && p.x < 452) return "Military Base";
+    if (p.z < land::kVolcanoHi.y && p.x < 96) return "Fire Mountain";
     if (p.x < -84) return "Red Canyon";
     if (p.x < 96 && p.z < kDistrictLo.y) return "Dust Hills";
     if (p.x < 96 && p.z > kDistrictHi.y) return "Sunset Beach";

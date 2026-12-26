@@ -102,6 +102,7 @@ void Player::step(const MoveInput& in) {
         flat += (glm::vec3(wind.x, 0, wind.z) - flat) * hold;
         if (wind.y > 14) up += (wind.y * 0.6f - up) * hold + g * dt;
     }
+    if (toss.y > 0) { flat = {toss.x, 0, toss.z}; up = std::max(up, toss.y); }
     body_->SetLinearVelocity(Vec3(flat.x, up, flat.z));
 
     CharacterVirtual::ExtendedUpdateSettings ext;

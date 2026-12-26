@@ -11,8 +11,10 @@ constexpr int kPlenty = 2200;                                // with so much fal
 }
 
 Slides::Slides(Physics& p, Destruction& d)
-    : lake(land::kCanyonLo, land::kSquare, land::kWater.x, land::kWater.y, {.drag = 0.0011f}), bay(land::kBayLo, land::kBaySquare, land::kBay.x, land::kBay.y, {.drag = 0.0009f}), physics_(p), destruction_(d) {
+    : lake(land::kCanyonLo, land::kSquare, land::kWater.x, land::kWater.y, {.drag = 0.0011f}), bay(land::kBayLo, land::kBaySquare, land::kBay.x, land::kBay.y, {.drag = 0.0009f}),
+      lava(land::kVolcanoLo, land::kSquare, land::kLava.x, land::kLava.y, {.grip = 0.02f, .drag = 0.025f, .dense = 2600, .fast = 9}), slope(land::kVolcanoLo, land::kSquare, land::kLava.x, land::kLava.y, {}), physics_(p), destruction_(d) {
     shore();
+    mountain();
     drain_.resize(lake.bed.size());
     for (int j = 0; j < lake.h; ++j) for (int i = 0; i < lake.w; ++i) {
         const size_t c = lake.cell(i, j);
@@ -53,6 +55,7 @@ void Slides::reset(int dam) {
     std::fill(bay.deep.begin(), bay.deep.end(), 0.0f);
     bay.still();
     ++bayVersion;
+    cold();
     std::fill(lake.deep.begin(), lake.deep.end(), 0.0f);
     lake.still();
     fill();
@@ -118,6 +121,11 @@ float Slides::shaking(glm::vec3 at) const {
     float s = 0;
     if (const Flow* f = &lake; f->awake && f->speed > 4) if (const auto m = loudest(*f)) s = std::max(s, std::clamp(1.1f - glm::distance(at, *m) / 130, 0.0f, 1.0f) * std::min(0.45f, f->speed * 0.02f));
     if (age_ > kComes) if (const auto m = roaring(at)) s = std::max(s, 0.5f * std::clamp(1.15f - glm::distance(at, *m) / 110, 0.0f, 1.0f));
+    // The mountain trembles before it breaks out, and as long as it pours.
+    if (fire_ >= 0 && fire_ < kPours + 6) {
+        const float near = std::clamp(1.2f - glm::distance(glm::vec2(at.x, at.z), land::kCrater) / 420, 0.0f, 1.0f);
+        s = std::max(s, near * (fire_ < kBlast ? 0.12f + 0.07f * fire_ : 0.10f + 0.8f * std::exp(-0.7f * (fire_ - kBlast))));
+    }
     return s;
 }
 
@@ -142,7 +150,7 @@ void Slides::press(Flow& f, std::vector<ObjectId>& near) {
     const auto& objects = physics_.objects();
     if (tick_ % 15 == 0 || near.empty()) {
         near.clear();
-        std::fill(f.rough.begin(), f.rough.end(), 0.0f);
+        if (&f != &lava) std::fill(f.rough.begin(), f.rough.end(), 0.0f);
         const auto& spots = physics_.spots();
         for (ObjectId i = 0; i < spots.size(); ++i) {
             if (!objects[i].alive || (!objects[i].desc.structural && !objects[i].desc.dynamic)) continue;
@@ -150,7 +158,7 @@ void Slides::press(Flow& f, std::vector<ObjectId>& near) {
             if (!c || f.deep[*c] < 0.2f) continue;
             const float low = spots[i].pos.y - spots[i].reach * 0.5f;
             if (low > f.bed[*c] + f.deep[*c] + 0.4f) continue;
-            if (objects[i].desc.structural && destruction_.siteOf(i) != dam_) f.rough[*c] = std::min(0.05f, f.rough[*c] + 0.0012f * std::min(4.0f, spots[i].across * spots[i].reach));
+            if (&f != &lava && objects[i].desc.structural && destruction_.siteOf(i) != dam_) f.rough[*c] = std::min(0.05f, f.rough[*c] + 0.0012f * std::min(4.0f, spots[i].across * spots[i].reach));
             near.push_back(i);
         }
     }
@@ -161,7 +169,7 @@ void Slides::press(Flow& f, std::vector<ObjectId>& near) {
         if (o && o->desc.dynamic && !bi.IsActive(o->body) && Water::carries(f, *o, glm::length(f.velocity(glm::vec2(o->curr.pos.x, o->curr.pos.z))))) bi.ActivateBody(o->body);
     }
     if (physics_.movingCount() > kPlenty) return;
-    for (int n = &f == &bay ? 26 : 9; n > 0; --n) {              // the wave comes in on a front of half a mile
+    for (int n = &f == &bay ? 26 : &f == &lava ? 4 : 9; n > 0; --n) {              // the wave comes in on a front of half a mile
         const ObjectId i = near[rng_() % near.size()];
         const Object* o = physics_.get(i);
         if (!o || !destruction_.isStanding(i)) continue;
@@ -172,7 +180,7 @@ void Slides::press(Flow& f, std::vector<ObjectId>& near) {
         if (at.y - 0.3f * s.y > top) continue;
         const glm::vec2 v = f.velocity(*c);
         const float speed = glm::length(v);
-        if (speed < 1.6f) continue;
+        if (speed < (&f == &lava ? 0.12f : 1.6f)) continue;
         const glm::vec3 dir(v.x / speed, 0, v.y / speed);
         const bool dam = destruction_.siteOf(i) == dam_ && dam_ >= 0;
         const float face = std::max(s.x, s.z) * std::min(s.y, 3.0f), thrust = (0.5f * speed * speed + 4.9f * std::min(f.deep[*c], 6.0f)) * f.style.dense * 1.5f;     // pascals
@@ -185,6 +193,7 @@ void Slides::press(Flow& f, std::vector<ObjectId>& near) {
 void Slides::step() {
     ++tick_;
     if (age_ >= 0) sea();
+    if (fire_ >= 0) burn();
     if (blow_ > 0 && --blow_ == 0) {                         // charges at the foot and halfway up of the dam
         for (float x : {-9.0f, 0.0f, 9.0f}) destruction_.explode({land::kRiver + x, 4.2f, land::kDam + 3.4f}, 15);
         for (float x : {-3.0f, 3.0f}) destruction_.explode({land::kRiver + x, 12, land::kDam + 2.6f}, 13);

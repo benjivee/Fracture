@@ -395,6 +395,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
     const float ends[kCascades] = {8.0f, 24.0f, 75.0f};
     const float tx = std::tan(v.fovY * 0.5f) * aspect, ty = std::tan(v.fovY * 0.5f);
     bool fresh[kMaps];
+    const bool jumped = glm::distance(v.camPos, shadowsAt_) > 60;         // somewhere else all at once: what the far maps hold is of no use there
     for (int c = 0; c < kCascades; ++c) {
         if (v.over > 0) {                                  // one map for all of it, whatever its height
             const float radius = v.over * std::sqrt(1 + aspect * aspect) + 4;
@@ -408,7 +409,7 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
             g.texel[c] = cascadeTexel_[c];
             continue;
         }
-        fresh[c] = frame_ == 0 || c == 0 || (c == 1 ? frame_ % 2 == 0 : frame_ % 4 == 1);
+        fresh[c] = frame_ == 0 || jumped || c == 0 || (c == 1 ? frame_ % 2 == 0 : frame_ % 4 == 1);
         if (fresh[c]) {
             const float n = c ? ends[c - 1] * 0.88f : 0.05f, e = ends[c] * (c ? 1.06f : 1.0f), k = tx * tx + ty * ty;
             float mid = 0.5f * (n + e) * (1 + k);
@@ -429,8 +430,9 @@ void Renderer::draw(const FrameView& v, const std::vector<DrawItem>& items, cons
         g.texel[c] = cascadeTexel_[c];
     }
     // One wide map around the camera for the rest, so that houses and trees far away stand on their shadows too.
-    fresh[kWide] = v.over <= 0 && (frame_ == 0 || frame_ % 24 == 7);
+    fresh[kWide] = v.over <= 0 && (frame_ == 0 || jumped || frame_ % 24 == 7);
     if (fresh[kWide]) {
+        shadowsAt_ = v.camPos;
         const float radius = 270, texel = 2 * radius / static_cast<float>(set_.shadowSize);
         const glm::mat4 lv = glm::lookAt(v.sunDir, glm::vec3(0), std::abs(v.sunDir.y) > 0.99f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0));
         glm::vec3 lc = glm::vec3(lv * glm::vec4(v.camPos + fwd * 60.0f, 1));

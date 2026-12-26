@@ -6,12 +6,12 @@
 namespace fr {
 class Disasters {
 public:
-    enum class Kind { Tornado, Quake, Meteor, Shower, Flood, Tsunami, Count };      // the last two: see slides.h
-    static constexpr const char* kNames[] = {"Tornado", "Earthquake", "Meteor", "Meteor shower", "Break the dam", "Tsunami"};
+    enum class Kind { Tornado, Quake, Meteor, Shower, Flood, Tsunami, Volcano, Count };      // the last three: see slides.h
+    static constexpr const char* kNames[] = {"Tornado", "Earthquake", "Meteor", "Meteor shower", "Break the dam", "Tsunami", "Volcano"};
     static constexpr float kFunnel = 95;                     // how high the tornado reaches, metres
     struct Tornado { glm::vec3 at{0}, goal{0}; float left = 0, age = 0; std::vector<int> visited; };
     struct Quake { glm::vec3 at{0}; float left = 0, age = 0; };
-    struct Meteor { glm::vec3 pos{0}, prev{0}, vel{0}; float size = 1, wait = 0; int holes = 0; bool heard = false; };   // size: metres across
+    struct Meteor { glm::vec3 pos{0}, prev{0}, vel{0}; float size = 1, wait = 0; int holes = 0; bool heard = false; float arc = 0; };   // size: metres across; arc: how it is pulled down, metres a second squared
 
     // A nuclear bomb: it falls like any bomb. Then a fireball burns away what is close, a wave runs outwards and breaks what is further off,
     // and a cloud stands over the place for a while.
@@ -28,6 +28,7 @@ public:
 
     Disasters(Physics& p, Destruction& d, Fire& f) : physics_(p), destruction_(d), fire_(f) {}
     std::string start(Kind k, glm::vec3 target, glm::vec3 player);     // returns what to tell the player
+    void toss(glm::vec3 from, glm::vec3 vel, float size) { if (meteors_.size() < 40) meteors_.push_back({from, from, vel, size, 0, 0, false, 9.81f}); }      // a glowing rock from the volcano
     void stop();                                             // the running ones end
     void clear();                                            // and nothing of them is left
     void step();                                             // one fixed physics step

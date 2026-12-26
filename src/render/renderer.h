@@ -82,6 +82,7 @@ private:
     std::vector<Target> bloom_;
     GLuint pMaterials_ = 0, pDepth_ = 0, pPrepass_ = 0, pForward_[2]{}, pSky_ = 0, pSkyLut_ = 0, pSkyBake_ = 0, pAo_ = 0, pAoBlur_ = 0, pBloom_ = 0, pFinal_ = 0;
     glm::mat4 cascade_[kMaps]{};              // three near ones, one straight down for where rain gets to, and one for all that is far away
+    glm::vec3 shadowsAt_{1e6f};                            // where the camera was when the widest shadow map was drawn
     float cascadeTexel_[kMaps]{}, cascadeRadius_[kMaps]{};
     glm::vec3 sunDir_{0}, sunColor_{1}, sh_[9]{}, fall_{0};
     glm::vec4 clouds_{0};                        // the light of the clouds, and how closed they are

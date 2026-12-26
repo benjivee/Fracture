@@ -240,6 +240,13 @@ private:
     std::vector<glm::ivec2> pitSeen_;
     std::vector<glm::ivec2> pitTiles_;                       // by the number of their mesh
     std::vector<float> pitFloors_;                           // how high the middle of each lies
+    int laidLava_ = -1;
+    const void* lavaFrom_ = nullptr;
+    float eruptAge_ = -1, heardErupt_ = -1, heatIn_ = 0;    // of the recording; of what was heard last; how long the vehicle has stood in lava
+    bool wasErupting_ = false;
+    void layLava();
+    void feelLava();
+    void drawPlume(std::vector<DrawItem>& out, std::vector<Dust>& dust, float age, float time) const;
     bool surge_ = false;                           // the wave is in the picture, from the game or from a recording
     int laid_[2]{-1, -1};                                // the version of the water that is on the graphics chip; -2: one from a recording
     const void* laidFrom_[2]{};
