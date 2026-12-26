@@ -74,6 +74,7 @@ private:
     std::vector<uint8_t> crater_;                            // squares inside the rim
     float fire_ = -1;                                        // seconds since the eruption began
     std::vector<uint8_t> open_;                              // squares of the bay that are always under water
+    std::vector<float> tired_;                               // 0 to 1: how fast the wave runs dry there, because it has come far enough
     float age_ = -1;                                         // of the wave, seconds
     std::vector<Drain> drain_;                               // for every square
     std::vector<uint32_t> rock_;                             // per column of squares: what no block covers when the dam is whole. There it meets the cliff

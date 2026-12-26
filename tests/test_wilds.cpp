@@ -204,3 +204,46 @@ TEST_CASE("the tracks lead on foot from region to region, and the ground changes
         }
     }
 }
+
+// The squares of the lake, the wave and the lava end somewhere. Whatever reaches that edge would stop there like behind a sheet of glass.
+TEST_CASE("no water and no lava is ever cut off at the edge of its squares") {
+    struct Edge {
+        const char* name;
+        float most = 0;
+        glm::vec2 at{0};
+        void look(const Flow& f) {
+            for (int j = 0; j < f.h; ++j) for (int i = 0; i < f.w; ++i) {
+                if (i > 1 && i < f.w - 2 && j > 1 && j < f.h - 2) continue;
+                const size_t c = f.cell(i, j);
+                if (f.bed[c] <= Slides::kSea) continue;      // out at sea the drawn sea goes on
+                if (f.deep[c] > most) { most = f.deep[c]; at = f.middle(i, j); }
+            }
+        }
+        void tell() const { std::printf("  %s: at most %.3f m at the edge, at %.0f %.0f\n", name, double(most), double(at.x), double(at.y)); CHECK_MESSAGE(most < 0.09f, name); }      // nothing is drawn below that
+    };
+    SUBCASE("the lake and the flood") {
+        Wild w;
+        Edge calm{"lake"}, flood{"flood"};
+        w.run(0.5f);
+        calm.look(w.s.lake);
+        calm.tell();
+        w.s.flood();
+        for (int t = 0; t < 95; ++t) { w.run(1); flood.look(w.s.lake); }
+        flood.tell();
+    }
+    SUBCASE("the tsunami") {
+        Wild w;
+        Edge wave{"tsunami"};
+        w.w.flows = {&w.s.lake, &w.s.bay};
+        w.s.surge();
+        for (float t = 0; t < Slides::kOver + 1; t += 0.5f) { w.run(0.5f); wave.look(w.s.bay); }
+        wave.tell();
+    }
+    SUBCASE("the lava") {
+        Wild w;
+        Edge lava{"lava"};
+        w.s.erupt();
+        for (float t = 0; t < Slides::kCold; t += 1) { w.run(1); lava.look(w.s.lava); }
+        lava.tell();
+    }
+}

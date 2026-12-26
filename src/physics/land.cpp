@@ -33,6 +33,8 @@ float canyon(float x, float z) {
         h = std::min(h, 34 + 6 * noise(x * 0.03f, z * 0.03f));
         if (z > kMouth + 26) h = std::min(h, x < kRiver ? 16.0f : 5.0f);
     } else if (z < kDam - 16) h = 0.045f * (kDam - 16 - z);  // the bottom of the lake
+    // Rocks close the lake in the north. They stand well above the water, or it would end in mid-air at the edge of the canyon.
+    if (z < kCanyonLo.y + 34) h = std::max(h, (kLake + 6 + 6 * noise(x * 0.06f, 3)) * smooth(kCanyonLo.y + 34 - 8 * noise(x * 0.05f, 6), kCanyonLo.y + 6, z));
     if (d < 0 && z > kDam + 14) h = std::min(h, -2.6f * smooth(12.5f, 6.5f, std::abs(x - kRiver)) * smooth(kDam + 14, kDam + 34, z));      // the river bed
     if (x > kRiver && z > kMouth - 10) h *= std::max(smooth(kMouth + 12, kMouth - 10, z), smooth(kCanyonHi.x - 4, kCanyonHi.x - 26, x));       // the way out to the east is open
     if (x > kCanyonHi.x - 4 && z > kMouth + 12) h = std::min(h, 0.0f);

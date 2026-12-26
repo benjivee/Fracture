@@ -1,6 +1,9 @@
-# Browser build 0.35.0 test report (2026-12-26)
+# Browser build 0.35.1 test report (2026-12-26)
 
 ## Passed
+- The lake above the dam was cut off in a straight line at the new border to the Military Base. It has a shore of rocks there now, 5 m and more above the water.
+- A new simulation test watches the edge of everything that flows, the lake, the flood, the tsunami and the lava, through whole disasters: nothing may still be there when it gets to the edge.
+  It found three more places. The tsunami stopped like a wall at the canyon, at the Dust Hills and at the eastern end of the map, and lava stopped at Green Valley. All of it runs on now and ends by itself.
 - The regions have a natural order now: desert with the canyon and the military base in the west, dry hills, green valley, pine woods and Fire Mountain behind them, city and airport on the flat land by the sea.
   The base and the mountain changed places, with all their buildings, aircraft, lava, tracks and places on the map. Every track is walked from end to end, and nowhere does the ground change abruptly.
 - The test that clicks everywhere on the map found that clicks inside the base were taken for clicks into the lake of the canyon. Mended.
@@ -21,6 +24,7 @@
   far away are renewed only now and then. So with very much in view some pictures went over that limit and left out what came last: large flat ground, tools, hills. The limit is gone.
   New: `flicker.mjs` compares pictures of a world that stands still, with more than that in view. In 0.30.0 559 of 14,400 points jumped, now none. It was not tried on a real Mac.
 - The flood of Red Canyon ended at the edges of the canyon as if at a pane of glass. A new simulation test follows it over the border: the surface has no step there, it gets shallower and ends by itself.
+- 0.35.1: all 122 simulation tests passed, and 7 browser checks of what changed: disasters (tsunami, volcano), canyon, map, play, replay, bomber. The replay check first ran out of time while the computer was busy with something else and passed when repeated.
 - 0.35.0: all 121 simulation tests and all 22 browser checks passed. The eruption check first ran out of time on this slow computer and passed with more of it. The crater check fired its rocket so soon after pressing record that its look at the start came too late; it waits a little now.
 - 0.34.0: all 121 simulation tests and all 21 browser checks passed. The eruption took several runs: waiting two minutes for it to end was too long for this slow computer, so the end now has a check of its own (`disasters.mjs rock`). A replay of it was looked at too.
 - 0.33.0: all 119 simulation tests and all 20 browser checks passed, two only when repeated: the wave had more to do than the busy computer managed in the time given, and one picture of a replay came a moment late.

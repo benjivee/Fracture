@@ -1,4 +1,4 @@
-FRACTURE 0.35.0 - A map that makes sense
+FRACTURE 0.35.1 - Water that ends where it should
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.

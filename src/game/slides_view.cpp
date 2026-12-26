@@ -73,9 +73,16 @@ void App::layWater() {
             const auto& b = which && !next ? a : next;       // the last moment of a wave
             // Recordings from before 0.31 know only the canyon, 80 by 146 squares.
             constexpr size_t oldWide = 80, oldSize = 80 * 146;
-            const bool old = !which && a && b && a->size() == oldSize && b->size() == oldSize;
+            // And those from before 0.35.1 a smaller bay, 206 by 123 squares from (-84, -92).
+            constexpr int bayWide = 206, bayHigh = 123;
+            const bool old = a && b && a->size() == b->size() && a->size() == (which ? static_cast<size_t>(bayWide * bayHigh) : oldSize);
+            const glm::ivec2 shift = glm::ivec2((glm::vec2(-84, -92) - f.lo) / f.step);
             auto kept = [&](const std::vector<uint8_t>& s, size_t c) {
                 if (!old) return s[c];
+                if (which) {
+                    const int i = static_cast<int>(c) % f.w - shift.x, j = static_cast<int>(c) / f.w - shift.y;
+                    return i >= 0 && j >= 0 && i < bayWide && j < bayHigh ? s[static_cast<size_t>(j * bayWide + i)] : uint8_t{0};
+                }
                 const size_t i = c % static_cast<size_t>(f.w), o = c / static_cast<size_t>(f.w) * oldWide + i;
                 return i < oldWide && o < oldSize ? s[o] : uint8_t{0};
             };
@@ -90,7 +97,7 @@ void App::layWater() {
                 return which && d > 0 ? meets(f, c, f.bed[c] + d) - f.bed[c] : d;
             };
             points = surfaceOf(f, wet, deep, [&](size_t c, float slope) {
-                if (which) return (*a)[c] > 1 ? froth(f, c, 4.5f + 40 * slope) : 0.0f;
+                if (which) return kept(*a, c) > 1 ? froth(f, c, 4.5f + 40 * slope) : 0.0f;
                 const float m = mud(f, c);
                 return m > 0 && ok && kept(*a, c) > 1 ? m + 0.7f * glm::smoothstep(0.03f, 0.25f, slope) : 0.0f;
             });

@@ -34,15 +34,16 @@ constexpr float kRiver = -204, kDam = -174.5f, kLake = 17, kMouth = -96;        
 constexpr float kSquare = 3;
 constexpr glm::ivec2 kWater{160, 164};
 constexpr int kCanyonWide = 80;
-// The bay and the shore behind it, where a tsunami runs in from the south: squares of 4 metres.
+// The bay and the shore behind it, where a tsunami runs in from the south: squares of 4 metres. They go far enough into the canyon, the
+// valley and past the eastern end of the map for the wave to run out there.
 constexpr float kBaySquare = 4;
-constexpr glm::vec2 kBayLo{-84, -92};
-constexpr glm::ivec2 kBay{206, 123};
+constexpr glm::vec2 kBayLo{-324, -148};
+constexpr glm::ivec2 kBay{280, 137};
 // Fire Mountain: the middle of its crater, how far out the rim, the inner floor and the foot are, how high they are, and the way to the village that the lava takes.
 constexpr glm::vec2 kVolcanoLo{36, -500}, kVolcanoHi{480, -290}, kCrater{168, -398};
 constexpr float kRim = 21, kCraterFloor = 11, kFoot = 116, kTop = 58, kPit = 42;
-// The squares of the lava, 3 metres each.
-constexpr glm::ivec2 kLava{148, 70};
+// The squares of the lava, 3 metres each. They reach beyond the mountain into the woods of the valley, where the last of it runs out.
+constexpr glm::ivec2 kLava{148, 94};
 // The red rocks between the canyon and the desert with the Military Base.
 constexpr glm::vec2 kMesaLo{-324, -314}, kMesaHi{36, -290};
 // The wall between the canyon and the sea has a mouth for the river, half as wide as `kMouthHalf` tells, and arches for the floods.

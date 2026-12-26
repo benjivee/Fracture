@@ -1,4 +1,4 @@
-// The tsunami: a wave that comes in from the open sea over the beach, Harbor Bay and East City. It is the same kind of water as the flood in
+// The tsunami: a wave that comes in from the open sea over the beach, Harbor Bay and East City, and runs out in the desert and the valley. It is the same kind of water as the flood in
 // the canyon (flow.h). Only at the southern edge, far out, is it told how high to stand.
 #include "game/slides.h"
 #include <algorithm>
@@ -13,21 +13,31 @@ bool in(glm::vec2 p, float x0, float x1, float z0, float z1) { return p.x > x0 &
 
 void Slides::shore() {
     open_.assign(bay.bed.size(), 0);
+    tired_.assign(bay.bed.size(), 0.0f);
     for (int j = 0; j < bay.h; ++j) for (int i = 0; i < bay.w; ++i) {
         const glm::vec2 p = bay.middle(i, j);
         const size_t c = bay.cell(i, j);
         float bed = land::height(p);                         // 0 in the city, and hills and the beach in the west
         if (p.x > kHarbourWest) bed = p.y > (p.x < kHarbourEast ? kQuay : kEastSea) ? kBed : 0.0f;
-        else if (p.y > land::kCoastHi.y) bed = kBed;
+        else if (p.y > land::kCoastHi.y - 1) bed = kBed;
+        const bool canyon = p.x < land::kCanyonHi.x;
+        if (canyon) bed = p.y > land::kWallZ ? kBed : std::max(bed, -1.2f);                     // the river is always there
         open_[c] = bed < kSea;
+        if (canyon && std::abs(p.y - land::kWallZ) < bay.step * 0.5f) {                         // the wall with the mouth of the river and the arches
+            bool gap = std::abs(p.x - land::kRiver) < land::kMouthHalf;
+            for (float a : land::kArches) gap |= std::abs(p.x - a) < land::kArchHalf;
+            bed = gap ? -1.2f : p.x < land::kCanyonLo.x + 16 ? 16.0f : 6.0f;
+        }
+        // Where the wave has run far enough, gullies and cellars swallow it: in the desert, in the valley, and past the end of the map.
+        tired_[c] = std::max({glm::smoothstep(-60.0f, -300.0f, p.x), glm::smoothstep(-20.0f, land::kBayLo.y + 16, p.y), glm::smoothstep(725.0f, 780.0f, p.x)});
         // What stands in the water: the breakwaters, the mole, and the wall along East City.
         const float half = bay.step * 0.5f;
-        if (std::abs(p.y - 291) < half && p.x < kHarbourEast) bed = 1.8f;
+        if (std::abs(p.y - 291) < half && p.x > land::kCoastLo.x && p.x < kHarbourEast) bed = 1.8f;
         if (std::abs(p.x - kHarbourWest - 1.5f) < half && (in(p, 0, 999, 165, 232) || in(p, 0, 999, 256, 291))) bed = 1.8f;
         if (in(p, 332, 342, 164, 266)) bed = 0.4f;
         if (in(p, 339, 343, 266, 291)) bed = 1.8f;
-        if (p.x < land::kCoastLo.x + 4 && p.y > 153 && p.y < 291) bed = 3;
-        if (std::abs(p.y - kEastSea) < half && p.x > kHarbourEast) bed = 2;
+        if (p.x > land::kCoastLo.x && p.x < land::kCoastLo.x + 4 && p.y > 153 && p.y < 291) bed = 3;
+        if (std::abs(p.y - kEastSea) < half && p.x > kHarbourEast) bed = p.x > 742 ? 40.0f : 2.0f;      // nothing comes in from the sea behind the end of the map
         bay.bed[c] = bed;
     }
 }
@@ -51,7 +61,7 @@ void Slides::sea() {
         const float wave = kHigh * glm::smoothstep(kComes, kComes + 1.5f, age_) * (1 - glm::smoothstep(kGone, kGone + 9, age_)) + before * (1 - glm::smoothstep(kComes, kComes + 1.5f, age_));
         for (int i = 0; i < bay.w; ++i) {
             // It is lower towards both ends, so that it has no edges.
-            const float x = bay.middle(i, 0).x, share = glm::smoothstep(land::kBayLo.x - 20, 60.0f, x) * (1 - 0.6f * glm::smoothstep(690.0f, 740.0f, x)), high = wave * share;
+            const float x = bay.middle(i, 0).x, share = glm::smoothstep(land::kCoastLo.x - 20, 60.0f, x) * (1 - 0.6f * glm::smoothstep(690.0f, 740.0f, x)), high = wave * share;
             const float still = kSea - kBed, now = std::max(0.5f, still + high), speed = 2 * (std::sqrt(g * still) - std::sqrt(g * now));
             for (int j : {bay.h - 1, bay.h - 2}) { bay.deep[bay.cell(i, j)] = now; if (age_ < kGone + 9) bay.drive(i, j, speed); }
         }
@@ -64,7 +74,7 @@ void Slides::sea() {
             // The sea draws back first, all along the shore, until the wave is there.
             if (open_[c] && age_ < 12 && d > 4 && bay.bed[c] + d < kSea + 0.4f) d -= 0.45f * 2 * dt * (1 - glm::smoothstep(230.0f, 330.0f, bay.middle(i, j).y));
             if (open_[c]) d += (std::max(0.0f, kSea - bay.bed[c]) - d) * std::min(1.0f, settles);
-            else if (d > 0) d = std::max(0.0f, d * (1 - 1.1f * 2 * dt * (1 - glm::smoothstep(land::kBayLo.y, land::kBayLo.y + 70, bay.middle(i, j).y))) - sinks);      // far inland it ends
+            else if (d > 0) d = std::max(0.0f, d * (1 - 1.5f * 2 * dt * tired_[c]) - sinks);      // far inland it ends
         }
         ++bayVersion;
     }
