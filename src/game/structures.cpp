@@ -15,14 +15,14 @@ namespace {
 enum class Extra { None, Porch, Turret, Wing, Chimney, Glasshouse, Dormers, Garage, Loft, Bay, Veranda, Apse };
 struct House { const char* name; Roof roof; float high; glm::vec3 tiles; Extra first, second; float side; };      // side: -1 left, 1 right
 const House& houseOf(std::string_view name) {
-    static const glm::vec3 red(0.34f, 0.12f, 0.08f), slate(0.15f, 0.17f, 0.20f), brown(0.24f, 0.15f, 0.09f), green(0.12f, 0.24f, 0.18f), thatch(0.46f, 0.36f, 0.18f), blue(0.14f, 0.24f, 0.36f), rust(0.42f, 0.20f, 0.08f), grey(0.36f, 0.37f, 0.36f);
+    static const glm::vec3 red(0.34f, 0.12f, 0.08f), slate(0.15f, 0.17f, 0.20f), brown(0.24f, 0.15f, 0.09f), green(0.12f, 0.24f, 0.18f), thatch(0.46f, 0.36f, 0.18f), blue(0.14f, 0.24f, 0.36f), rust(0.42f, 0.20f, 0.08f), grey(0.36f, 0.37f, 0.36f), sand(0.44f, 0.32f, 0.19f);
     static const House all[] = {
         {"Workshop", Roof::Saw, 1.5f, grey, Extra::Garage, Extra::Chimney, 1}, {"Old gatehouse", Roof::Pyramid, 3.0f, slate, Extra::None, Extra::None, 1},
         {"House 1", Roof::Gable, 2.6f, red, Extra::Porch, Extra::Chimney, -1}, {"House 2", Roof::Hip, 2.2f, slate, Extra::Turret, Extra::Chimney, 1}, {"House 3", Roof::Gambrel, 3.0f, brown, Extra::Wing, Extra::Dormers, -1}, {"House 4", Roof::None, 2.0f, green, Extra::Glasshouse, Extra::Loft, 1},
         {"Maple house 1", Roof::Across, 3.2f, rust, Extra::Veranda, Extra::Chimney, 1}, {"Maple house 2", Roof::Mansard, 2.8f, slate, Extra::Bay, Extra::Chimney, -1}, {"Maple house 3", Roof::Saltbox, 2.8f, brown, Extra::Garage, Extra::Dormers, 1}, {"Maple house 4", Roof::Butterfly, 1.3f, grey, Extra::Glasshouse, Extra::Porch, -1},
         {"Maple house 5", Roof::Gable, 4.4f, green, Extra::Turret, Extra::Porch, -1}, {"Maple house 6", Roof::Hip, 3.0f, red, Extra::Wing, Extra::Bay, 1}, {"Maple house 7", Roof::Vault, 2.0f, blue, Extra::Garage, Extra::Chimney, -1}, {"Maple house 8", Roof::Pyramid, 4.0f, rust, Extra::Apse, Extra::Veranda, 1},
         {"Farmhouse", Roof::Gambrel, 3.4f, red, Extra::Veranda, Extra::Wing, 1}, {"Bakery", Roof::Mansard, 2.4f, rust, Extra::Bay, Extra::Garage, 1}, {"Village shop", Roof::Across, 2.6f, green, Extra::Porch, Extra::Garage, -1}, {"Village inn", Roof::Gable, 3.6f, thatch, Extra::Dormers, Extra::Turret, 1}, {"Cottage", Roof::Hip, 2.6f, thatch, Extra::Chimney, Extra::Glasshouse, -1}, {"Orchard house", Roof::None, 3.2f, blue, Extra::Loft, Extra::Veranda, 1},
-        {"Guard house", Roof::Shed, 1.2f, green, Extra::Bay, Extra::None, 1}, {"Barracks 1", Roof::Gable, 1.8f, green, Extra::Porch, Extra::Chimney, 1}, {"Barracks 2", Roof::Vault, 2.0f, grey, Extra::Apse, Extra::None, -1}, {"Barracks 3", Roof::Gambrel, 2.0f, brown, Extra::Veranda, Extra::None, 1}, {"Fire house", Roof::Barrels, 1.6f, red, Extra::Turret, Extra::Garage, -1},
+        {"Guard house", Roof::Shed, 1.2f, sand, Extra::Bay, Extra::None, 1}, {"Barracks 1", Roof::Gable, 1.8f, sand, Extra::Porch, Extra::Chimney, 1}, {"Barracks 2", Roof::Vault, 2.0f, sand * 1.2f, Extra::Apse, Extra::None, -1}, {"Barracks 3", Roof::Gambrel, 2.0f, sand * 0.85f, Extra::Veranda, Extra::None, 1}, {"Fire house", Roof::Barrels, 1.6f, red, Extra::Turret, Extra::Garage, -1},
         {"Cinder house 1", Roof::Shed, 2.2f, slate, Extra::Porch, Extra::Loft, 1}, {"Cinder house 2", Roof::Gambrel, 3.2f, grey, Extra::Glasshouse, Extra::Chimney, 1}, {"Cinder house 3", Roof::Across, 3.4f, slate, Extra::Apse, Extra::Chimney, -1},
         {"Cinder house 4", Roof::Pyramid, 3.4f, brown, Extra::Garage, Extra::Bay, -1}, {"Cinder house 5", Roof::Mansard, 3.2f, rust, Extra::Turret, Extra::Veranda, -1}};
     for (const House& h : all) if (name == h.name) return h;
@@ -171,7 +171,7 @@ WarehouseDoor buildWarehouse(Destruction& d, glm::vec3 at, const char* name) {
     constexpr float bay = 4, half = 6, col = 0.24f, base = 0.15f, tall = 5.0f, deep = 0.34f, low = 1.0f, thick = 0.14f;
     struct Look { const char* name; Roof roof; float high; glm::vec3 tiles, wall, frame; };
     static const Look looks[] = {{"Warehouse", Roof::Gable, 2.4f, {0.60f, 0.62f, 0.62f}, {0.36f, 0.46f, 0.52f}, {0.55f, 0.10f, 0.05f}}, {"North shed", Roof::Barrels, 1.5f, {0.30f, 0.44f, 0.50f}, {0.50f, 0.28f, 0.16f}, {0.16f, 0.20f, 0.24f}},
-                                 {"South shed", Roof::Shed, 2.6f, {0.52f, 0.30f, 0.18f}, {0.24f, 0.40f, 0.34f}, {0.60f, 0.42f, 0.10f}}, {"Tank workshop", Roof::Mansard, 2.8f, {0.24f, 0.28f, 0.17f}, {0.34f, 0.37f, 0.24f}, {0.12f, 0.14f, 0.12f}},
+                                 {"South shed", Roof::Shed, 2.6f, {0.52f, 0.30f, 0.18f}, {0.24f, 0.40f, 0.34f}, {0.60f, 0.42f, 0.10f}}, {"Tank workshop", Roof::Mansard, 2.8f, {0.42f, 0.31f, 0.19f}, {0.56f, 0.42f, 0.27f}, {0.20f, 0.16f, 0.11f}},
                                  {"Bus depot", Roof::Butterfly, 1.9f, {0.62f, 0.48f, 0.12f}, {0.66f, 0.62f, 0.52f}, {0.10f, 0.24f, 0.40f}}};
     const Look* found = looks;
     for (const Look& l : looks) if (std::string_view(name) == l.name) found = &l;

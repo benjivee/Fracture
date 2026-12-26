@@ -1,6 +1,8 @@
-# Browser build 0.35.1 test report (2026-12-26)
+# Browser build 0.36.0 test report (2026-12-26)
 
 ## Passed
+- The military base is a secret one now: halls inside a mountain, gates of rock, camouflage nets, a tunnel and a bunker. 2 new simulation tests walk through the gate, the halls and the tunnel down to the bunker, look for the
+  lamps and the bombs, and break rocks, nets and lamps. `base.mjs` takes the bomber, the tank and the helicopter from their new places and shoots at a gate. Pictures of all of it were looked at.
 - The lake above the dam was cut off in a straight line at the new border to the Military Base. It has a shore of rocks there now, 5 m and more above the water.
 - A new simulation test watches the edge of everything that flows, the lake, the flood, the tsunami and the lava, through whole disasters: nothing may still be there when it gets to the edge.
   It found three more places. The tsunami stopped like a wall at the canyon, at the Dust Hills and at the eastern end of the map, and lava stopped at Green Valley. All of it runs on now and ends by itself.
@@ -24,6 +26,7 @@
   far away are renewed only now and then. So with very much in view some pictures went over that limit and left out what came last: large flat ground, tools, hills. The limit is gone.
   New: `flicker.mjs` compares pictures of a world that stands still, with more than that in view. In 0.30.0 559 of 14,400 points jumped, now none. It was not tried on a real Mac.
 - The flood of Red Canyon ended at the edges of the canyon as if at a pane of glass. A new simulation test follows it over the border: the surface has no step there, it gets shallower and ends by itself.
+- 0.36.0: all 124 simulation tests passed, and the browser checks of the base (bomber, tank, helicopter, crane), play and canyon. The test that no two buildings are alike took the nets for buildings first; it leaves them out now.
 - 0.35.1: all 122 simulation tests passed, and 7 browser checks of what changed: disasters (tsunami, volcano), canyon, map, play, replay, bomber. The replay check first ran out of time while the computer was busy with something else and passed when repeated.
 - 0.35.0: all 121 simulation tests and all 22 browser checks passed. The eruption check first ran out of time on this slow computer and passed with more of it. The crater check fired its rocket so soon after pressing record that its look at the start came too late; it waits a little now.
 - 0.34.0: all 121 simulation tests and all 21 browser checks passed. The eruption took several runs: waiting two minutes for it to end was too long for this slow computer, so the end now has a check of its own (`disasters.mjs rock`). A replay of it was looked at too.

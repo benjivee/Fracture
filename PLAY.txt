@@ -1,4 +1,4 @@
-FRACTURE 0.35.1 - Water that ends where it should
+FRACTURE 0.36.0 - A secret base
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -36,8 +36,10 @@ PAUSE
 The game stands still while the map, the Q screen, the menu (Tab) or the challenges are open, and goes on where it was when you close it.
 
 THE MILITARY BASE
-In the desert behind the red rocks of Red Canyon: M, Military base. Or take the dirt track from Green Valley into the Dust Hills and turn north.
-A runway ("Base runway" on the map) with two bombers and three fighter jets, helicopters, tanks, a wrecking crane, hangars, a control tower, a bomb store, barracks and more. All of it can be destroyed.
+A secret one, hidden in the red rocks behind Red Canyon: M, Military base. Or take the dirt track from Green Valley into the Dust Hills, turn north and go through the cleft in the rock.
+Three gates of rock lead into halls inside the mountain: the tanks are in the first one, a bomber in the second ("Hangar 1" on the map leads there), a fighter jet in the third.
+At the back a blast door opens to a tunnel, and that goes down to the bunker with the nuclear bombs ("Secret bunker" on the map).
+Outside are the runway ("Base runway" on the map), more planes and trucks under camouflage nets, helicopters, a wrecking crane, a control tower and barracks. Nets, doors, boulders and buildings can be destroyed. The mountain itself is land and stays.
 Look at a plane, a helicopter, a tank or the crane and press E to get in. Q also has the tank, the helicopter and the crane, anywhere.
 Planes
 - W faster, S slower. Hold W along the runway, look up a little when it is fast enough, and it takes off.

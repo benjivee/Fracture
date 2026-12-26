@@ -6,8 +6,8 @@
 #include <vector>
 
 namespace fr::land {
-enum Which : int { Canyon, Steppe, Coast, Volcano, Mesa, Count };
-constexpr int kHills[] = {Canyon, Steppe, Coast, Volcano, Mesa};
+enum Which : int { Canyon, Steppe, Coast, Volcano, Mesa, Rocks, Count };
+constexpr int kHills[] = {Canyon, Steppe, Coast, Volcano, Mesa, Rocks};
 struct Grid {
     glm::vec2 lo{0};
     float step = 1;                                          // metres between two points
@@ -46,6 +46,13 @@ constexpr float kRim = 21, kCraterFloor = 11, kFoot = 116, kTop = 58, kPit = 42;
 constexpr glm::ivec2 kLava{148, 94};
 // The red rocks between the canyon and the desert with the Military Base.
 constexpr glm::vec2 kMesaLo{-324, -314}, kMesaHi{36, -290};
+// North of its western half the rock goes on as a table mountain, and the Military Base hides in it: three halls behind gates in the northern
+// cliff, and behind the middle one a tunnel down to a bunker. The hills are thin skins, so the halls are simply rooms below them.
+constexpr glm::vec2 kRocksLo{-324, -404}, kRocksHi{-114, kMesaLo.y};
+constexpr float kHalls[] = {-213, -177, -141};               // the middles of the halls
+constexpr float kHallHalf = 13, kHallHigh = 10, kGateHalf = 15, kHallBack = -366;        // the skin is open as wide as kGateHalf tells
+constexpr float kTunnelHalf = 4, kTunnelEnd = -342, kBunkerFloor = -6, kBunkerHalf = 13, kBunkerBack = -318;
+bool cave(glm::vec3 p);                                      // in one of these rooms, or in the walls round it
 // The wall between the canyon and the sea has a mouth for the river, half as wide as `kMouthHalf` tells, and arches for the floods.
 constexpr float kWallZ = 150.6f, kMouthHalf = 12, kArchHalf = 6;
 constexpr float kArches[] = {-300, -276, -252, -228, -180, -156, -132, -108};

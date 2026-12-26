@@ -18,6 +18,7 @@ void Digging::reset(const std::vector<Water::Pool>& pools) {
     // The river in the canyon, the lake and the dam.
     ground_.keep({land::kRiver - 15, land::kDam}, {land::kRiver + 15, land::kCanyonHi.y});
     ground_.keep(land::kCanyonLo, {land::kCanyonHi.x, land::kDam + 12});
+    ground_.keep(land::kRocksLo + glm::vec2(92, -1), {land::kRocksHi.x - 8, land::kBunkerBack + 2});                    // the halls below the rock
     hills_.assign(land::Count, kNoObject);
     const auto& all = physics_.objects();
     for (ObjectId i = 0; i < all.size(); ++i) if (all[i].alive && all[i].desc.shape == ShapeKind::Land && all[i].desc.cell < land::Count) hills_[static_cast<size_t>(all[i].desc.cell)] = i;

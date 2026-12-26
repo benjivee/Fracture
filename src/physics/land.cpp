@@ -81,11 +81,22 @@ float volcano(float x, float z) {
     return std::max(0.0f, h * smooth(36, 48, x) * smooth(kVolcanoHi.y, kVolcanoHi.y - 40, z));
 }
 
-// The canyon's northern rocks go down to the desert in two steps.
+// The table mountain above the halls of the Military Base: a cliff in the north and the east, a ledge, and an uneven top.
+float table(float x, float z) {
+    const float gates = smooth(-240, -230, x);               // straight and as high everywhere in front of the halls, rugged beside them
+    const float in = std::min(z - kRocksLo.y - glm::mix(26 * noise(x * 0.055f, 9), 0.0f, gates), kRocksHi.x - x + 5 * (noise(z * 0.07f, 4) - 0.5f) * smooth(kRocksLo.y + 12, kRocksLo.y + 24, z));
+    return 15.5f * smooth(0, 6, in) + (7 + 5 * noise(x * 0.05f, z * 0.05f)) * smooth(10, 24, in) + 5 * (noise(x * 0.10f, z * 0.10f) - 0.5f) * smooth(8, 16, in);
+}
+
+// The canyon's northern rocks go down to the desert in two steps. In front of the gate a ridge hides the base from the Dust Hills; the road
+// goes through a cleft in it.
 float mesa(float x, float z) {
     const float top = x < kCanyonHi.x ? canyon(x, kCanyonLo.y) : steppe(x, kSteppeLo.y);
     const float in = (z - kMesaLo.y) / (kMesaHi.y - kMesaLo.y) + 0.5f * (noise(x * 0.06f, 5) - 0.5f) * smooth(kMesaHi.y, kMesaHi.y - 10, z) * smooth(kMesaLo.y, kMesaLo.y + 8, z);
-    return top * (0.45f * smooth(0.05f, 0.35f, in) + 0.55f * smooth(0.60f, 0.98f, in));
+    float h = top * (0.45f * smooth(0.05f, 0.35f, in) + 0.55f * smooth(0.60f, 0.98f, in));
+    if (x < kRocksHi.x + 12) h = std::max(h, table(x, z) * smooth(kMesaHi.y, kMesaHi.y - 12, z));
+    if (x > kCanyonHi.x + 6 && (x < -27 || x > -9)) h = std::max(h, (9 + 6 * noise(x * 0.09f, 12)) * smooth(kMesaHi.y, kMesaHi.y - 9, z) * smooth(kMesaLo.y, kMesaLo.y + 9, z) * smooth(kMesaHi.x + 1, kMesaHi.x - 8, x));
+    return h;
 }
 
 Grid make(glm::vec2 lo, glm::vec2 hi, float (*f)(float, float)) {
@@ -99,6 +110,18 @@ Grid make(glm::vec2 lo, glm::vec2 hi, float (*f)(float, float)) {
     for (int j = 0; j + 1 < g.h; ++j) for (int i = 0; i + 1 < g.w; ++i) g.skip.push_back(g.at(i, j) == 0 && g.at(i + 1, j) == 0 && g.at(i, j + 1) == 0 && g.at(i + 1, j + 1) == 0);
     return g;
 }
+// Without the squares in front of the halls.
+Grid hollow(Grid g) {
+    for (float x : kHalls) for (int i = 0; i + 1 < g.w; ++i) if (std::abs(g.lo.x + g.step * (static_cast<float>(i) + 0.5f) - x) < kGateHalf) g.skip[static_cast<size_t>(i)] = 1;
+    return g;
+}
+}
+
+bool cave(glm::vec3 p) {
+    if (p.x < kHalls[0] - 16 || p.x > kHalls[2] + 16 || p.z < kRocksLo.y - 1 || p.z > kBunkerBack + 2) return false;
+    if (p.z < kHallBack + 2 && p.y < kHallHigh + 1) for (float x : kHalls) if (std::abs(p.x - x) < kHallHalf + 2) return true;
+    const float x = std::abs(p.x - kHalls[1]);
+    return (x < kTunnelHalf + 1.5f && p.z > kHallBack - 1 && p.z < kTunnelEnd + 1 && p.y < 6) || (x < kBunkerHalf + 1.5f && p.z > kTunnelEnd - 1.5f && p.y < 1);
 }
 
 float Grid::height(glm::vec2 p) const {
@@ -130,7 +153,7 @@ std::vector<glm::vec3> Grid::triangles(const std::vector<uint8_t>& without) cons
 }
 
 const Grid& grid(int which) {
-    static const Grid all[] = {make(kCanyonLo, kCanyonHi, canyon), make(kSteppeLo, kSteppeHi, steppe), make(kCoastLo, kCoastHi, coast), make(kVolcanoLo, kVolcanoHi, volcano), make(kMesaLo, kMesaHi, mesa)};
+    static const Grid all[] = {make(kCanyonLo, kCanyonHi, canyon), make(kSteppeLo, kSteppeHi, steppe), make(kCoastLo, kCoastHi, coast), make(kVolcanoLo, kVolcanoHi, volcano), make(kMesaLo, kMesaHi, mesa), hollow(make(kRocksLo, kRocksHi, table))};
     return all[which];
 }
 float height(glm::vec2 p) {
@@ -153,7 +176,7 @@ const std::vector<Piece>& pieces() {
             std::vector<Piece> grid2(static_cast<size_t>(nx * nz * 2));
             for (size_t i = 0; i < t.size(); i += 3) {
                 const glm::vec3 m = (t[i] + t[i + 1] + t[i + 2]) / 3.0f, n = glm::normalize(glm::cross(t[i + 1] - t[i], t[i + 2] - t[i]));
-                const bool rock = (k == Canyon || k == Mesa) && (m.y > 0.6f || (m.y < -0.2f && n.y < 0.97f));
+                const bool rock = (k == Canyon || k == Mesa || k == Rocks) && (m.y > 0.6f || (m.y < -0.2f && n.y < 0.97f));
                 const int x = static_cast<int>((m.x - g.lo.x) / kWide), z = static_cast<int>((m.z - g.lo.y) / kWide);
                 Piece& p = grid2[static_cast<size_t>((z * nx + x) * 2 + rock)];
                 p.which = k;

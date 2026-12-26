@@ -64,6 +64,7 @@ private:
     void valley();
     void airport();                                          // airport.cpp
     void base();                                             // military.cpp
+    void mountain();                                         // secret.cpp: the halls and the bunker of the base
     void drawRadar(std::vector<DrawItem>& out) const;
     void hills(int which, int surface, int rock, glm::vec3 tint);        // wilds.cpp, like the three below
     void street(glm::vec2 lo, glm::vec2 hi, glm::vec3 tint);

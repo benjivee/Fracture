@@ -1,3 +1,4 @@
+#include "physics/land.h"
 #include "game/meadow.h"
 #include "game/app.h"
 #include "physics/climate.h"
@@ -582,6 +583,7 @@ void App::tick() {
     frame(dt, readInput(dt));
 }
 
+constexpr float kCaveLamps = 1.25f;                                      // and in the halls below the rock
 constexpr float kLamps = 1.7f;                                           // light in the rooms of the towers
 static MeshId meshFor(ShapeKind k) {
     switch (k) {
@@ -631,6 +633,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha, const Camera* eye, bo
                 if (o.desc.inside == 1 && !o.debris && s.standing * 20 > s.planned * 19) lamps = 1;       // until the building is badly hurt: then the power is out
             }
         }
+        const bool cave = land::cave(spot.pos);                                      // the halls of the Military Base have their own lamps, day and night
         const Material& m = material(o.desc.mat);
         DrawItem d;
         d.mesh = meshFor(o.desc.shape);
@@ -690,7 +693,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha, const Camera* eye, bo
                 }
                 if (airMeshes()[skin].ix.empty()) continue;
                 d.cell = airCell(static_cast<int>(skin));
-                if (o.desc.mat == MaterialId::Steel) { d.surface = static_cast<int>(Surface::Paint); d.roughness = skin >= 2 * static_cast<size_t>(flyingPieces()) ? (d.tint.g > d.tint.r ? 21.0f : 22.0f) : 20.0f; }     // the word for panel lines, dull or glossy paint, see forward.frag
+                if (o.desc.mat == MaterialId::Steel) { d.surface = static_cast<int>(Surface::Paint); d.roughness = skin >= 2 * static_cast<size_t>(flyingPieces()) ? (d.tint.b > d.tint.r * 0.3f ? 21.0f : 22.0f) : d.tint.b < d.tint.r * 0.65f && d.tint.g > d.tint.r * 0.6f ? 23.0f : 20.0f; }     // the word for panel lines, dull or glossy paint, see forward.frag
             }
         } else if (o.desc.model && o.desc.shape == ShapeKind::Box && !o.debris) {
             static constexpr Surface kLooks[] = {Surface::CarBody, Surface::CarGlass, Surface::CarRoof, Surface::CarLamp, Surface::CarTail};
@@ -709,7 +712,8 @@ void App::collect(std::vector<DrawItem>& out, float alpha, const Camera* eye, bo
         if (o.desc.surface == static_cast<int>(Surface::Asphalt) || o.desc.surface == static_cast<int>(Surface::Dirt)) d.offset = 0;
         if (o.desc.dynamic && d.surface == static_cast<int>(Surface::Clay)) d.tint *= 0.82f + 0.045f * static_cast<float>((i * 13u) % 8u);
         if (o.desc.dynamic && d.surface == static_cast<int>(Surface::Wood)) d.tint *= 0.86f + 0.035f * static_cast<float>((i * 11u) % 8u);
-        if (o.desc.light > 0 && !o.desc.dynamic) d.glow = o.desc.light * night * 14;
+        if (o.desc.light > 0 && !o.desc.dynamic) d.glow = o.desc.light * (cave ? 1.0f : night) * 14;
+        if (cave && d.glow <= 0) d.glow = -kCaveLamps;
         if (lamps > 0 && d.glow <= 0) d.glow = -kLamps;
         if (look && look->object == i) d.glow = 0.55f;
         if (press && press->object == i && district_->hint(i)) d.glow = 1.2f;

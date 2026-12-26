@@ -212,6 +212,14 @@ void carSkin(vec3 c, vec3 n, float dist, int livery, inout vec3 col, inout float
     float cloth = max(well, inside);
     if (cloth > 0.5) { col = well > 0.5 ? vec3(0.012) : vec3(0.030, 0.030, 0.033) * (n.y > 0.5 && c.y < 1.06 ? 0.5 : 1.0); rough = 0.9; metal = 0.0; }
 }
+// Desert camouflage: patches of sand, pale stone and brown, two metres and more across at `size` 1. The noise lies close to its middle, so the edges are narrow.
+vec3 camouflage(vec3 p, float size) {
+    vec2 q = (p.xz + vec2(0.6, 0.35) * p.y) / size;
+    float a = 0.65 * texture(noiseTex, q * 0.070).r + 0.35 * texture(noiseTex, q * 0.23 + 0.31).r, b = 0.65 * texture(noiseTex, q * 0.085 + 0.47).r + 0.35 * texture(noiseTex, q * 0.26 + 0.13).r;
+    vec3 c = vec3(0.41, 0.300, 0.175);
+    c = mix(c, vec3(0.215, 0.135, 0.075), smoothstep(0.505, 0.525, a));
+    return mix(c, vec3(0.53, 0.420, 0.280), smoothstep(0.545, 0.565, b));
+}
 void main() {
     if (cutAway(vMisc.w, vWorld.xz)) discard;
     bool glass = Pi.y == 1;
@@ -294,14 +302,22 @@ void main() {
         int kind = int(vSize.w + 0.5);
         vec3 c = vLocal / vSize.xyz;                              // -0.5 to 0.5 in each direction
         N = geoN; metal = 0.0; rough = 0.10; albedo = vTint.rgb;
-        if (kind == 35) {                                         // sides with holes for the wheels: where they are, and how far each hole goes up
+        if (kind == 39) {                                         // a camouflage net: strips of cloth knotted into it, with dark gaps between them
+            vec2 q = (abs(vLocalN.y) > 0.5 ? vWorld.xz : vec2(vWorld.x + vWorld.z, vWorld.y)) * 2.6;
+            float gap = texture(noiseTex, q * 0.31).r, fine = texture(noiseTex, q * 0.83 + 0.2).r, near = 1.0 - smoothstep(25.0, 90.0, dist);
+            albedo = camouflage(vWorld, 1.6) * vTint.rgb * (0.70 + 0.60 * fine);
+            albedo *= 1.0 - 0.80 * near * smoothstep(0.50, 0.40, gap);
+            rough = 0.95;
+            lamp = albedo;
+        } else if (kind == 35) {                                         // sides with holes for the wheels: where they are, and how far each hole goes up
             vec4 at = vMisc.x < 1.5 ? vec4(3.20, -3.00, 99.0, 0.95) : vMisc.x < 2.5 ? vec4(-0.60, 99.0, 99.0, 1.21) : vMisc.x < 3.5 ? vec4(-0.40, 99.0, 99.0, 0.91) : vMisc.x < 4.5 ? vec4(-0.45, -1.65, 99.0, 1.50) : vec4(-0.20, 99.0, 99.0, 1.50);
             float r = vMisc.x < 1.5 ? 0.58 : vMisc.x < 3.5 ? 0.50 : 0.60, y = vLocal.y + vSize.y * 0.5, low = vMisc.x < 1.5 ? 0.04 : vMisc.x < 3.5 ? -0.02 : 0.03;
             float d = min(length(vec2(vLocal.x - at.x, y - low)), length(vec2(vLocal.x - at.y, y - low)));
             if (d < r) discard;
             if (d < r + 0.045) { albedo = vec3(0.02); }
         }
-        if (kind == 36) {                                         // panes, with a post here and there
+        if (kind == 39) {}
+        else if (kind == 36) {                                         // panes, with a post here and there
             float len = max(vSize.x, vSize.z), u = (vSize.x > vSize.z ? vLocal.x : vLocal.z) + len * 0.5, n = max(1.0, floor(len / 1.5 + 0.5)), f = abs(fract(u / len * n + 0.5) - 0.5) * len / n;
             float post = len > 2.0 && abs(vSize.x > vSize.z ? vLocalN.z : vLocalN.x) > 0.5 ? smoothstep(0.045, 0.035, f) : 0.0;
             albedo = mix(vec3(0.014, 0.018, 0.020), vec3(0.03), post);
@@ -317,7 +333,7 @@ void main() {
             metal = red ? 0.0 : 0.8 * bowl * on;
             rough = mix(0.5, 0.06, on);
             lamp = vTint.rgb * on;
-        } else if (kind == 28 || kind >= 33) {                           // body, roof, and paint on anything else
+        } else if (kind == 28 || (kind >= 33 && kind < 39)) {                           // body, roof, and paint on anything else
             float near = 1.0 - smoothstep(3.0, 9.0, dist);
             // Small bright flakes in the colour coat, and a clear coat with a skin like an orange.
             if (near > 0.0) { albedo *= 1.0 + near * 0.13 * (hash21(floor(vLocal.xy * 700.0) + floor(vLocal.z * 700.0) * 3.1) - 0.5); N = normalize(N + near * 0.012 * (vec3(vnoise(vLocal.xz * 160.0 + vLocal.y * 90.0), vnoise(vLocal.xy * 160.0), vnoise(vLocal.zy * 160.0)) - 0.5)); }
@@ -332,12 +348,14 @@ void main() {
                 float worn = smoothstep(0.03, 0.0, e.x + e.y + e.z - max(e.x, max(e.y, e.z)) - vRound * 0.6) * smoothstep(0.60, 0.72, grit) * 0.7;
                 albedo = mix(mix(albedo, vec3(0.155, 0.128, 0.098), dirt), vec3(0.16, 0.15, 0.14), worn);
                 rough = mix(0.16, 0.8, max(dirt, worn));
-                if (vMisc.x > 20.5) {                             // heavy machines: dull army paint or glossy machine paint, dusty where it faces up, muddy low down
+                bool desert = vTint.b < vTint.r * 0.65 && vTint.g > vTint.r * 0.6;
+                vec3 coat = desert ? camouflage(vLocal + vec3(off * 9.0, 0.0, off * 5.0), 0.62) * (vTint.r / 0.42) : vTint.rgb;
+                if (vMisc.x > 20.5 && vMisc.x < 22.5) {           // heavy machines: dull army paint or glossy machine paint, dusty where it faces up, muddy low down
                     vec3 wp = vLocal;
                     float a = texture(noiseTex, wp.xz * 0.35 + wp.y * 0.21 + off).r, b = texture(noiseTex, vec2(wp.x + wp.z, wp.y) * 1.7 + off).r;
                     bool dull = vMisc.x < 21.5;
                     float dust = clamp(N.y * 0.5 + 0.1, 0.0, 1.0) * smoothstep(0.35, 0.8, a) * 0.55 + smoothstep(1.3, 0.3, vWorld.y) * 0.3 * b;
-                    albedo = vTint.rgb * (0.86 + 0.28 * a) * (1.0 - 0.22 * smoothstep(0.6, 0.85, b));
+                    albedo = coat * (0.86 + 0.28 * a) * (1.0 - 0.22 * smoothstep(0.6, 0.85, b));
                     albedo = mix(albedo, vec3(0.20, 0.17, 0.125), dust * (dull ? 0.8 : 0.45) * step(0.03, vTint.g));
                     rough = mix(dull ? 0.62 : 0.26, 0.9, dust);
                 } else if (vMisc.x > 19.5) {                             // the skin of an aircraft: sheets with joints and rivets, and streaks that the wind drew
@@ -348,9 +366,9 @@ void main() {
                     vec2 rv = vec2(abs(fract(q.y / 0.07) - 0.5) * 0.07, abs(fract(q.x / 0.07) - 0.5) * 0.07);
                     float rivet = max(smoothstep(0.007, 0.004, length(vec2(e2.x - 0.028, rv.x))), smoothstep(0.007, 0.004, length(vec2(e2.y - 0.028, rv.y)))) * (1.0 - smoothstep(2.0, 6.0, dist));
                     float streak = texture(noiseTex, vec2(q.x * 0.05, q.y * 1.7) + off).r;
-                    albedo = vTint.rgb * mix(1.12, 0.80, pow(1.0 - abs(dot(N, V)), 2.0)) * (0.965 + 0.05 * hash21(floor(g) + 3.0)) * (1.0 - 0.16 * smoothstep(0.55, 0.85, streak));
+                    albedo = coat * mix(1.12, 0.80, pow(1.0 - abs(dot(N, V)), 2.0)) * (0.965 + 0.05 * hash21(floor(g) + 3.0)) * (1.0 - 0.16 * smoothstep(0.55, 0.85, streak));
                     albedo *= 1.0 - 0.45 * joint - 0.22 * rivet;
-                    rough = 0.24 + 0.16 * streak;
+                    rough = (desert ? 0.55 : 0.24) + 0.16 * streak;
                 }
                 if (vMisc.x > 4.5 && vMisc.x < 6.5) cabSkin(vMisc.x < 5.5, albedo, rough, metal);
             }
@@ -598,13 +616,14 @@ void main() {
     float Vis = 0.5 / mix(2.0 * NoL * NoV, NoL + NoV, a);
     vec3 Fr = f0 + (1.0 - f0) * pow(1.0 - VoH, 5.0);
     float geo = max(dot(geoN, L), 0.0);
+    float room = max(0.0, -vMisc.z);        // below zero: lamps in a room light it, and little of the sky gets in
     float shadow = geo > 0.0 || glass ? sunShadow(vWorld, geoN, geo) : 0.0;
+    if (room > 0.0) shadow *= smoothstep(95.0, 80.0, dist);        // the shadows end there, and the sun must not shine into the rooms
     vec3 sunSpec = min(D * Vis, 60.0) * Fr;
     vec3 c = (diffuse / PI * (1.0 - Fr) + sunSpec) * F.sunColor.rgb * NoL * shadow;
 
     // Light from the sky, plus a little bounced off sunlit ground.
     vec3 bounce = vec3(0.17, 0.155, 0.13) * F.sunColor.rgb * max(L.y, 0.0) / PI * max(0.0, 0.5 - 0.5 * N.y) * 0.55;
-    float room = max(0.0, -vMisc.z);        // below zero: lamps in a room light it, and little of the sky gets in
     c += diffuse * (skyLight(N) / PI + bounce) * ao * (room > 0.0 ? 0.35 : 1.0);
     c += diffuse * vec3(1.0, 0.90, 0.76) * room * (0.72 + 0.28 * N.y) * ao;
     c += diffuse * vec3(0.7, 0.8, 1.0) * F.weather.x * (0.55 + 0.45 * N.y) * ao;

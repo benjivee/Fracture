@@ -47,7 +47,7 @@ TEST_CASE("no two buildings are alike") {
     k.build();
     p.step();                                                // what was just built can be hit from here on
     // What is no building: cranes, bridges, ships and the like come in rows and may look the same.
-    static constexpr std::string_view kOther[] = {"crane", "ilo", "tank", "Pylon", "illboard", "Greenhouse", "ridge", "pier", "Train", "Freighter", "Container"};
+    static constexpr std::string_view kOther[] = {"crane", "ilo", "tank", "Pylon", "illboard", "Greenhouse", "ridge", "pier", "Train", "Freighter", "Container", "Net over", "Hangar "};
     struct Look { std::string first; Relief second; float slim; };
     std::vector<Look> all;
     for (size_t i = 0; i < d.sites().size(); ++i) {

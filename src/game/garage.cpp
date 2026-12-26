@@ -76,8 +76,8 @@ std::vector<VehicleModel> makeModels() {
         {"Turret", {-1.0f, 2.10f, 0}, {1.40f, 0.50f, 1.50f}, M::Steel, kPaint, 0.12f},
         {"Truck light", {2.815f, 1.50f, -0.8f}, {0.03f, 0.16f, 0.30f}, M::Plastic, kLamp},
         {"Truck light", {2.815f, 1.50f, 0.8f}, {0.03f, 0.16f, 0.30f}, M::Plastic, kLamp}},
-        axles({2.10f, 0.85f, -0.95f, -2.20f}, 0.88f, 0.48f, 0.34f, 0.5f), {0.20f, 0.21f, 0.13f}, 19, 7, 1.2f, 2.5e6f, 60, {3.0f, 1.45f, 0}, {1.15f, 1.10f}, {2.60f, 2.55f, 0}, 9.0f, 3.6f, false, true});
-    const glm::vec3 olive(0.16f, 0.18f, 0.10f), grey(0.34f, 0.37f, 0.40f), pale(0.55f, 0.58f, 0.60f);
+        axles({2.10f, 0.85f, -0.95f, -2.20f}, 0.88f, 0.48f, 0.34f, 0.5f), {0.42f, 0.32f, 0.19f}, 19, 7, 1.2f, 2.5e6f, 60, {3.0f, 1.45f, 0}, {1.15f, 1.10f}, {2.60f, 2.55f, 0}, 9.0f, 3.6f, false, true});
+    const glm::vec3 desert(0.42f, 0.32f, 0.19f), grey(0.34f, 0.37f, 0.40f), pale(0.55f, 0.58f, 0.60f);
     using Fly = VehicleModel::Fly;
     {
         VehicleModel v{"Wrecking crane", "Swings a five tonne ball. Click gives it a push", {
@@ -98,7 +98,7 @@ std::vector<VehicleModel> makeModels() {
             {"Tank hull", {-0.2f, 1.55f, 0}, {5.6f, 0.40f, 3.20f}, M::Steel, kPaint, 0.25f, true},
             {"Tank nose", {3.40f, 0.95f, 0}, {0.40f, 0.60f, 2.10f}, M::Steel, kPaint, 0.4f, true},
             {"Exhaust", {-3.25f, 1.00f, 0.6f}, {0.10f, 0.30f, 0.50f}, M::Steel, kDark, 0.4f}},
-            axles({2.35f, 1.2f, 0.05f, -1.1f, -2.35f}, 1.35f, 0.46f, 0.55f, 99), olive, 15, 7, 1.4f, 14e6f, 120, {3.6f, 1.10f, 0}, {1.75f, 0.75f}, {0.4f, 2.95f, 0}, 10.5f, 4.0f, true};
+            axles({2.35f, 1.2f, 0.05f, -1.1f, -2.35f}, 1.35f, 0.46f, 0.55f, 99), desert, 15, 7, 1.4f, 14e6f, 120, {3.6f, 1.10f, 0}, {1.75f, 0.75f}, {0.4f, 2.95f, 0}, 10.5f, 4.0f, true};
         v.cannon = true;
         v.mouth = {-0.2f, 2.15f, 0};
         m.push_back(v);
@@ -122,7 +122,7 @@ std::vector<VehicleModel> makeModels() {
             {"Skid", {-0.1f, 0.05f, 0.72f}, {3.8f, 0.10f, 0.14f}, M::Steel, kDark, 0.5f, true},
             {"Rocket pod", {-0.6f, 1.45f, -1.10f}, {1.40f, 0.44f, 0.50f}, M::Steel, kDark, 0.10f},
             {"Rocket pod", {-0.6f, 1.45f, 1.10f}, {1.40f, 0.44f, 0.50f}, M::Steel, kDark, 0.10f}},
-            {}, olive, 34, 9, 1.0f, 900e3f, 40, {2.2f, 1.40f, 0}, {0.95f, 0.80f}, {1.0f, 1.85f, 0}, 11.5f, 4.2f};
+            {}, desert, 34, 9, 1.0f, 900e3f, 40, {2.2f, 1.40f, 0}, {0.95f, 0.80f}, {1.0f, 1.85f, 0}, 11.5f, 4.2f};
         v.rockets = true;
         v.fly = Fly::Rotor;
         v.turn = 1.5f;

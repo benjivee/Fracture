@@ -40,7 +40,7 @@ void District::hills(int which, int surface, int rock, glm::vec3 tint) {
         d.pos = all[i].pos;
         d.size = all[i].size;
         d.surface = all[i].rock ? rock : surface;
-        d.tint = all[i].rock ? glm::vec3(which == land::Canyon || which == land::Mesa ? 1.0f : which == land::Coast ? 0.80f : 0.62f) : tint;
+        d.tint = all[i].rock ? glm::vec3(which == land::Canyon || which == land::Mesa || which == land::Rocks ? 1.0f : which == land::Coast ? 0.80f : 0.62f) : tint;
         paint_.push_back(d);
     }
 }
@@ -174,7 +174,7 @@ void District::country() {
     };
     struct Patch { glm::vec2 lo, hi; int tries; const char* name; };
     const Patch patches[] = {{{-140, -92}, {94, 20}, 150, "Dry country"}, {{-82, -272}, {94, -90}, 230, "Dry hills"}, {{-136, 44}, {94, 142}, 150, "Dunes"},
-                             {{98, -88}, {450, -76}, 60, "Edge of the city"}, {{-20, -372}, {33, -293}, 30, "Edge of the base"}};
+                             {{98, -88}, {450, -76}, 60, "Edge of the city"}, {{-20, -400}, {33, -315}, 30, "Edge of the base"}};
     int n = 0;
     for (const Patch& a : patches) for (int i = 0; i < a.tries; ++i) {
         const glm::vec2 p(random(a.lo.x, a.hi.x), random(a.lo.y, a.hi.y));

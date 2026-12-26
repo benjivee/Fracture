@@ -3,6 +3,7 @@
 #include "game/district.h"
 #include "game/garage.h"
 #include "game/military.h"
+#include "physics/land.h"
 #include <chrono>
 #include <cstdio>
 #include <doctest.h>
@@ -59,6 +60,91 @@ TEST_CASE("the base stands, and everything the army parked is there") {
         CHECK(b.g.health(v) == 1);
         CHECK(b.p.bodyMembers(v.frame).size() == v.model->pieces.size());
         std::printf("  %-15s %6.0f kg at %.0f %.2f %.0f\n", v.model->name, static_cast<double>(b.p.bodyMass(v.frame)), static_cast<double>(b.p.objects()[v.frame].curr.pos.x), static_cast<double>(b.p.objects()[v.frame].curr.pos.y - v.model->pieces[0].at.y), static_cast<double>(b.p.objects()[v.frame].curr.pos.z));
+    }
+}
+
+TEST_CASE("the halls inside the rock are rooms, and what stands in them can leave") {
+    Base b;
+    parkMilitary(b.g);
+    // Rock above every hall, a ceiling below it, a floor to stand on, and walls all round.
+    for (float c : land::kHalls) for (float x = -12; x <= 12; x += 4) for (float z = -396; z < -367; z += 4) {
+        CAPTURE(c + x); CAPTURE(z);
+        const auto sky = b.p.raycast({c + x, 60, z}, {0, -1, 0}, 80), up = b.p.raycast({c + x, 9.65f, z}, {0, 1, 0}, 40);
+        REQUIRE(sky); REQUIRE(up);
+        CHECK(sky->point.y > 13);
+        CHECK(up->point.y < 10.5f);
+        CHECK(land::cave({c + x, 1, z}));
+        CHECK(!land::cave({c + x, sky->point.y, z}));
+    }
+    const float c = land::kHalls[1];
+    for (float x = -12; x <= 12; x += 4) for (float z = -340; z < -319; z += 4) {
+        const auto down = b.p.raycast({c + x, -1.5f, z}, {0, -1, 0}, 40), up = b.p.raycast({c + x, -1.5f, z}, {0, 1, 0}, 40);
+        REQUIRE(down); REQUIRE(up);
+        CHECK(down->point.y > -6.2f);
+        CHECK(up->point.y < 0.1f);
+    }
+    // The way down is open and even.
+    float last = 0;
+    for (float z = -398; z < -326; z += 0.5f) {
+        const auto down = b.p.raycast({c, last + 1.6f, z}, {0, -1, 0}, 5);
+        CAPTURE(z);
+        if (z > -391.5f && z < -371.5f) continue;              // the bomber
+        REQUIRE(down);
+        CHECK(std::abs(down->point.y - last) < 0.25f);
+        last = down->point.y;
+        CHECK(b.p.inside({c, last + 1.3f, z}, {2.5f, 1.0f, 0.1f}, {1, 0, 0, 0}, kNoObject).empty());
+    }
+    CHECK(last == doctest::Approx(-6).epsilon(0.02));
+    // Nothing that lies down there is lifted to the top of the mountain.
+    ObjectDesc o;
+    o.size = glm::vec3(0.6f);
+    o.mat = MaterialId::Wood;
+    o.at.pos = {c, -4, -328};
+    const ObjectId box = b.p.add(o);
+    o.at.pos = {land::kHalls[0], 3, -372};
+    const ObjectId box2 = b.p.add(o);
+    b.run(3);
+    CHECK(b.p.objects()[box].curr.pos.y == doctest::Approx(-5.7f).epsilon(0.02));
+    CHECK(b.p.objects()[box2].curr.pos.y == doctest::Approx(0.3f).epsilon(0.1));
+    // The bomber rolls out between the walls, and a tank through its gate.
+    for (VehicleKind kind : {VehicleKind::Bomber, VehicleKind::Tank}) {
+        for (const auto& v : b.g.vehicles()) if (v.model == &vehicleModel(kind) && std::abs(b.p.objects()[v.frame].curr.pos.x - (kind == VehicleKind::Tank ? land::kHalls[0] : c)) < 1) { b.g.enter(v.frame); break; }
+        REQUIRE(b.g.driven());
+        CAPTURE(b.g.driven()->model->name);
+        for (int i = 0; i < 60 && b.at().z > -412; ++i) b.run(0.25f, {0.5f, 0, false, false, to(1.5707963f, 0)});
+        std::printf("  the %s is out at %.0f, health %.2f\n", b.g.driven()->model->name, static_cast<double>(b.at().z), static_cast<double>(b.g.health(*b.g.driven())));
+        CHECK(b.at().z < -411);
+        CHECK(b.g.health(*b.g.driven()) > 0.99f);
+        b.run(2, {-1, 0});
+        b.g.leave();
+    }
+    for (const char* n : {"Hangar 1", "Hangar 2"}) CHECK(b.d.missing(b.site(n)) == 0);
+}
+
+TEST_CASE("the rocks at the gates, the gates, the nets and the lamps of the base break") {
+    Base b;
+    b.run(3);
+    for (const char* n : {"Rocks at the gates", "Vault door", "Net over the jet", "Net over the gate", "Hangar 1", "Bomb store"}) {
+        const int s = b.site(n);
+        CAPTURE(n);
+        REQUIRE(s >= 0);
+        CHECK(b.d.missing(s) == 0);
+    }
+    for (const char* n : {"Boulder", "Vault door", "Blast door", "Lamp", "Camouflage net", "Pole", "Warning sign"}) {
+        CAPTURE(n);
+        int tried = 0, broke = 0;
+        for (ObjectId i = 0; i < b.p.objects().size() && tried < 4; ++i) {
+            const Object& o = b.p.objects()[i];
+            if (!o.alive || !o.desc.structural || o.desc.dynamic || std::string_view(o.desc.name) != n || o.curr.pos.z > -300 || o.curr.pos.x > 40) continue;
+            ++tried;
+            const int cut = b.d.missing(b.d.siteOf(i));
+            b.d.hit(i, o.curr.pos, {0, 0, 1}, 3e6f, 0);
+            b.run(0.3f);
+            broke += !b.p.objects()[i].alive || b.p.objects()[i].desc.dynamic || b.d.missing(b.d.siteOf(i)) > cut;
+        }
+        std::printf("  %-15s %d of %d broke\n", n, broke, tried);
+        CHECK(tried > 0);
+        CHECK(broke == tried);
     }
 }
 
@@ -174,7 +260,8 @@ TEST_CASE("a hard knock sets off a bomb in the store") {
     b.d.hit(nuke, b.p.objects()[nuke].curr.pos, {0, -1, 0}, 9000, 0);
     b.run(8);
     CHECK(b.x.clouds().size() == 1);
-    CHECK(b.d.missing(b.site("Control tower")) > 40);
+    CHECK(b.d.missing(b.site("Hangar 2")) > 20);              // right above it
+    CHECK(b.d.missing(b.site("Control tower")) > 5);
 }
 
 TEST_CASE("the wrecking crane swings its ball through a wall") {

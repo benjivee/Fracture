@@ -31,7 +31,7 @@ constexpr Mark kMarks[] = {
     {"Container yard", Work_, icon::kContainer, false}, {"Harbor Bay", Water_, icon::kAnchor, false},  {"Freighter", Water_, icon::kShip, true},        {"Fishing pier", Water_, icon::kFish, true},
     {"Lighthouse", Water_, icon::kLightbulb, true},   {"Green Valley", Country, icon::kTrees, false},  {"Farm", Country, icon::kTractor, true},          {"Windmill", Country, icon::kWind, true},
     {"Greenhouses", Country, icon::kGrape, false},    {"Village", Country, icon::kChurch, true},       {"Forest cabin", Country, icon::kTreePine, true}, {"Military base", Army, icon::kShield, false},
-    {"Base runway", Army, icon::kPlane, true},             {"Hangar 1", Army, icon::kWarehouse, false},     {"Control tower", Army, icon::kTowerControl, false}, {"Bomb store", Army, icon::kRadiation, true},
+    {"Base runway", Army, icon::kPlane, true},             {"Hangar 1", Army, icon::kWarehouse, false},     {"Control tower", Army, icon::kTowerControl, false}, {"Secret bunker", Army, icon::kRadiation, true},
     {"Helicopters", Army, icon::kHelicopter, false},  {"Tanks", Army, icon::kTarget, false},           {"Headquarters", Army, icon::kStar, false},
     {"Canyon town", Desert, icon::kHouse, true},      {"Canyon dam", Desert, icon::kDam, true},       {"On the dam", Desert, icon::kDam, false},        {"Canyon hotel", Desert, icon::kHotel, false},
     {"Rock arch", Desert, icon::kMountain, true},     {"Solar field", Desert, icon::kSun, false},
