@@ -76,23 +76,26 @@ std::string Arsenal::press(Tool t, const Aim& aim) {
         wait_ = 0.7f; kick_ = 1; shots_.push_back(t);
         break;
     }
-    case Tool::Grenade: {
+    case Tool::Grenade: case Tool::Pipe: {
+        const bool pipe = t == Tool::Pipe;
         if (timers_.size() >= kMaxThrown) return "Wait for the others to go off";
         ObjectDesc d;
-        d.name = "Grenade";
+        d.name = pipe ? "Pipe bomb" : "Grenade";
         d.shape = ShapeKind::Cylinder;
-        d.size = {0.11f, 0.24f, 0.11f};
+        d.size = pipe ? glm::vec3(0.09f, 0.34f, 0.09f) : glm::vec3(0.11f, 0.24f, 0.11f);
         d.mat = MaterialId::Steel;
         d.fill = 0.4f;
         d.surface = static_cast<int>(Surface::PaintedSmooth);
-        d.tint = {0.50f, 0.06f, 0.03f};
+        d.tint = pipe ? glm::vec3(0.20f, 0.21f, 0.23f) : glm::vec3(0.50f, 0.06f, 0.03f);
         d.fast = true;
         d.at.pos = aim.eye + aim.dir * 0.8f;
+        if (const auto h = physics_.raycast(aim.eye, aim.dir, 1.1f)) d.at.pos = aim.eye + aim.dir * std::max(0.2f, h->distance - 0.3f);
         const ObjectId id = physics_.add(d, true);
         if (id == kNoObject) return "No room for more objects";
-        physics_.bodies().SetLinearVelocity(physics_.get(id)->body, toJolt(aim.dir * 17.0f + glm::vec3(0, 2.5f, 0)));
+        physics_.bodies().SetLinearVelocity(physics_.get(id)->body, toJolt(aim.dir * (pipe ? 21.0f : 17.0f) + glm::vec3(0, 2.5f, 0)));
         physics_.bodies().SetAngularVelocity(physics_.get(id)->body, toJolt(glm::vec3(6, 1, 4)));
-        timers_.push_back({id, 2.5f, 2.5f});
+        if (pipe) timers_.push_back({id, 20, 5, true, aim.dir * 21.0f + glm::vec3(0, 2.5f, 0)});
+        else timers_.push_back({id, 2.5f, 2.5f});
         wait_ = 0.35f; shots_.push_back(t);
         break;
     }
@@ -265,6 +268,14 @@ void Arsenal::step(Tool t, const Aim& aim, bool held) {
     for (Timer& k : timers_) {
         const Object* o = physics_.get(k.id);
         if (!o) { k.left = 1e9f; continue; }
+        if (k.touch) {
+            // It hits something in the coming step, or it was knocked about in the last one.
+            const glm::vec3 v = toGlm(physics_.bodies().GetLinearVelocity(o->body));
+            const float fast = glm::length(v), far = fast * dt + 0.20f;
+            const auto hit = fast > 0.5f ? physics_.probe(o->curr.pos, v / fast, far, k.id) : std::nullopt;
+            if (hit || fast < 0.5f || glm::distance(v, k.vel) > 1.2f) { bangs.push_back({hit ? hit->point - v / fast * 0.1f : o->curr.pos, k.kg}); physics_.remove(k.id); k.left = 1e9f; continue; }
+            k.vel = v;
+        }
         if ((k.left -= dt) <= 0) { bangs.push_back({o->curr.pos, k.kg}); physics_.remove(k.id); k.left = 1e9f; }
     }
     std::erase_if(timers_, [](const Timer& k) { return k.left > 1e8f; });

@@ -98,21 +98,21 @@ kbd{min-width:26px;padding:2px 7px;border:1px solid rgba(255,255,255,.16);border
     </div>
   </div>
   <dl id="keys" hidden>
-    <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>walk, drive, swim</dd></div>
+    <div><dt><kbd data-key="W">W</kbd><kbd data-key="A">A</kbd><kbd data-key="S">S</kbd><kbd data-key="D">D</kbd></dt><dd>walk, drive, swim</dd></div>
     <div><dt><kbd>Trackpad</kbd></dt><dd>look around, or the arrow keys</dd></div>
-    <div><dt><kbd>Click</kbd><kbd>F</kbd></dt><dd>use the tool, throw</dd></div>
-    <div><dt><kbd>E</kbd></dt><dd>pick up, get in, press buttons</dd></div>
-    <div><dt><kbd>Q</kbd></dt><dd>tools, vehicles, recording</dd></div>
-    <div><dt><kbd>M</kbd></dt><dd>map: click a place to go there</dd></div>
-    <div><dt><kbd>C</kbd></dt><dd>camera: eyes, behind, front</dd></div>
+    <div><dt><kbd>Click</kbd><kbd data-key="F">F</kbd></dt><dd>use the tool, throw</dd></div>
+    <div><dt><kbd data-key="E">E</kbd></dt><dd>pick up, get in, press buttons</dd></div>
+    <div><dt><kbd data-key="Q">Q</kbd></dt><dd>tools, vehicles, recording</dd></div>
+    <div><dt><kbd data-key="M">M</kbd></dt><dd>map: click a place to go there</dd></div>
+    <div><dt><kbd data-key="C">C</kbd></dt><dd>camera: eyes, behind, front</dd></div>
     <div><dt><kbd>1</kbd>to<kbd>6</kbd></dt><dd>tool sets. Scroll: next tool</dd></div>
-    <div><dt><kbd>R</kbd></dt><dd>set off charges, reel in</dd></div>
-    <div><dt><kbd>Z</kbd></dt><dd>spawn an object</dd></div>
-    <div><dt><kbd>Space</kbd><kbd>Shift</kbd></dt><dd>jump, sprint</dd></div>
-    <div><dt><kbd>Ctrl</kbd><kbd>V</kbd></dt><dd>crouch, dive: tap Ctrl</dd></div>
-    <div><dt><kbd>T</kbd></dt><dd>slow motion</dd></div>
-    <div><dt><kbd>Y</kbd></dt><dd>watch the last minute again</dd></div>
-    <div><dt><kbd>Hold G</kbd></dt><dd>rebuild everything</dd></div>
+    <div><dt><kbd data-key="R">R</kbd></dt><dd>set off charges, reel in</dd></div>
+    <div><dt><kbd data-key="Z">Z</kbd></dt><dd>spawn an object</dd></div>
+    <div><dt><kbd data-key="Space">Space</kbd><kbd data-key="Shift">Shift</kbd></dt><dd>jump, sprint</dd></div>
+    <div><dt><kbd data-key="Ctrl">Ctrl</kbd><kbd data-key="V">V</kbd></dt><dd>crouch, dive: tap Ctrl</dd></div>
+    <div><dt><kbd data-key="T">T</kbd></dt><dd>slow motion</dd></div>
+    <div><dt><kbd data-key="Y">Y</kbd></dt><dd>watch the last minute again</dd></div>
+    <div><dt><kbd data-key="G" data-hold="1">Hold G</kbd></dt><dd>rebuild everything</dd></div>
     <div><dt><kbd>Tab</kbd></dt><dd>menu, all settings</dd></div>
   </dl>
 </div>
@@ -214,7 +214,13 @@ var Module = (() => {
     return all;
   })();
 
-  const crouched = /^(Control|Key[WASD]$|Space$|Shift)/;
+  let walking = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft']);      // go on working while Ctrl is held
+  // The player's own keys, see src/game/keys.h: "E=K" for every action, one in a line.
+  const keysChanged = (codes, labels) => {
+    walking = new Set(codes.trim().split(' '));
+    const names = new Map(labels.trim().split('\n').map(l => { const at = l.indexOf('=', 1); return [l.slice(0, at), l.slice(at + 1)]; }));
+    for (const k of cover.querySelectorAll('kbd[data-key]')) k.textContent = (k.dataset.hold ? 'Hold ' : '') + (names.get(k.dataset.key) || k.dataset.key);
+  };
   // No page can stop Ctrl+W from closing its tab, but it can have the browser ask first.
   addEventListener('beforeunload', e => { if (playing && want) { e.preventDefault(); e.returnValue = ''; } });
   const ours = /^(Tab|Space|Arrow|Bracket|Quote|Slash|Backspace|F3$)/;
@@ -222,7 +228,7 @@ var Module = (() => {
     if (!ask.hidden) { if (e.code === 'Escape') { e.preventDefault(); answer(null); } return; }     // typing a name: the game hears nothing
     if (!playing) { if ((e.code === 'Enter' || e.code === 'Space') && !document.activeElement?.closest('#start')) start(); return; }
     // Ctrl crouches, so walking and jumping go on while it is down. Every other browser shortcut is left alone.
-    if (e.metaKey || e.altKey || (e.ctrlKey && !crouched.test(e.code))) return;
+    if (e.metaKey || e.altKey || (e.ctrlKey && !e.code.startsWith('Control') && !e.code.startsWith('Shift') && !walking.has(e.code))) return;
     if (e.ctrlKey || ours.test(e.code)) e.preventDefault();
     if (!e.repeat) key(e.code, 1);
   });
@@ -258,7 +264,7 @@ var Module = (() => {
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics chip stopped responding. Reload to continue. If it happens again, stay on Low graphics.'); });
 
   return {
-    canvas, captureMouse: capture, fail, askName, films,
+    canvas, captureMouse: capture, fail, askName, films, keysChanged,
     home: () => { if (broken) return; playing = false; capture(false); document.body.append(cover); go.focus(); },
     fullscreen: on => { const p = on ? document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }) : document.exitFullscreen(); p?.catch?.(() => {}); },
     progress: p => {

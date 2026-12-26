@@ -27,12 +27,13 @@ struct VehicleModel {
     glm::vec3 mouth{0};                                      // where what it fires comes out, or the pivot of what turns on top of it
     bool armed() const { return rockets || cannon || nukes; }
 };
-enum class VehicleKind { Racer, Car, RamTruck, Bulldozer, RocketTruck, Crane, Tank, Helicopter, Count, PoliceCar = Count, Ambulance, FireTruck, Bus, Boat, Bomber, Jet, Airliner };   // up to Count they are on the Q screen, the others stand in the city
+enum class VehicleKind { Racer, Car, RamTruck, Bulldozer, RocketTruck, Crane, Tank, Helicopter, Count, PoliceCar = Count, Ambulance, FireTruck, Bus, Boat, Bomber, Jet, Airliner, Stealth, All };   // up to Count they are on the Q screen, the others stand in the city
 const VehicleModel& vehicleModel(VehicleKind k);
 // What flies has skins of its own, see render/airframe.h: the pieces of all aircraft in one row.
 constexpr int kAirModel = 8;                                 // ObjectDesc::model of the first of them
 int airPieces();
-int flyingPieces();                                          // how many of them belong to aircraft, they come first
+constexpr float kStealthSize = 0.94f;                        // the B-2 is drawn a little bigger than it is, so it fits through its gate
+bool flies(int airPiece);                                    // whether it belongs to an aircraft, or to the tank or the crane
 std::pair<VehicleKind, int> airPiece(int index);
 
 struct DriveInput {

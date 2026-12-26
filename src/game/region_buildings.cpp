@@ -153,7 +153,7 @@ void buildPier(Destruction& d, glm::vec3 at, float length, float floor) {
         for (float x : {-1.0f, 1.0f}) {
             ObjectDesc p = Kit::desc("Pile", at + glm::vec3(x * 1.4f, (floor - at.y + under) * 0.5f - 0.1f, z), {post, under - (floor - at.y) + 0.2f, post}, M::Wood);
             p.tint = {0.55f, 0.50f, 0.45f};
-            k.add(p, true);
+            k.root(p);
         }
         k.part("Beam", {0, under + 0.13f, z}, {wide, 0.26f, 0.28f}, M::Wood);
     }
@@ -356,7 +356,7 @@ void buildStoneBridge(Destruction& d, glm::vec3 at, float span, float floor) {
     Kit k{d, at};
     constexpr int n = 3;
     const float bay = span / f(n);
-    for (int i = 0; i <= n; ++i) k.add(Kit::desc("Bridge pier", at + glm::vec3(0, (floor - 0.5f) * 0.5f, (f(i) - f(n) * 0.5f) * bay), {8.4f, -0.5f - floor, 1.2f}, M::Concrete), true);
+    for (int i = 0; i <= n; ++i) k.root(Kit::desc("Bridge pier", at + glm::vec3(0, (floor - 0.5f) * 0.5f, (f(i) - f(n) * 0.5f) * bay), {8.4f, -0.5f - floor, 1.2f}, M::Concrete));
     for (int i = 0; i < n; ++i) for (int q = 0; q < 4; ++q) k.part("Bridge deck", {(f(q) - 1.5f) * 2.1f, -0.25f, mid(i, n) * bay}, {2.1f, 0.5f, bay}, M::Concrete);
     for (float x : {-1.0f, 1.0f}) for (int i = 0; i < n * 2; ++i) k.part("Stone wall", {x * 4.05f, 0.45f, mid(i, n * 2) * bay * 0.5f}, {0.3f, 0.9f, bay * 0.5f}, M::Stone);
 }
@@ -369,7 +369,7 @@ void addFence(Destruction& d, glm::vec3 from, glm::vec3 to) {
     for (int i = 0; i <= n; ++i) {
         const glm::vec3 p = from + v * (f(i) / f(n));
         ObjectDesc o = Kit::desc("Fence post", p + glm::vec3(0, 0.45f, 0), {0.13f, 1.3f, 0.13f}, M::Wood);
-        k.add(o, true);
+        k.root(o);
     }
     const float step = glm::length(v) / f(n);
     for (int i = 0; i < n; ++i) for (float y : {0.45f, 0.90f}) {

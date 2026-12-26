@@ -27,6 +27,12 @@ struct Kit {
         d.joinTouching(id, true);
         return id;
     }
+    // It stands in the ground by itself, like a bush, a boulder or a piece of a garden wall, and breaks like anything else.
+    ObjectId root(const ObjectDesc& o) {
+        const ObjectId id = d.part(turned(o), true, true);
+        d.joinTouching(id, true);
+        return id;
+    }
     ObjectId part(const char* name, glm::vec3 at, glm::vec3 size, MaterialId m) {
         ObjectDesc o = desc(name, place(at), size, m);
         if (m == MaterialId::Brick) o.tint = brick;

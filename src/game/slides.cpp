@@ -23,18 +23,10 @@ Slides::Slides(Physics& p, Destruction& d)
         float& bed = lake.bed[c];
         bed = land::height(p);
         Drain& d = drain_[c];
-        const bool wall = canyon && std::abs(p.y - land::kWallZ) < land::kSquare * 0.5f;
-        if (canyon && p.y > land::kCanyonHi.y) bed = -9;     // beyond the wall lies the sea
         if (p.x > land::kCoastHi.x && p.y > 164) bed = -9;   // and beyond the quay of the harbour
-        d.sea = bed < kSea && !(canyon && p.y < land::kCanyonHi.y);
-        if (canyon && !d.sea) { lake.brook[c] = bed < kBrook; bed = std::max(bed, kBrook); }      // the river is always there: see District::desert()
+        d.sea = bed < kSea && !(canyon && p.y < land::kCanyonHi.y + 4);
+        if (canyon && !d.sea && p.y < land::kCanyonHi.y + 4) { lake.brook[c] = bed < kBrook; bed = std::max(bed, kBrook); }      // the river is always there: see District::desert()
         if (d.sea) bed = kSea - 0.05f;
-        if (wall) {
-            bool open = std::abs(p.x - land::kRiver) < land::kMouthHalf;
-            for (float a : land::kArches) open |= std::abs(p.x - a) < land::kArchHalf;
-            if (!open) bed = std::max(bed, 6.0f);
-        }
-        if (!canyon && p.x < land::kCoastLo.x + 3 && p.y > 153) bed = 3;                          // the breakwater
         // The further it gets from the canyon, the more of it finds a gully, a cellar or a sand hill to vanish in. So it gets thinner and ends by itself.
         const float away = std::max(0.0f, p.x - land::kCanyonHi.x);
         d.sinks = 0.004f + 0.022f * glm::smoothstep(0.0f, 110.0f, away) + 0.25f * glm::smoothstep(110.0f, 200.0f, away);

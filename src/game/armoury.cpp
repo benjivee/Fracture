@@ -52,7 +52,7 @@ void App::explore(float dt) {
         }
     }
     if (const Garage::Vehicle* v = garage_->driven()) {
-        if (v->flooded && messageTime_ <= 0) say("The engine is under water.  E  gets out");
+        if (v->flooded && messageTime_ <= 0) say("The engine is under water.  {E}  gets out");
         const float fast = std::abs(garage_->speed(*v));
         if (v->model->boat && v->grounded && fast > 2 && dt > 0) for (float side : {-0.8f, 0.8f}) effects_.smoke(garage_->place(*v, {-2.9f, 0.35f, side}, 1), garage_->rotation(*v, 1) * glm::vec3(-0.15f * fast, 0.4f, side), 0.35f + 0.02f * fast, {0.85f, 0.92f, 0.95f, 0.35f}, 0.9f);
     }
@@ -186,7 +186,7 @@ void App::drawArsenal(std::vector<DrawItem>& out) const {
         out.push_back(rod(r.pos - n * 0.6f, r.pos, 0.12f, {0.20f, 0.24f, 0.14f}));
         out.push_back(rod(r.pos - n * 0.75f, r.pos - n * 0.6f, 0.09f, {1, 0.6f, 0.2f}, 40));
     }
-    for (const auto& k : arsenal_->timers()) if (const Object* o = physics_->get(k.id)) {
+    for (const auto& k : arsenal_->timers()) if (const Object* o = physics_->get(k.id); o && !k.touch) {
         // The light blinks faster towards the end.
         const float s = std::fmod(k.left, k.left < 1.2f ? 0.16f : 0.5f);
         const glm::quat q = glm::slerp(o->prev.rot, o->curr.rot, alpha_);
@@ -242,6 +242,12 @@ bool App::handTool(std::vector<DrawItem>& out, glm::vec3 hand, glm::quat turn) c
     case Tool::Grenade:
         tube({0, -0.02f, 0}, {0, 0.16f, 0}, 0.085f, {0.50f, 0.06f, 0.03f}, false);
         tube({0, 0.16f, 0}, {0, 0.20f, 0}, 0.045f, kSteel);
+        break;
+    case Tool::Pipe:
+        tube({0, -0.08f, 0}, {0, 0.20f, 0}, 0.070f, {0.20f, 0.21f, 0.23f}, false);
+        tube({0, 0.18f, 0}, {0, 0.24f, 0}, 0.095f, kDark, false);
+        tube({0, -0.12f, 0}, {0, -0.06f, 0}, 0.095f, kDark, false);
+        tube({0, 0.05f, 0}, {0, 0.08f, 0}, 0.074f, kOrange, false);
         break;
     case Tool::Bomb:
         part({-0.03f, 0.04f, 0}, {0.26f, 0.15f, 0.17f}, 0.02f, {0.10f, 0.11f, 0.12f}, Surface::PaintedSmooth);

@@ -1,4 +1,5 @@
 #include "game/garage.h"
+#include "physics/land.h"
 #include "game/kit.h"
 #include "render/carbody.h"
 #include <algorithm>
@@ -104,7 +105,7 @@ std::vector<VehicleModel> makeModels() {
         m.push_back(v);
     }
     {
-        VehicleModel v{"Helicopter", "Space up, Shift down. Click fires rockets", {
+        VehicleModel v{"Helicopter", "{Space} up, {Shift} down. Click fires rockets", {
             {"Helicopter", {-0.2f, 0.80f, 0}, {3.6f, 0.40f, 1.60f}, M::Steel, kPaint, 0.09f, true},
             {"Cabin", {-1.0f, 1.65f, 0}, {2.0f, 1.30f, 1.70f}, M::Steel, kPaint, 0.022f},
             {"Cockpit", {0.85f, 1.60f, 0}, {1.70f, 1.20f, 1.50f}, M::Glass, kGlass, 0.04f},
@@ -240,7 +241,7 @@ std::vector<VehicleModel> makeModels() {
             {"Nozzle", {-4.35f, 1.70f, 0}, {0.70f, 0.90f, 0.90f}, M::Steel, kDark, 0.05f, false, 0, true}};
         wings(p, 0.0f, 1.75f, 0.55f, {{2.8f, 0.16f, 1.6f}, {1.8f, 0.12f, 1.5f}}, 0.07f);
         std::vector<VehicleModel::Wheel> w{{{3.6f, 0.34f, 0}, 0.34f, 0.22f, true}, {{-1.2f, 0.40f, -1.1f}, 0.40f, 0.28f, false}, {{-1.2f, 0.40f, 1.1f}, 0.40f, 0.28f, false}};
-        VehicleModel v{"Fighter jet", "Click fires rockets. R drops a nuclear bomb", p, w, grey, 88, 16, 1.2f, 1.6e6f, 50, {6.6f, 1.7f, 0}, {0.8f, 0.8f}, {2.3f, 2.60f, 0}, 14.5f, 4.6f};
+        VehicleModel v{"Fighter jet", "Click fires rockets. {R} drops a nuclear bomb", p, w, grey, 88, 16, 1.2f, 1.6e6f, 50, {6.6f, 1.7f, 0}, {0.8f, 0.8f}, {2.3f, 2.60f, 0}, 14.5f, 4.6f};
         v.rockets = v.nukes = true;
         v.fly = Fly::Wings;
         v.lift = 30;
@@ -275,13 +276,37 @@ std::vector<VehicleModel> makeModels() {
         v.turn = 0.50f;
         m.push_back(v);
     }
+    {
+        // The B-2: one big wing, no tail.
+        std::vector<VehicleModel::Piece> p{
+            {"B-2 bomber", {0.05f, 1.95f, 0}, {7.0f, 1.60f, 3.60f}, M::Steel, kPaint, 0.025f, true},
+            {"B-2 nose", {4.15f, 1.80f, 0}, {1.2f, 0.80f, 2.20f}, M::Steel, kPaint, 0.03f},
+            {"B-2 tail", {-4.05f, 1.80f, 0}, {1.2f, 0.50f, 2.00f}, M::Steel, kPaint, 0.03f},
+            {"Cockpit", {2.6f, 2.92f, 0}, {1.3f, 0.35f, 1.60f}, M::Glass, kGlass, 0.06f}};
+        for (float side : {-1.0f, 1.0f}) {
+            p.push_back({"Wing", {-0.40f, 1.85f, side * 3.1f}, {4.6f, 0.60f, 2.6f}, M::Steel, kPaint, 0.04f, true});
+            p.push_back({"Wing", {-1.35f, 1.80f, side * 6.3f}, {2.8f, 0.32f, 3.8f}, M::Steel, kPaint, 0.05f});
+            p.push_back({"Wing", {-2.75f, 1.80f, side * 10.2f}, {1.9f, 0.18f, 4.0f}, M::Steel, kPaint, 0.05f});
+        }
+        std::vector<VehicleModel::Wheel> w{{{3.0f, 0.42f, -0.26f}, 0.42f, 0.22f, true}, {{3.0f, 0.42f, 0.26f}, 0.42f, 0.22f, true}};
+        for (float x : {-1.1f, -2.3f}) for (float z : {-2.5f, 2.5f}) w.push_back({{x, 0.50f, z}, 0.50f, 0.34f, false});
+        for (auto& q : p) { q.at *= kStealthSize; q.size *= kStealthSize; }
+        for (auto& q : w) { q.at *= kStealthSize; q.radius *= kStealthSize; q.wide *= kStealthSize; }
+        VehicleModel v{"B-2 bomber", "Click drops a nuclear bomb", p, w, {0.075f, 0.082f, 0.095f}, 64, 11, 1.2f, 3.5e6f, 140, {4.7f, 1.7f, 0}, {1.0f, 0.6f}, {3.52f, 2.56f, 0}, 25.0f, 9.0f};
+        v.nukes = true;
+        v.fly = Fly::Wings;
+        v.lift = 25;
+        v.turn = 0.62f;
+        v.mouth = {0.0f, 0.60f, 0};
+        m.push_back(v);
+    }
     (void)pale;
     return m;
 }
 const std::vector<VehicleModel>& models() { static const auto m = makeModels(); return m; }
 
 // These have skins cut to shape: what flies, the tank and the crane.
-constexpr VehicleKind kAircraft[] = {VehicleKind::Helicopter, VehicleKind::Bomber, VehicleKind::Jet, VehicleKind::Airliner, VehicleKind::Tank, VehicleKind::Crane};
+constexpr VehicleKind kAircraft[] = {VehicleKind::Helicopter, VehicleKind::Bomber, VehicleKind::Jet, VehicleKind::Airliner, VehicleKind::Tank, VehicleKind::Crane, VehicleKind::Stealth};
 int airModel(const Piece& p) {                                // 0 for a piece of anything else
     int n = kAirModel;
     for (VehicleKind k : kAircraft) {
@@ -335,7 +360,7 @@ glm::quat yawed(float a) { return glm::angleAxis(a, glm::vec3(0, 1, 0)); }
 
 const VehicleModel& vehicleModel(VehicleKind k) { return models()[static_cast<size_t>(k)]; }
 int airPieces() { int n = 0; for (VehicleKind k : kAircraft) n += static_cast<int>(vehicleModel(k).pieces.size()); return n; }
-int flyingPieces() { int n = airPieces(); for (VehicleKind k : {VehicleKind::Tank, VehicleKind::Crane}) n -= static_cast<int>(vehicleModel(k).pieces.size()); return n; }
+bool flies(int i) { const VehicleKind k = airPiece(i).first; return k != VehicleKind::Tank && k != VehicleKind::Crane; }
 std::pair<VehicleKind, int> airPiece(int i) {
     for (VehicleKind k : kAircraft) { const int n = static_cast<int>(vehicleModel(k).pieces.size()); if (i < n) return {k, i}; i -= n; }
     return {VehicleKind::Airliner, 0};
@@ -554,6 +579,12 @@ void Garage::drive(Vehicle& v, bool on) {
     const float n = std::max(1.0f, static_cast<float>(m.wheels.size())), mass = physics_.bodyMass(v.frame), share = mass / n, dt = Physics::kStep;
     const float g = std::max(1.0f, physics_.settings().gravity);
     const glm::vec3 com = toGlm(bi.GetCenterOfMassPosition(o.body));
+    // Far outside the map everything that drives or swims is slowed down, and in the end pushed back.
+    if (const glm::vec2 back = land::homeward({o.curr.pos.x, o.curr.pos.z}); on && back != glm::vec2(0) && v.cruise <= 0) {
+        const glm::vec3 to(back.x, 0, back.y), now = toGlm(bi.GetLinearVelocity(o.body));
+        const float much = glm::length(back), out = std::max(0.0f, -glm::dot(now, to) / much);
+        bi.SetLinearVelocity(o.body, toJolt(now + to * (out * 6 + 14 * much) * Physics::kStep));
+    }
     const float fast = glm::dot(toGlm(bi.GetLinearVelocity(o.body)), ahead);
     const float most = m.tracks ? 0 : 0.60f / (1 + fast * fast / 90);
     v.steer += std::clamp(-in.steer * most - v.steer, -3.0f * dt, 3.0f * dt);

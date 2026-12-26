@@ -1,6 +1,14 @@
-# Browser build 0.36.0 test report (2026-12-26)
+# Browser build 0.38.0 test report (2026-12-26)
 
 ## Passed
+- The B-2 has a body of its own: one wing with twelve straight edges, no tail. The simulation tests of the military base fly it like the other planes: it rolls out of its hall without touching anything, takes off, turns round, and lands without damage.
+  Two things in its hall were in the way of the wide wing: the half-closed gate and the cupboards along the walls. The gate stands open now and the cupboards are gone.
+- Pipe bombs. A new simulation test throws one at a wall, at the ground and into the air: it is still whole while it flies, and gone the moment it hits. `arms.mjs` throws one with real keys.
+- Keys can be changed. A new simulation test binds, swaps, keeps, loads and restores them, and gives the loader rubbish. `keys.mjs`, new, does it in the browser with real key presses: a free key, a used one that is swapped,
+  Tab, which cannot be had, Esc, walking with the new key and not with the old one, the hints, the home page, a reload, and the usual keys again.
+- Everything that sticks out of the ground breaks. 3 new simulation tests: one goes through all 66,000 things of the world and lists what is fixed, and only land is left (quay, mole, slipway, the foot of the dam, the mountain);
+  one blows up a piece of each of 14 kinds of wall, fence, hedge, bush, rock and machine; one takes the feet of a wall away, and the beam of the crane, and looks whether anything floats.
+- The land goes on past the map. A new test compares the ground along the whole edge and walks and swims out in 8 directions: nobody falls through anything, and everybody has turned round before 135 metres.
 - The military base is a secret one now: halls inside a mountain, gates of rock, camouflage nets, a tunnel and a bunker. 2 new simulation tests walk through the gate, the halls and the tunnel down to the bunker, look for the
   lamps and the bombs, and break rocks, nets and lamps. `base.mjs` takes the bomber, the tank and the helicopter from their new places and shoots at a gate. Pictures of all of it were looked at.
 - The lake above the dam was cut off in a straight line at the new border to the Military Base. It has a shore of rocks there now, 5 m and more above the water.
@@ -26,6 +34,9 @@
   far away are renewed only now and then. So with very much in view some pictures went over that limit and left out what came last: large flat ground, tools, hills. The limit is gone.
   New: `flicker.mjs` compares pictures of a world that stands still, with more than that in view. In 0.30.0 559 of 14,400 points jumped, now none. It was not tried on a real Mac.
 - The flood of Red Canyon ended at the edges of the canyon as if at a pane of glass. A new simulation test follows it over the border: the surface has no step there, it gets shallower and ends by itself.
+- 0.38.0: all 129 simulation tests passed. Browser checks passed: base (B-2 and bomber), arms, keys, walls, wilds, play, menu, map, drive, city, interiors, tsunami, replay and crater. Some needed a second run: the check for the keys gave the player too little time to walk, the one for the B-2 stood too far away to press E, crater was too slow for its step into the hole, and the weather check heard no thunder twice before its time was up on this slow computer.
+  That code has not changed since 0.36.0 and the simulation test of lightning passed, so the check gets more time from now on.
+  0.37.0 was not sent out by itself, its changes are part of this version. New in it since the report below: the groove about 10 m deep between the canyon and the secret base is filled with rock.
 - 0.36.0: all 124 simulation tests passed, and the browser checks of the base (bomber, tank, helicopter, crane), play and canyon. The test that no two buildings are alike took the nets for buildings first; it leaves them out now.
 - 0.35.1: all 122 simulation tests passed, and 7 browser checks of what changed: disasters (tsunami, volcano), canyon, map, play, replay, bomber. The replay check first ran out of time while the computer was busy with something else and passed when repeated.
 - 0.35.0: all 121 simulation tests and all 22 browser checks passed. The eruption check first ran out of time on this slow computer and passed with more of it. The crater check fired its rocket so soon after pressing record that its look at the start came too late; it waits a little now.

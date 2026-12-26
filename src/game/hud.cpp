@@ -1,3 +1,4 @@
+#include "game/keys.h"
 #include "font_ttf.h"
 #include "icons_ttf.h"
 #include "game/app.h"
@@ -40,7 +41,7 @@ void slider(const char* label, float* v, float lo, float hi, const char* fmt, fl
 const char* pictureOf(Tool t) {
     static constexpr const char* list[] = {icon::kHand, icon::kMagnet, icon::kHammer, icon::kBomb, icon::kScissors, icon::kWrench, icon::kScanEye, icon::kToyBrick,
                                            icon::kFishingHook, icon::kZap, icon::kDrill, icon::kLaser, icon::kSparkles, icon::kCrosshair, icon::kDisc3, icon::kCircle, icon::kGrape,
-                                           icon::kRocket, icon::kTimer, icon::kFuel, icon::kPlane, icon::kFlame, icon::kFireExtinguisher};
+                                           icon::kRocket, icon::kTimer, icon::kFuel, icon::kPlane, icon::kFlame, icon::kFireExtinguisher, icon::kCylinder};
     static_assert(std::size(list) == kToolCount);
     return list[static_cast<int>(t)];
 }
@@ -182,11 +183,12 @@ void App::drawTools() {
 }
 
 // The list of keys in the lower right corner.
-void App::keyList(const char* keys, float low) {
+void App::keyList(const char* list, float low) {
+    const std::string keys = keys::word(list);
     ImDrawList* d = ImGui::GetBackgroundDrawList();
-    const ImVec2 sz = ImGui::GetIO().DisplaySize, ks = font_->CalcTextSizeA(14, 9999, 0, keys);
+    const ImVec2 sz = ImGui::GetIO().DisplaySize, ks = font_->CalcTextSizeA(14, 9999, 0, keys.c_str());
     d->AddRectFilled({sz.x - ks.x - 48, sz.y - low - ks.y - 16}, {sz.x - 24, sz.y - low}, col(kPanel, 0.62f), 7);
-    d->AddText(font_, 14, {sz.x - ks.x - 36, sz.y - low - ks.y - 8}, col(kInk, 0.85f), keys);
+    d->AddText(font_, 14, {sz.x - ks.x - 36, sz.y - low - ks.y - 8}, col(kInk, 0.85f), keys.c_str());
 }
 
 void App::drawHud(float) {
@@ -206,14 +208,14 @@ void App::drawHud(float) {
 
     if (!menu_ && garage_->driven()) {
         drawDriving();
-        if (sz.x > 760) keyList(garage_->driven()->model->fly != VehicleModel::Fly::No ? "E  get out\nC  camera\nT  slow motion\nY  replay\nM  map\nTab  menu" : garage_->driven()->model->crane ? "E  get out\nC  camera\nT  slow motion\nR  cable\nM  map\nTab  menu" : "E  get out\nC  camera\nT  slow motion\nR  put upright\nM  map\nTab  menu", 24);
+        if (sz.x > 760) keyList(garage_->driven()->model->fly != VehicleModel::Fly::No ? "{E}  get out\n{C}  camera\n{T}  slow motion\n{Y}  replay\n{M}  map\nTab  menu" : garage_->driven()->model->crane ? "{E}  get out\n{C}  camera\n{T}  slow motion\n{R}  cable\n{M}  map\nTab  menu" : "{E}  get out\n{C}  camera\n{T}  slow motion\n{R}  put upright\n{M}  map\nTab  menu", 24);
         if (sz.x > 760 && sz.y > 420 && user_.showMap) drawMap();
         if (slow_) centred(d, font_, 16, {mid.x, 24.0f}, col(kAccent), "SLOW MOTION");
     } else if (!menu_) {
         const ObjectId held = grabber_->held();
         const auto look = held == kNoObject ? grabber_->look(aim(alpha_), tool_ == Tool::Gravity ? Grabber::kGunReach : Grabber::kReach) : std::nullopt;
         const auto near = held == kNoObject ? pick(*physics_, aim(alpha_), 3.4f) : std::nullopt;
-        const char* press = near ? district_->hint(near->object) : nullptr;
+        const char* press = near ? district_->hint(near->object) : nullptr;                      // what the button there does
         const bool hot = look.has_value();
         if (held == kNoObject && player_->view() != Player::View::Front) {
             d->AddCircleFilled(mid, hot ? 4.0f : 2.6f, col({0, 0, 0, 1}, 0.45f), 20);
@@ -225,8 +227,8 @@ void App::drawHud(float) {
         if (o) {
             const std::string name = objectName(o->desc);
             const float y = held == kNoObject ? mid.y + 24 : sz.y - 156;
-            const char* hint = held == kNoObject ? tool_ == Tool::Hands ? "Click or E  pick up" : tool_ == Tool::Gravity ? "Click  pull it in" : "E  pick up" : grabber_->straining() ? "Too heavy to lift cleanly   |   E  drop" : "Click  throw   |   Hold R  rotate   |   Scroll  distance   |   E  drop";
-            const float wide = std::max(font_->CalcTextSizeA(19, FLT_MAX, 0, (name + "   " + mass(physics_->bodyMass(hot ? look->object : held))).c_str()).x, font_->CalcTextSizeA(15, FLT_MAX, 0, hint).x) * 0.5f + 14;
+            const std::string hint = keys::word(held == kNoObject ? tool_ == Tool::Hands ? "Click or {E}  pick up" : tool_ == Tool::Gravity ? "Click  pull it in" : "{E}  pick up" : grabber_->straining() ? "Too heavy to lift cleanly   |   {E}  drop" : "Click  throw   |   Hold {R}  rotate   |   Scroll  distance   |   {E}  drop");
+            const float wide = std::max(font_->CalcTextSizeA(19, FLT_MAX, 0, (name + "   " + mass(physics_->bodyMass(hot ? look->object : held))).c_str()).x, font_->CalcTextSizeA(15, FLT_MAX, 0, hint.c_str()).x) * 0.5f + 14;
             d->AddRectFilled({mid.x - wide, y - 7}, {mid.x + wide, y + 47}, col({0.03f, 0.035f, 0.04f, 1}, 0.62f), 7);
             centred(d, font_, 19, {mid.x, y}, col(kInk), name + "   " + mass(physics_->bodyMass(hot ? look->object : held)));
             centred(d, font_, 15, {mid.x, y + 24}, held != kNoObject && grabber_->straining() ? col(kAccent) : col(kQuiet), hint);
@@ -237,10 +239,10 @@ void App::drawHud(float) {
             centred(d, font_, 18, {mid.x, mid.y + 24}, col(kInk), top);
             if (!under.empty()) centred(d, font_, 15, {mid.x, mid.y + 48}, col(kQuiet), under);
         };
-        if (press) note(press, "");
+        if (press) note(keys::word(press), "");
         else if (car != kNoObject) {
             const std::string_view name = physics_->objects()[car].desc.name;
-            note(std::string(name == "Truck" ? "Ram truck" : name), "E  get in and drive");
+            note(std::string(name == "Truck" ? "Ram truck" : name), keys::word("{E}  get in and drive"));
         }
         else if (tool_ == Tool::Scanner && !o) {
             if (const auto part = pick(*physics_, aim(alpha_), 60); part && destruction_->isStanding(part->object)) {
@@ -259,26 +261,26 @@ void App::drawHud(float) {
         d->AddRectFilled(a, b, col(kPanel, 0.80f), 8);
         d->AddRectFilled({a.x, a.y + 10}, {a.x + 3, b.y - 10}, col(kAccent), 2);
         d->AddText(font_, 18, {a.x + 18, a.y + 11}, col(kInk), sel.c_str());
-        d->AddText(font_, 14, {a.x + 18, a.y + 36}, col(kQuiet), ("Z  spawn   |   " + weighs).c_str());
+        d->AddText(font_, 14, {a.x + 18, a.y + 36}, col(kQuiet), (keys::word("{Z}  spawn   |   ") + weighs).c_str());
         }
         // What the use key does now.
         std::string use = info(tool_).use;
         if (tool_ == Tool::Charges) use += " " + std::to_string(breaker_->charges().size());
-        if (tool_ == Tool::Gravity && grabber_->held() != kNoObject) use = "Click  launch   |   E  drop";
+        if (tool_ == Tool::Gravity && grabber_->held() != kNoObject) use = "Click  launch   |   {E}  drop";
         if (tool_ == Tool::Winch && arsenal_->first()) use = "Click  the other end";
-        else if (tool_ == Tool::Winch && !arsenal_->cables().empty()) use = arsenal_->reeling() ? "R  stop   |   X  take away" : "R  reel in   |   X  take away";
-        if (tool_ == Tool::Booster && !arsenal_->boosters().empty()) use = "Click  stick on   |   R  ignite " + std::to_string(arsenal_->boosters().size());
+        else if (tool_ == Tool::Winch && !arsenal_->cables().empty()) use = arsenal_->reeling() ? "{R}  stop   |   {X}  take away" : "{R}  reel in   |   {X}  take away";
+        if (tool_ == Tool::Booster && !arsenal_->boosters().empty()) use = "Click  stick on   |   {R}  ignite " + std::to_string(arsenal_->boosters().size());
         const ImVec2 ta(24, a.y - 74), tb(290, a.y - 10);
         d->AddRectFilled(ta, tb, col(kPanel, 0.80f), 8);
         d->AddRectFilled({ta.x, ta.y + 10}, {ta.x + 3, tb.y - 10}, col(kInk, 0.8f), 2);
         d->AddText(font_, 18, {ta.x + 18, ta.y + 11}, col(kInk), info(tool_).name);
-        d->AddText(font_, 14, {ta.x + 200, ta.y + 14}, col(kQuiet), "Q  choose");
-        d->AddText(font_, 14, {ta.x + 18, ta.y + 36}, col(kQuiet), use.c_str());
+        d->AddText(font_, 14, {ta.x + 200, ta.y + 14}, col(kQuiet), keys::word("{Q}  choose").c_str());
+        d->AddText(font_, 14, {ta.x + 18, ta.y + 36}, col(kQuiet), keys::word(use).c_str());
         if (tool_ == Tool::Cutter && breaker_->cutting() > 0) {
             d->PathArcTo(mid, 16, -1.5708f, -1.5708f + 6.2832f * breaker_->cutting(), 32);
             d->PathStroke(col(kAccent), 4.0f);
         }
-        const char* keys = work_.active() ? "Q  tools, leave\nC  camera\nT  slow motion\nM  map\nHold G  start again\nTab  menu" : "Q  tools, objects, record\nC  camera\nT  slow motion\nY  replay\nM  map\nHold G  rebuild\nTab  menu";
+        const char* keys = work_.active() ? "{Q}  tools, leave\n{C}  camera\n{T}  slow motion\n{M}  map\nHold {G}  start again\nTab  menu" : "{Q}  tools, objects, record\n{C}  camera\n{T}  slow motion\n{Y}  replay\n{M}  map\nHold {G}  rebuild\nTab  menu";
         const float low = sz.x > 1180 ? 24.0f : 102.0f;         // above the two rows of tools on a narrow window
         if (sz.x > 760) keyList(keys, low);
         drawTools();
@@ -382,7 +384,7 @@ void App::drawPicker() {
         ImGui::SetCursorPos({left, bottom + 6});
         ImGui::PushTextWrapPos(left + wide);
         ImGui::TextColored(kInk, "%s", info(tool_).name);
-        ImGui::TextColored(kQuiet, "%s", info(tool_).about);
+        ImGui::TextColored(kQuiet, "%s", keys::word(info(tool_).about).c_str());
         ImGui::PopTextWrapPos();
         if (!challenge) {
             ImGui::Dummy({0, 6});
@@ -393,16 +395,16 @@ void App::drawPicker() {
         for (int i = 0; i < static_cast<int>(VehicleKind::Count); ++i) {
             const VehicleModel& m = vehicleModel(static_cast<VehicleKind>(i));
             const float w = grid(i, wide < 700 ? 1 : 2);
-            if (card(pictureOf(static_cast<VehicleKind>(i)), m.name, m.about, {w, 78})) { setMenu(false); bring(static_cast<VehicleKind>(i)); }
+            if (card(pictureOf(static_cast<VehicleKind>(i)), m.name, keys::word(m.about).c_str(), {w, 78})) { setMenu(false); bring(static_cast<VehicleKind>(i)); }
         }
         if (button(icon::kPlaneTakeoff, "Go to the runway", {0, 0})) for (const auto& p : district_->places()) if (std::string_view(p.name) == "Runway") { travel(District::Place(p)); break; }
     } else if (pick_ == Pick::Disasters) {
-        ImGui::TextColored(kQuiet, "They start where you look. Hold G afterwards to rebuild everything.");
+        ImGui::TextColored(kQuiet, "%s", keys::word("They start where you look. Hold {G} afterwards to rebuild everything.").c_str());
         disasterButtons(wide);
         slider("Strength", &disasters_->power, 0.3f, 3.0f, "%.1f x", 1.0f);
     } else if (pick_ == Pick::Objects) {
         const int across = wide < 700 ? 3 : 5;
-        title("Shape. Z puts one in front of you");
+        title(keys::word("Shape. {Z} puts one in front of you").c_str());
         const auto items = spawnCatalogue();
         for (int i = 0; i < static_cast<int>(items.size()); ++i) {
             const float w = grid(i, across);
@@ -452,7 +454,7 @@ void App::drawMenu() {
     struct Entry { Page page; const char *picture, *name, *about; };
     static constexpr Entry entries[] = {{Page::Tools, icon::kHammer, "Tools", "What you hold, and how hard it hits"}, {Page::Spawn, icon::kBox, "Objects", "Make a block of anything and put it into the world"},
                                         {Page::World, icon::kGlobe, "World", "Time, weather, disasters and buildings"}, {Page::Physics, icon::kOrbit, "Physics", "Gravity, time and friction"},
-                                        {Page::Graphics, icon::kMonitor, "Graphics", "How it looks, and how fast it runs"}, {Page::Controls, icon::kKeyboard, "Controls", "Every key, and how you look around"}};
+                                        {Page::Graphics, icon::kMonitor, "Graphics", "How it looks, and how fast it runs"}, {Page::Controls, icon::kKeyboard, "Controls", "Every key: click one to change it"}};
     ImGui::SetCursorPos({12, 16});
     ImGui::BeginChild("rail", {rail - 20, size.y - 28}, 0, ImGuiWindowFlags_NoBackground);
     const float in = ImGui::GetContentRegionAvail().x;
@@ -511,7 +513,7 @@ void App::drawMenu() {
             }
         }
         ImGui::PushTextWrapPos(full);
-        ImGui::TextColored(kQuiet, "%s", info(tool_).about);
+        ImGui::TextColored(kQuiet, "%s", keys::word(info(tool_).about).c_str());
         ImGui::PopTextWrapPos();
         title("Power");
         slider("Hammer force", &breaker_->hammerForce, 0.25f, 5.0f, "%.2f x", Power::hammer);
@@ -662,21 +664,7 @@ void App::drawMenu() {
         if (choice("Rebuild everything", false, {full, 0})) reset();
         ImGui::TextColored(kQuiet, "Puts every object back and removes what you added.");
     } else {
-        title("Controls");
-        const std::pair<const char*, const char*> keys[] = {
-            {"W A S D", "Walk"}, {"Arrow keys", "Look around"}, {"Trackpad, mouse", "Look around"}, {"Shift", "Sprint"}, {"Ctrl or V", "Crouch, dive (tap Ctrl)"}, {"Space", "Jump"},
-            {"C", "Camera: eyes, behind, front"}, {"E", "Pick up, drop, press a button, get in and out"}, {"Click or F", "Use the tool, throw"}, {"Two-finger click", "Same as E"}, {"Q", "Tools, objects, vehicles, recording, challenges"}, {"Scroll", "Next tool of the set, or distance"},
-            {"1 to 6", "A set of tools. Again: the next one"}, {"R", "Set off charges, boosters, winches. Turn a piece"}, {"Hold R + look", "Rotate what you hold"}, {"Z", "Spawn"}, {"X", "Delete an object or a part"},
-            {"While driving", "W A S D, Shift boost, Space brake, R upright"}, {"T", "Slow motion"}, {"Hold G", "Rebuild everything, or start the challenge again"}, {"H", "Show or hide FPS"}, {"M", "Map: click a place to go there"}, {"Tab or Esc", "Menu"}};
-        for (const auto& [k, v] : keys) {
-            const ImVec2 p = ImGui::GetCursorScreenPos(), t = ImGui::CalcTextSize(k);
-            ImDrawList* l = ImGui::GetWindowDrawList();
-            l->AddRectFilled(p, {p.x + t.x + 16, p.y + 26}, col(kInk, 0.09f), 6);
-            l->AddRect(p, {p.x + t.x + 16, p.y + 26}, col(kInk, 0.14f), 6);
-            l->AddText({p.x + 8, p.y + 4}, col(kInk), k);
-            l->AddText({p.x + 190, p.y + 4}, col(kQuiet), v);
-            ImGui::Dummy({full, 26});
-        }
+        drawKeys(full);
         title("Looking around");
         slider("Sensitivity", &user_.sensitivity, 0.1f, 4.0f, "%.2f x", 1.0f);
         ImGui::Checkbox("Invert up and down", &user_.invertY);

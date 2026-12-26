@@ -1,4 +1,5 @@
 #include "player/player.h"
+#include "physics/land.h"
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <algorithm>
@@ -101,6 +102,12 @@ void Player::step(const MoveInput& in) {
         const float hold = std::min(1.0f, (w - 18) / 30) * (1.0f - std::exp(-1.6f * dt));
         flat += (glm::vec3(wind.x, 0, wind.z) - flat) * hold;
         if (wind.y > 14) up += (wind.y * 0.6f - up) * hold + g * dt;
+    }
+    // Far outside the map the steps get shorter, and in the end they lead back.
+    if (const glm::vec2 back = land::homeward({curr_.x, curr_.z}); back != glm::vec2(0)) {
+        const float much = glm::length(back), out = -(flat.x * back.x + flat.z * back.y) / much;
+        if (out > 0) flat += glm::vec3(back.x, 0, back.y) * out;
+        flat += glm::vec3(back.x, 0, back.y) * much * much * 0.8f;
     }
     if (toss.y > 0) { flat = {toss.x, 0, toss.z}; up = std::max(up, toss.y); }
     body_->SetLinearVelocity(Vec3(flat.x, up, flat.z));

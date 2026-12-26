@@ -1,6 +1,7 @@
 #include "render/airframe.h"
 #include "render/cells.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <string_view>
@@ -311,6 +312,132 @@ void bomber(const VehicleModel::Piece& p, Skin k, Skin dark) {
     }
 }
 
+// ---------------------------------------------------------------- the B-2
+// One wing with twelve straight edges, all of them in one of two directions. `z` counts from the middle.
+struct Flying {
+    static constexpr float kSpan = 12.4f, kSweep = 0.649f, kMid = 1.75f;
+    static float front(float z) { return 5.2f - kSweep * z; }
+    static float back(float z) {
+        if (z < 2.2f) return -5.2f + kSweep * z;                                                  // the beaver tail
+        if (z < 4.4f) return -5.2f + kSweep * (4.4f - z);
+        if (z < 8.21f) return -5.2f + kSweep * (z - 4.4f);
+        return z < 11.7f ? 2.6f - kSweep * z : glm::mix(2.6f - kSweep * 11.7f, front(kSpan) - 0.02f, (z - 11.7f) / (kSpan - 11.7f));
+    }
+    static float along(float z, const std::array<float, 5>& v) {
+        constexpr float at[] = {0, 1.8f, 4.4f, 8.2f, kSpan};
+        size_t i = 0;
+        while (i < 3 && z > at[i + 1]) ++i;
+        return glm::mix(v[i], v[i + 1], glm::clamp((z - at[i]) / (at[i + 1] - at[i]), 0.0f, 1.0f));
+    }
+    static float ridge(float d, float half) { const float c = std::cos(kHalf * std::min(std::abs(d) / half, 1.0f)); return c * c; }
+    static float height(float x, float side, bool top) {
+        const float z = std::abs(side), a = front(z), b = back(z), u = glm::clamp((a - x) / std::max(a - b, 0.01f), 0.0f, 1.0f), body = 2 * profile(u);
+        if (!top) return kMid - body * along(z, {0.62f, 0.55f, 0.32f, 0.13f, 0.03f});
+        const float hump = 0.82f * glm::smoothstep(4.75f, 2.1f, x) * (1 - glm::smoothstep(0.4f, -4.6f, x)) * ridge(z, 1.85f);
+        const float engine = 0.42f * glm::smoothstep(2.75f, 2.15f, x) * (1 - glm::smoothstep(0.0f, -3.1f, x)) * std::pow(ridge(z - 2.9f, 1.25f), 0.6f);
+        return kMid + body * along(z, {0.55f, 0.50f, 0.36f, 0.17f, 0.04f}) + std::max(hump, engine) + 0.35f * std::min(hump, engine);
+    }
+    static glm::vec3 on(float x, float z, bool top, float lift) { return {x, height(x, z, top) + (top ? lift : -lift), z}; }
+    static glm::vec3 normal(float x, float z, bool top) {
+        constexpr float e = 0.03f;
+        const float a = std::max(back(std::abs(z)) + 2 * e, std::min(x, front(std::abs(z)) - 2 * e));      // the edges are sharp
+        const float dx = (height(a + e, z, top) - height(a - e, z, top)) / (2 * e), dz = (height(a, z + e, top) - height(a, z - e, top)) / (2 * e);
+        return glm::normalize(top ? glm::vec3(-dx, 1, -dz) : glm::vec3(dx, -1, dz));
+    }
+};
+// A patch of it: `across` columns from z0 to z1, and `rows` from the back to the front, wherever that is there.
+void patch(Skin& k, float z0, float z1, int across, int rows, bool top, float lift, const std::function<glm::vec2(float z)>& reach) {
+    const uint32_t base = static_cast<uint32_t>(k.m.v.size());
+    for (int j = 0; j < rows; ++j) for (int i = 0; i <= across; ++i) {
+        const float z = glm::mix(z0, z1, f(i) / f(across)), t = 0.5f - 0.5f * std::cos(kPi * f(j) / f(rows - 1));
+        const glm::vec2 r = reach(z);
+        const float x = glm::mix(r.x, r.y, t);
+        k.put(Flying::on(x, z, top, lift), Flying::normal(x, z, top));
+    }
+    const uint32_t w = static_cast<uint32_t>(across + 1);
+    for (uint32_t j = 0; j + 1 < static_cast<uint32_t>(rows); ++j) for (uint32_t i = 0; i + 1 < w; ++i) {
+        const uint32_t a = base + j * w + i, b = a + 1, c = a + w, d = c + 1;                       // z to the right, x up: seen from above that turns clockwise
+        const bool turn = top == (z1 > z0);
+        for (uint32_t t : {a, turn ? b : c, turn ? c : b, b, turn ? d : c, turn ? c : d}) k.m.ix.push_back(t);
+    }
+}
+void stealth(const VehicleModel::Piece& real, Skin k, Skin dark) {
+    VehicleModel::Piece p = real;
+    for (glm::vec3* v : {&p.at, &p.size, &k.at, &k.size, &dark.at, &dark.size}) *v /= kStealthSize;
+    const float x0 = p.at.x - p.size.x * 0.5f, x1 = p.at.x + p.size.x * 0.5f, side = p.at.z < 0 ? -1.0f : 1.0f, z = std::abs(p.at.z);
+    constexpr float kBody = 1.8f;
+    // A thin dark line, from one point to the other as seen from above.
+    auto line = [&](glm::vec2 a, glm::vec2 b, bool top, float wide = 0.035f) {
+        const glm::vec2 way = glm::normalize(b - a), out = glm::vec2(-way.y, way.x) * wide * 0.5f;
+        const int n = 2 + static_cast<int>(glm::length(b - a) / 0.25f);
+        const uint32_t base = static_cast<uint32_t>(dark.m.v.size());
+        for (int i = 0; i < n; ++i) for (float e : {-1.0f, 1.0f}) { const glm::vec2 q = glm::mix(a, b, f(i) / f(n - 1)) + out * e; dark.put(Flying::on(q.x, q.y, top, 0.012f), Flying::normal(q.x, q.y, top)); }
+        for (uint32_t i = 0; i + 1 < static_cast<uint32_t>(n); ++i) { const uint32_t v = base + 2 * i; for (uint32_t t : {v, v + 1, v + 2, v + 1, v + 3, v + 2, v, v + 2, v + 1, v + 1, v + 2, v + 3}) dark.m.ix.push_back(t); }      // from both sides
+    };
+    // Where a neighbour has come off, one looks at a flat cut.
+    auto cut = [&](glm::vec2 a, glm::vec2 b, glm::vec3 n) {
+        std::vector<glm::vec3> edge;
+        for (int i = 0; i <= 14; ++i) { const glm::vec2 q = glm::mix(a, b, f(i) / 14); edge.push_back(Flying::on(q.x, q.y, true, -0.002f)); }
+        for (int i = 14; i >= 0; --i) { const glm::vec2 q = glm::mix(a, b, f(i) / 14); edge.push_back(Flying::on(q.x, q.y, false, -0.004f)); }
+        dark.cap(edge, n);
+    };
+    if (named(p, "Wing")) {
+        const float from = z < 4 ? kBody : z < 8 ? 4.4f : 8.21f, to = z < 4 ? 4.4f : z < 8 ? 8.21f : Flying::kSpan;
+        auto reach = [](float s) { return glm::vec2(Flying::back(std::abs(s)), Flying::front(std::abs(s))); };
+        const float notch = 2.2f, tip = 11.7f;
+        std::vector<float> stops{from, to};
+        if (from < notch) stops = {from, notch, to};
+        if (to > tip) stops = {from, tip, to};
+        for (size_t i = 0; i + 1 < stops.size(); ++i) for (bool top : {true, false}) patch(k, side * stops[i], side * stops[i + 1], stops[i + 1] - stops[i] < 1 ? 4 : 14, 26, top, 0, reach);
+        cut({Flying::back(from), side * from}, {Flying::front(from), side * from}, {0, 0, -side});
+        if (to < 12) cut({Flying::back(to), side * to}, {Flying::front(to), side * to}, {0, 0, side});
+        for (bool top : {true, false}) {
+            line({Flying::front(from) - 0.45f, side * from}, {Flying::front(to) - (to > 12 ? 0.25f : 0.45f), side * to}, top);          // the leading edge is another material
+            if (from > 8) { line({Flying::back(8.6f) + 0.75f, side * 8.6f}, {Flying::back(11.5f) + 0.75f, side * 11.5f}, top); for (float s : {8.6f, 10.05f, 11.5f}) line({Flying::back(s) + 0.02f, side * s}, {Flying::back(s) + 0.75f, side * s}, top); }
+            else if (from > 4) { line({Flying::back(4.75f) + 0.65f, side * 4.75f}, {Flying::back(7.6f) + 0.65f, side * 7.6f}, top); for (float s : {4.75f, 6.2f, 7.6f}) line({Flying::back(s) + 0.02f, side * s}, {Flying::back(s) + 0.65f, side * s}, top); }
+        }
+        if (from < 4) {
+            // The mouth of the engine, with teeth, and the flat pipe behind it.
+            patch(dark, side * 2.10f, side * 3.70f, 32, 6, true, 0.02f, [&](float s) { const float q = (std::abs(s) - 2.10f) / 0.8f, saw = std::abs(q - std::floor(q) - 0.5f) * 2; return glm::vec2(2.16f, 2.46f + 0.26f * saw); });
+            patch(dark, side * 2.30f, side * 3.50f, 10, 6, true, 0.015f, [&](float s) { const float q = std::abs(std::abs(s) - 2.90f); return glm::vec2(-3.35f, -1.55f - 0.6f * q); });
+            for (float x : {-1.1f, -2.3f}) dark.rod({x, 0.50f, side * 2.28f}, {x, 0.50f, side * 2.72f}, 0.09f, 0.09f, 8);
+            dark.rod({-0.95f, 0.50f, side * 2.5f}, {-2.45f, 0.50f, side * 2.5f}, 0.08f, 0.08f, 8);
+            leg(dark, {-1.7f, 0.50f, side * 2.5f}, 1.45f, 0.11f, 0);
+            dark.block({-1.7f, 1.12f, side * 3.08f}, {1.9f, 0.62f, 0.04f});                       // the door of the wheel well
+        }
+    } else if (named(p, "Cockpit")) {
+        // Four big panes around the front of the hump.
+        auto glass = [&](glm::vec2 a, glm::vec2 b, glm::vec2 c, glm::vec2 d) {                     // (x, z): back inside, front inside, front outside, back outside
+            k.sheet(7, 9, [&](int j, int i) { const float u = f(i) / 8, v = f(j) / 6; const glm::vec2 q = glm::mix(glm::mix(a, b, u), glm::mix(d, c, u), v); return Flying::on(q.x, q.y, true, 0.02f); }, [](glm::vec3 c) { return c - glm::vec3(0.3f, 0.6f, 0); });
+        };
+        for (float e : {-1.0f, 1.0f}) {
+            glass({2.72f, e * 0.04f}, {3.42f, e * 0.04f}, {3.24f, e * 0.62f}, {2.62f, e * 0.52f});
+            glass({2.55f, e * 0.58f}, {3.16f, e * 0.69f}, {2.52f, e * 1.06f}, {2.02f, e * 0.84f});
+        }
+    } else {
+        // The middle: a length of it, from edge to edge.
+        const bool nose = named(p, "B-2 nose"), tail = named(p, "B-2 tail");
+        const float lo = tail ? -9.0f : nose ? x1 - p.size.x : x0, hi = nose ? 9.0f : tail ? -3.45f : x1;
+        const float most = nose ? (5.2f - lo) / Flying::kSweep : tail ? (hi + 5.2f) / Flying::kSweep : kBody, wide = std::min(kBody, most - 0.002f);
+        auto reach = [&](float s) { const float b = std::max(lo, Flying::back(std::abs(s))); return glm::vec2(b, std::max(b, std::min(hi, Flying::front(std::abs(s))))); };
+        for (float e : {-1.0f, 1.0f}) for (bool top : {true, false}) patch(k, 0, e * wide, 14, nose || tail ? 12 : 30, top, 0, reach);
+        if (!tail) cut({lo, -wide}, {lo, wide}, {-1, 0, 0});
+        if (!nose) cut({hi, -wide}, {hi, wide}, {1, 0, 0});
+        if (!nose && !tail) {
+            for (float e : {-1.0f, 1.0f}) {
+                cut({lo, e * kBody}, {hi, e * kBody}, {0, 0, e});
+                line({1.7f, e * 0.08f}, {-2.2f, e * 0.08f}, false);                               // the doors of the two bomb bays
+                line({1.7f, e * 1.15f}, {-2.2f, e * 1.15f}, false);
+                line({1.7f, e * 0.08f}, {1.7f, e * 1.15f}, false);
+                line({-2.2f, e * 0.08f}, {-2.2f, e * 1.15f}, false);
+            }
+            leg(dark, {3.0f, 0.42f, 0}, 1.45f, 0.08f, 0.32f);
+            for (float e : {-1.0f, 1.0f}) dark.block({3.0f, 1.12f, e * 0.45f}, {1.3f, 0.5f, 0.03f});
+        } else if (nose) for (float e : {-1.0f, 1.0f}) line({4.75f, 0}, {4.75f - Flying::kSweep * (wide - 0.1f), e * (wide - 0.1f)}, true);
+        else for (float e : {-1.0f, 1.0f}) line({-4.55f, 0}, {-4.55f + Flying::kSweep * 1.6f, e * 1.6f}, true);
+    }
+}
+
 void jet(const VehicleModel::Piece& p, Skin k, Skin dark) {
     const float x1 = p.at.x + p.size.x * 0.5f, side = p.at.z < 0 ? -1.0f : 1.0f, z = std::abs(p.at.z);
     const Hull& h = kJet;
@@ -561,7 +688,7 @@ const std::vector<AirMesh>& airMeshes() {
             const auto& p = vehicleModel(kind).pieces[static_cast<size_t>(piece)];
             AirMesh skin, dark;
             Skin a{skin, p.at, p.size}, b{dark, p.at, p.size};
-            (kind == VehicleKind::Airliner ? airliner : kind == VehicleKind::Bomber ? bomber : kind == VehicleKind::Helicopter ? copter : kind == VehicleKind::Tank ? tank : kind == VehicleKind::Crane ? crane : jet)(p, a, b);
+            (kind == VehicleKind::Airliner ? airliner : kind == VehicleKind::Bomber ? bomber : kind == VehicleKind::Stealth ? stealth : kind == VehicleKind::Helicopter ? copter : kind == VehicleKind::Tank ? tank : kind == VehicleKind::Crane ? crane : jet)(p, a, b);
             out.push_back(std::move(skin));
             out.push_back(std::move(dark));
         }

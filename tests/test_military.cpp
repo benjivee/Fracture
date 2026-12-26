@@ -43,7 +43,7 @@ glm::vec3 to(float yaw, float up) { return glm::normalize(glm::vec3(std::cos(yaw
 TEST_CASE("the base stands, and everything the army parked is there") {
     Base b;
     parkMilitary(b.g);
-    CHECK(b.g.vehicles().size() == 11);
+    CHECK(b.g.vehicles().size() == 12);
     b.run(6);
     for (const char* n : {"Hangar 1", "Hangar 2", "Hangar 3", "Control tower", "Bomb store", "Ammunition store", "Headquarters", "Barracks 1", "Barracks 3", "Guard tower 1", "Radar", "Guard house", "Tank workshop"}) {
         const int s = b.site(n);
@@ -53,7 +53,7 @@ TEST_CASE("the base stands, and everything the army parked is there") {
         std::printf("  %-17s %4d parts, load %.2f\n", n, b.d.sites()[size_t(s)].planned, static_cast<double>(b.d.sites()[size_t(s)].worst));
         CHECK(b.d.sites()[size_t(s)].worst < 0.95f);
     }
-    CHECK(b.g.vehicles().size() == 11);
+    CHECK(b.g.vehicles().size() == 12);
     CHECK(b.p.movingCount() < 12);
     for (const auto& v : b.g.vehicles()) {
         CAPTURE(v.model->name);
@@ -107,8 +107,8 @@ TEST_CASE("the halls inside the rock are rooms, and what stands in them can leav
     CHECK(b.p.objects()[box].curr.pos.y == doctest::Approx(-5.7f).epsilon(0.02));
     CHECK(b.p.objects()[box2].curr.pos.y == doctest::Approx(0.3f).epsilon(0.1));
     // The bomber rolls out between the walls, and a tank through its gate.
-    for (VehicleKind kind : {VehicleKind::Bomber, VehicleKind::Tank}) {
-        for (const auto& v : b.g.vehicles()) if (v.model == &vehicleModel(kind) && std::abs(b.p.objects()[v.frame].curr.pos.x - (kind == VehicleKind::Tank ? land::kHalls[0] : c)) < 1) { b.g.enter(v.frame); break; }
+    for (VehicleKind kind : {VehicleKind::Bomber, VehicleKind::Stealth, VehicleKind::Tank}) {
+        for (const auto& v : b.g.vehicles()) if (v.model == &vehicleModel(kind) && std::abs(b.p.objects()[v.frame].curr.pos.x - (kind == VehicleKind::Tank ? land::kHalls[0] : kind == VehicleKind::Stealth ? land::kHalls[2] : c)) < 1) { b.g.enter(v.frame); break; }
         REQUIRE(b.g.driven());
         CAPTURE(b.g.driven()->model->name);
         for (int i = 0; i < 60 && b.at().z > -412; ++i) b.run(0.25f, {0.5f, 0, false, false, to(1.5707963f, 0)});
@@ -149,7 +149,7 @@ TEST_CASE("the rocks at the gates, the gates, the nets and the lamps of the base
 }
 
 TEST_CASE("both planes take off, turn, and land again") {
-    for (VehicleKind kind : {VehicleKind::Bomber, VehicleKind::Jet}) {
+    for (VehicleKind kind : {VehicleKind::Bomber, VehicleKind::Stealth, VehicleKind::Jet}) {
         Base b;
         const VehicleModel& m = vehicleModel(kind);
         CAPTURE(m.name);
@@ -174,7 +174,7 @@ TEST_CASE("both planes take off, turn, and land again") {
 }
 
 TEST_CASE("a plane lands on the runway and rolls to a stop") {
-    for (VehicleKind kind : {VehicleKind::Bomber, VehicleKind::Jet}) {
+    for (VehicleKind kind : {VehicleKind::Bomber, VehicleKind::Stealth, VehicleKind::Jet}) {
         Base b;
         const VehicleModel& m = vehicleModel(kind);
         CAPTURE(m.name);

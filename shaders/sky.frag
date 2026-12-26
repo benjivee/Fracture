@@ -33,6 +33,10 @@ void main() {
         float patch_ = texture(noiseTex, p.xz * 0.0021).r, crop = fract(sin(dot(field, vec2(12.9898, 78.233))) * 43758.5453);
         vec3 grass = mix(vec3(0.060, 0.085, 0.030), vec3(0.115, 0.110, 0.045), crop) * (0.65 + 0.7 * patch_);
         grass = mix(grass, vec3(0.025, 0.045, 0.018), smoothstep(0.55, 0.62, patch_));           // woods
+        // Desert in the west, like on the map.
+        float dry = smoothstep(120.0, -260.0, p.x + 260.0 * (texture(noiseTex, p.zz * 0.0007).r - 0.5));
+        vec3 sand = mix(vec3(0.300, 0.195, 0.115), vec3(0.270, 0.120, 0.065), smoothstep(0.50, 0.66, patch_)) * (0.75 + 0.5 * texture(noiseTex, p.xz * 0.009).r);
+        grass = mix(grass, sand, dry);
         grass = mix(grass, vec3(0.80, 0.83, 0.88), F.air.z * 0.9);
         float fres = 0.04 + 0.96 * pow(1.0 - clamp(-d.y, 0.0, 1.0), 5.0);
         vec3 land = grass * light, water = seaColor(1.0) * light * (1.0 - fres) + far * fres;

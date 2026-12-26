@@ -1,5 +1,6 @@
 // Watching a collapse again: the world stands still meanwhile, and a camera moves freely through the recording.
 // What is kept, and how, is in recorder.cpp.
+#include "game/keys.h"
 #include "game/app.h"
 #include "game/look.h"
 #include <imgui.h>
@@ -204,9 +205,9 @@ void App::drawReplay() {
     }
     const float px = x0 + wide * done;
     d->AddRectFilled({px - 1.5f, y - 13}, {px + 1.5f, y + 10}, col(kInk), 1);
-    const char* keys = sz.x > 760 ? "F  pause    Z / X  back, forward    T  speed    C  camera    WASD, Space, V  fly    R  again    B  next clip    Q  leave" : "F pause   Z/X back, forward   T speed   C camera   R again   Q leave";
-    const float w = font_->CalcTextSizeA(14, 9999, 0, keys).x;
-    d->AddText(font_, 14, {mid - w * 0.5f, y + 22}, col(kInk, 0.85f), keys);
+    const std::string keys = keys::word(sz.x > 760 ? "{F}  pause    {Z} / {X}  back, forward    {T}  speed    {C}  camera    {W} {A} {S} {D}, {Space}, {V}  fly    {R}  again    {B}  next clip    {Q}  leave" : "{F} pause   {Z}/{X} back, forward   {T} speed   {C} camera   {R} again   {Q} leave");
+    const float w = font_->CalcTextSizeA(14, 9999, 0, keys.c_str()).x;
+    d->AddText(font_, 14, {mid - w * 0.5f, y + 22}, col(kInk, 0.85f), keys.c_str());
     if (messageTime_ > 0 && !message_.empty()) {
         const float m = font_->CalcTextSizeA(17, 9999, 0, message_.c_str()).x;
         d->AddText(font_, 17, {mid - m * 0.5f, y - 78}, col(kInk, std::min(1.0f, messageTime_ * 2)), message_.c_str());
@@ -217,7 +218,7 @@ void App::startRecording() {
     recorder_.startTape();
     justTaped_ = false;
     setMenu(false);
-    say("Recording. Press Q to stop");
+    say("Recording. Press {Q} to stop");
 }
 
 // The red light, while recording.

@@ -20,6 +20,7 @@ if(part=='1'){
  c=await until(c=>c.whole<c.planned,20000); ok(c.whole<c.planned,'the guns broke something',c.whole+'/'+c.planned);
  ok(await tool(4,17),'4 reaches the rocket launcher'); const w=c.whole; await turn(c.yaw+.22,-.02); await key('f',150,300); await shot('a2'); c=await until(c=>c.whole<w-5,30000); ok(c.whole<w-5,'a rocket blows a hole',c.whole);
  ok(await tool(4,16),'4 reaches the grenades'); await key('f',150,100); c=await st(); ok(c.busy>=1,'a grenade is ticking'); c=await until(c=>c.busy==0,60000); ok(c.busy==0,'and goes off');
+ ok(await tool(4,23),'4 reaches the pipe bombs'); await shot('a7'); const w2=(await st()).whole; await key('f',150,50); c=await until(c=>c.busy>=1,3000); ok(c.busy>=1,'a pipe bomb flies'); c=await until(c=>c.busy==0,15000); ok(c.busy==0,'and goes off when it hits'); await wait(1500); c=await st(); ok(c.whole<w2,'and breaks the wall',w2-c.whole);
 }
 if(part=='2'){
  await goto('Park'); let c=await st(); console.log('    looks at',c.aim,c.near); await shot('a3'); await turn(Math.PI,-.10); await g.keyboard.down('w'); await until(c=>c.z>59.5,15000); await g.keyboard.up('w');

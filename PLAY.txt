@@ -1,4 +1,4 @@
-FRACTURE 0.36.0 - A secret base
+FRACTURE 0.38.0 - A stealth bomber, pipe bombs, and your own keys
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -14,6 +14,14 @@ Starts when you press Play. Volume and Mute are at the bottom of the menu (Tab).
 THE LAND
 The sea is in the south, with the beach, the harbour and the two halves of the city along it. The desert is in the west: Red Canyon, and the military base north of it.
 Towards the east the sand turns into dry grass (Dust Hills) and then into green fields (Green Valley). North of the fields come pine woods, and out of them rises Fire Mountain. The airport is on the flat land beside the city.
+
+WHAT BREAKS
+Everything that stands on the ground: every wall, fence, hedge, bush, tree, boulder, machine and building, also the big factory halls and the two tall chimneys behind the industrial district.
+Only the land itself stays: hills and cliffs, the ground (it gets craters), the quays and piers of the harbour, and the mountain round the secret base.
+
+THE EDGE OF THE MAP
+There is no wall. Hills, woods, desert and the open sea go on. After about 100 metres out there your steps get shorter and you turn round. Planes and helicopters turn by themselves.
+Nothing can be dug up out there, and the map (M) does not show it.
 
 THE MAP
 Press M, or Tab, Map. It is the world itself, seen from above as it is right now, with the holes you made. Damaged buildings have an orange outline, those mostly gone a red one.
@@ -37,15 +45,16 @@ The game stands still while the map, the Q screen, the menu (Tab) or the challen
 
 THE MILITARY BASE
 A secret one, hidden in the red rocks behind Red Canyon: M, Military base. Or take the dirt track from Green Valley into the Dust Hills, turn north and go through the cleft in the rock.
-Three gates of rock lead into halls inside the mountain: the tanks are in the first one, a bomber in the second ("Hangar 1" on the map leads there), a fighter jet in the third.
+Three gates of rock lead into halls inside the mountain: the tanks are in the first one, a bomber in the second ("Hangar 1" on the map leads there), and in the third the B-2, a stealth bomber that is one big wing ("B-2 bomber" on the map).
+To fly the B-2: walk up to it, E, hold W out of the hall, turn onto the runway with A or D, keep holding W and look up a little.
 At the back a blast door opens to a tunnel, and that goes down to the bunker with the nuclear bombs ("Secret bunker" on the map).
-Outside are the runway ("Base runway" on the map), more planes and trucks under camouflage nets, helicopters, a wrecking crane, a control tower and barracks. Nets, doors, boulders and buildings can be destroyed. The mountain itself is land and stays.
+Outside are the runway ("Base runway" on the map), more planes and trucks under camouflage nets, helicopters, a wrecking crane, a control tower and barracks. Gates, nets, doors, boulders and buildings can be destroyed. The mountain itself is land and stays.
 Look at a plane, a helicopter, a tank or the crane and press E to get in. Q also has the tank, the helicopter and the crane, anywhere.
 Planes
 - W faster, S slower. Hold W along the runway, look up a little when it is fast enough, and it takes off.
 - It flies where you look. A and D turn too, Space goes up, Shift goes down.
-- Bomber: Click drops a nuclear bomb. Fighter jet: Click fires rockets, R drops the bomb. The ring on the ground shows where it will land. Be high up and keep going! The next one is ready a while later.
-- To land: slow down with S, come in low over the runway and hold S. Flying into a building wrecks both. At the edge of the map a plane turns back by itself.
+- Bomber and B-2: Click drops a nuclear bomb. Fighter jet: Click fires rockets, R drops the bomb. The ring on the ground shows where it will land. Be high up and keep going! The next one is ready a while later.
+- To land: slow down with S, come in low over the runway and hold S. Flying into a building wrecks both. Far outside the map a plane turns back by itself.
 Helicopter: Space up, Shift down, W A S D along, it turns to where you look. Click fires rockets.
 Tank: W A S D drives, the turret follows your eyes, Click fires.
 Wrecking crane: drive with W A S D and swing the ball by turning. The arm follows your eyes, Click pushes the ball, R changes the length of the cable.
@@ -105,12 +114,10 @@ a food hall, a church, a swimming pool with a diving tower (walk in from the sha
 AIRPORT (north-east of the city, or M; the avenue past the school leads there)
 Walk through the terminal: check-in, waiting room, then out to the planes. Four airliners stand there, one of them on the runway ("Runway" on the map). Look at one and press E to get in.
 It flies like the other planes: hold W along the runway, look up a little. All of it can be wrecked, the planes too.
-E at the green button of the lift takes you to the top. Break one mast and all cabins fall.
 RED CANYON (west end of the main street, or M)
 A clay town, a power house and a dam with a lake behind it, with two boats. Blow a hole in the dam with anything you like, and the water finds it:
 the bigger the hole, the bigger the flood. It carries off cars, boulders and you, and breaks walls. Mend the dam and the lake fills up again.
-The flood does not stop at the canyon: it runs on into the industrial area and over the beach, shallower the further it gets, and out to the sea
-through the barred arches in the wall.
+The flood does not stop at the canyon: it runs on into the industrial area and over the beach, shallower the further it gets, and over the beach into the sea.
 FIRE MOUNTAIN (behind the pine woods north of Green Valley, or M)
 Both avenues of the valley lead there: over the stone bridge to Cinder Village, over the wooden one to the foot of the mountain.
 A volcano 58 m high with a glowing lake in its crater, and Cinder Village at its foot: a lodge, houses, shops, a chapel, flats, hot springs and an observatory. Walk up to the rim and look in.
@@ -125,6 +132,11 @@ stairs, rooms with doorways and furniture. Just walk up the steps, no jumping ne
 - Everything inside breaks. Plant charges by the columns (4, then click) and set them off with R.
 - The blue dots on the map (M) are quick ways in: Inside the Bank, Inside the hospital, Tower lift, Tower office, Hotel rooms.
 GOLDEN GEARS: 25 are hidden, five each in Harbor Bay, Green Valley, East City and Red Canyon, and five in the city and the district. Tab, World counts them.
+
+YOUR OWN KEYS
+Tab, Controls: click a key, press the one you want instead. If something else has it, the game asks whether the two should swap.
+"Restore the usual keys" puts all of them back. Your keys are remembered in this browser, and the hints on the screen show them.
+Tab, Esc and the numbers 1 to 6 stay what they are, so there is always a way back into the menu. The list below has the usual keys.
 
 CONTROLS (left hand on W A S D, right hand on the trackpad)
 W A S D ............ walk            Shift ... sprint
@@ -159,7 +171,7 @@ THE TOOLS
 1 Move ....... hands, gravity gun, winch (click two points, R reels the cable in), booster (stick it on, R lights it)
 2 Break ...... sledgehammer, jackhammer (hold), cutter (hold), laser (hold, slices from far away)
 3 Guns ....... scattergun, rifle (goes through walls), rotary gun (hold), cannon (an iron ball)
-4 Explosives . charges (R), grenades, rocket launcher, timed bomb (runs by itself), nitro can (goes off when hit), air strike
+4 Explosives . charges (R), grenades, pipe bombs (go off on whatever they hit), rocket launcher, timed bomb (runs by itself), nitro can (goes off when hit), air strike
 5 Fire ....... flamethrower (wood burns and the fire spreads), extinguisher (hold)
 6 Build ...... repair gun, scanner, builder
 Everything is open from the start and at full strength, with no limit on ammunition. Tab, Tools has sliders for more or less.
@@ -178,6 +190,7 @@ All of them can be knocked down and rebuilt. Police cars, ambulances, fire truck
 
 TRY THIS
 - Start the volcano, stand on the main street of Cinder Village and see how long you dare to stay.
+- Fly the B-2 low over the canyon and drop the bomb into the lake.
 - Take a bomber over downtown, drop the bomb, and press C to look back at it.
 - Shoot one of the bombs in the bomb store with the rifle, from as far away as you can.
 - Swing the wrecking ball through the shops.
@@ -217,4 +230,4 @@ TRY THIS
 - T for slow motion just before you press R.
 
 NOT IN THIS VERSION: street lights glow but do not light the ground.
-No driving during a challenge. The buildings outside the walls are scenery.
+No driving during a challenge.

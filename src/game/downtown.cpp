@@ -450,7 +450,7 @@ void buildTrainStation(Destruction& d, glm::vec3 at, float front) {
     sign(k, Sign::Station, {0, kBase + tall + 0.85f, -D * 0.5f - 0.36f}, {10, 1.7f, 0.3f}, green);
     // The platform, with its own roof.
     const float z = D * 0.5f + 5;
-    for (int i = 0; i < 4; ++i) k.add(Kit::desc("Platform", k.place({(f(i) - 1.5f) * 9, 0.35f, z}), {9, 0.9f, 5}, M::Concrete), true);
+    for (int i = 0; i < 4; ++i) k.root(Kit::desc("Platform", k.place({(f(i) - 1.5f) * 9, 0.35f, z}), {9, 0.9f, 5}, M::Concrete));
     for (int i = 0; i < 5; ++i) k.bar("Column", {(f(i) - 2) * 8, 0.8f + 1.8f, z}, {0.26f, 3.6f, 0.26f}, green);
     for (int i = 0; i < 4; ++i) k.bar("Beam", {(f(i) - 1.5f) * 8, 4.4f + 0.15f, z}, {8, 0.30f, 0.30f}, green);
     for (int i = 0; i < 6; ++i) for (float e : {-1.0f, 1.0f}) k.sheet("Platform roof", {(f(i) - 2.5f) * 5.6f, 4.75f, z + e * 1.2f}, {5.6f, 0.10f, 2.4f}, {0.30f, 0.42f, 0.38f});

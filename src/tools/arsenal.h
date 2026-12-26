@@ -29,7 +29,7 @@ public:
     struct Cable { End a, b; float length; float strain = 0; };
     struct Booster { End on; glm::vec3 dir; float left = -1; float strain = 0; };   // dir: the push, in the frame of the object. left: seconds of burn
     struct Rocket { glm::vec3 pos, vel; float age = 0, kg = 3; bool bomb = false; };
-    struct Timer { ObjectId id; float left; float kg; };
+    struct Timer { ObjectId id; float left; float kg; bool touch = false; glm::vec3 vel{0}; };      // touch: it does not wait, but goes off on the first thing it hits. vel: how fast it was a step ago
     struct Trace { glm::vec3 a, b; float age = 0; bool heavy = false; };
     const std::vector<Cable>& cables() const { return cables_; }
     const std::optional<End>& first() const { return first_; }

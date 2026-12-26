@@ -1,5 +1,6 @@
 // The airport north of Green Valley: a terminal to walk through, a runway, passenger planes that can be flown, and all the small things
 // that stand about at such a place. Every part of it can be broken.
+#include "game/ramparts.h"
 #include "game/city_buildings.h"
 #include "game/district.h"
 #include "game/garage.h"
@@ -143,10 +144,7 @@ void District::airport() {
         o.glow = 1.5f;
         paint_.push_back(o);
     }
-    auto fence = [&](glm::vec3 at, glm::vec3 size) {
-        fixed("Airport fence", at, size, M::Concrete, -1, {0.80f, 0.82f, 0.82f});
-        fixed("Airport fence", at + glm::vec3(0, size.y * 0.5f + 0.35f, 0), {std::max(0.08f, size.x - 0.2f), 0.7f, std::max(0.08f, size.z - 0.2f)}, M::Steel, kPaint, glm::vec3(0.45f));
-    };
+    auto fence = [&](glm::vec3 at, glm::vec3 size) { buildRailing(d, "Airport fence", at, size, 1.6f, glm::vec3(0.50f, 0.52f, 0.53f)); };
     fence({(kWest + kEast) * 0.5f, 0.6f, kNorth}, {kEast - kWest, 1.4f, 0.24f});
     for (auto [a, b] : {std::pair{kWest, 385.0f}, {395.0f, 497.0f}, {507.0f, kEast}}) fence({(a + b) * 0.5f, 0.6f, kSouth - 0.4f}, {b - a, 1.4f, 0.24f});      // two avenues of the city lead in
     fence({kEast, 0.6f, (kNorth + kSouth) * 0.5f}, {0.24f, 1.4f, kSouth - kNorth});
@@ -169,7 +167,7 @@ void District::airport() {
             o.surface = kPaint;
             o.tint = i % 2 ? kBlue : glm::vec3(0.16f, 0.17f, 0.19f);
             o.fill = 0.12f;
-            k.add(o, true);                                  // screwed to the floor
+            k.root(o);                                       // screwed to the floor
             k.painted("Seats", {x, kFloor + 0.46f + 0.24f, z + 0.24f}, {2.6f, 0.48f, 0.07f}, M::Plastic, i % 2 ? kBlue : glm::vec3(0.16f, 0.17f, 0.19f), 0, 0.3f);
         }
     }
@@ -187,8 +185,9 @@ void District::airport() {
     };
     for (int i = 0; i < 14; ++i) suitcase(kTerminal + glm::vec3(-12.0f + 1.75f * f(i), kFloor, 3.2f + 0.9f * f(i % 3)), i);
     // The baggage belt runs through the middle of the arrivals side, always.
+    d.site("Baggage belt", kTerminal + glm::vec3(-34, 0, -1), true);
     for (int i = 0; i < 4; ++i) {
-        const ObjectId belt = fixed("Baggage belt", kTerminal + glm::vec3(-38.5f + 3.0f * f(i), kFloor + 0.30f, -1.0f), {3.0f, 0.60f, 1.2f}, M::Rubber);
+        const ObjectId belt = stands("Baggage belt", kTerminal + glm::vec3(-38.5f + 3.0f * f(i), kFloor + 0.28f, -1.0f), {3.0f, 0.64f, 1.2f}, M::Rubber);
         physics_.setBelt(belt, {i == 3 ? 0.0f : 0.5f, 0, 0});
     }
     for (int i = 0; i < 5; ++i) suitcase(kTerminal + glm::vec3(-39.0f + 1.5f * f(i), kFloor + 0.60f, -1.0f), i + 2, true);

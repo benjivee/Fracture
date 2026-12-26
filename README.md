@@ -7,12 +7,12 @@ Downtown has skyscrapers, a hospital, a school, police and fire stations, a mall
 No two buildings are alike: some are round, bent, stepped, twisted or L-shaped, with domes, spires, gables, vaults and saw-tooth roofs (`src/game/shapes.cpp`). A test compares all of them from above.
 Break them and they collapse according to what is left. Then repair them, or build your own. None of that is a prepared animation.
 
-Ten kinds of vehicle can be driven or flown: a racer, the parked cars, a ram truck, a bulldozer, a rocket truck, a wrecking crane, a tank, a helicopter, a fighter jet and a bomber. They go through walls, as far as their weight and steel allow.
+Eleven kinds of vehicle can be driven or flown: a racer, the parked cars, a ram truck, a bulldozer, a rocket truck, a wrecking crane, a tank, a helicopter, a fighter jet, a bomber and a B-2. They go through walls, as far as their weight and steel allow.
 Aircraft, tank and crane have bodies cut from smooth outlines (`src/render/airframe.cpp`): when a wing or a fin breaks off, it is still that piece of the aircraft.
 
-The military base hides in the red rocks: three gates in the cliff lead into halls with tanks, a bomber and a jet, and a tunnel goes down to a bunker full of nuclear bombs. Outside there are a runway, camouflage nets and a control tower. The bomber drops nuclear bombs: a fireball, a pressure wave that runs through the city, and a mushroom cloud that stands for most of a minute.
+The military base hides in the red rocks: three gates in the cliff lead into halls with tanks, a bomber and a B-2 stealth bomber, and a tunnel goes down to a bunker full of nuclear bombs. Outside there are a runway, camouflage nets and a control tower. The bomber drops nuclear bombs: a fireball, a pressure wave that runs through the city, and a mushroom cloud that stands for most of a minute.
 
-There are 23 tools: from hammer, jackhammer, cutter and laser to guns, rockets, bombs, boosters, a winch and a flamethrower. Timber burns and the fire spreads.
+There are 24 tools: from hammer, jackhammer, cutter and laser to guns, rockets, pipe bombs, bombs, boosters, a winch and a flamethrower. Timber burns and the fire spreads.
 
 Explosions dig craters into roads, meadows, sand and hills. They stay, can be walked and driven into, and grow with the blast: a rocket leaves a small one, a nuclear bomb one 34 m wide. The ground under buildings and beside water cannot be dug.
 
@@ -25,6 +25,10 @@ The game is paused while the map or a menu is open.
 Start and stop a recording from the Q screen and watch all of it again, from any side and at any speed. Save it under a name and it stays in your gallery, with a picture, after the page is closed. Y plays the last minute, and the biggest collapse is kept from what set it off until the rubble lies still.
 
 There is weather: rain, storms with lightning, fog and snow. Wind pushes loose things, rain puts out fires, and wet roads are slippery.
+Everything that stands on the ground breaks: walls, fences, hedges, bushes, boulders, machines and all buildings. And the map has no visible end: the hills, the woods, the desert and the sea go on past it, and whoever walks far out there turns round after a while.
+
+Every key can be changed on the Controls page of the menu (`src/game/keys.cpp`). The game itself only hears of the usual keys: what is pressed is turned into the usual key for the same thing first.
+
 Everything can be heard: walls, glass, steel, blasts, engines, fire and the city. Every sound is computed when the page loads, there are no recordings.
 
 Harbor Bay has water that things float or sink in, boats to drive, cranes, containers and a freighter that goes down when its hull is holed.
@@ -84,6 +88,9 @@ Every tool is there from the start, at full strength. Five challenges with stars
 
 ![A nuclear bomb over the city](docs/pictures/nuke.jpg)
 
+![The B-2 in its hall](docs/pictures/038-b2.jpg)
+![Changing the keys](docs/pictures/038-keys.jpg)
+![Behind the fence of the airport the land goes on](docs/pictures/037-east.jpg)
 ![The secret base in the red rocks](docs/pictures/036-gates.jpg)
 ![The bunker under it](docs/pictures/036-bunker.jpg)
 
@@ -176,7 +183,7 @@ The page, in Chrome, with real key presses inside a locked-down frame:
 | `src/audio` | The mixer: distance, direction, slow motion, and what is left out when too much happens at once |
 | `src/player` | Walking, jumping, crouching, swimming, the three cameras |
 | `src/tools` | `toolbox` lists the tools and their sets, `arsenal` has guns, rockets, bombs, boosters, winch, laser and flames, `breaker` the hammer, charges and cutter |
-| `src/game` | Main loop, `look` for the style of every screen, `map`, `avatar` for how the character moves, `film` for recordings as bytes and `gallery` for the saved ones, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of challenges and awards, `work` runs a challenge, `board` shows them. `military` builds the base, `secret` the halls, gates and bunker inside its mountain, `wilds` and `wild_buildings` build Red Canyon, `fire_mountain` the volcano and Cinder Village, `flow` computes water that runs downhill, `slides` has the dam and the flood, `tsunami` the wave from the sea, `volcano` the lava, and `slides_view` how they look and sound, `nuke` has the nuclear bombs, `garage` and `driving` everything that drives and flies, `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map, `outlines` works out the shape of each building for it, and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
+| `src/game` | Main loop, `look` for the style of every screen, `map`, `avatar` for how the character moves, `film` for recordings as bytes and `gallery` for the saved ones, district and city, their buildings and machines, dust, screen display and menu. `career` has the rules of challenges and awards, `work` runs a challenge, `board` shows them. `military` builds the base, `works` the factory halls and chimneys, `ramparts` walls, hedges, railings and boulders, `secret` the halls, gates and bunker inside its mountain, `wilds` and `wild_buildings` build Red Canyon, `fire_mountain` the volcano and Cinder Village, `flow` computes water that runs downhill, `slides` has the dam and the flood, `tsunami` the wave from the sea, `volcano` the lava, and `slides_view` how they look and sound, `nuke` has the nuclear bombs, `garage` and `driving` everything that drives and flies, `disasters` has the tornado, earthquake and meteors, `recorder` and `replay` have the replays, `map` draws the map, `outlines` works out the shape of each building for it, and `travel` finds free ground to stand on, `interiors` has the stairs, rooms, lifts and furniture. `weather` changes the sky and pushes, soaks and strikes things. `hearing` decides which sound belongs to what happened. `garage` has the vehicles, `driving` puts the player in them |
 | `src/render` | WebGL 2 renderer. `body` has the shapes of the player's character |
 | `assets` | The icons, packed into a font by `tools/make_icons.py`: [Lucide](https://lucide.dev), ISC licence, see `assets/icons-LICENSE.txt` |
 | `shaders` | Lighting, sky, generated material textures |

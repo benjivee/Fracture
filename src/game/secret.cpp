@@ -1,5 +1,6 @@
 // What makes the Military Base a secret one: halls inside the red rock behind gates that look like the cliff, a tunnel down to a bunker with the
 // nuclear bombs, a cleft in a ridge as the only way in, and camouflage nets. The rock itself is in physics/land.cpp.
+#include "game/ramparts.h"
 #include "game/district.h"
 #include "game/kit.h"
 #include "game/military.h"
@@ -15,16 +16,14 @@ constexpr float kPi = 3.1415927f, kFront = land::kRocksLo.y, kBack = land::kHall
 const glm::vec3 kFrame(0.30f, 0.27f, 0.22f), kYellow(0.80f, 0.52f, 0.04f), kSand(0.52f, 0.41f, 0.26f), kDark(0.07f, 0.08f, 0.09f), kLight(1.0f, 0.93f, 0.80f);
 float f(int i) { return static_cast<float>(i); }
 
-// A lamp on a bracket that is bolted to the rock.
+// A lamp that is bolted to the rock.
 void lamp(Kit& k, glm::vec3 at, glm::vec3 size, glm::vec3 tint = kLight, float light = 0.22f) {
-    ObjectDesc b = Kit::desc("Bracket", k.place(at + glm::vec3(0, size.y * 0.5f + 0.06f, 0)), {0.3f, 0.12f, 0.3f}, M::Steel);
-    k.add(b, true);
     ObjectDesc o = Kit::desc("Lamp", k.place(at), size, M::Glass);
     o.surface = static_cast<int>(Surface::PaintedSmooth);
     o.tint = tint;
     o.fill = 0.2f;
     o.light = light;
-    k.add(o);
+    k.root(o);
 }
 
 // Ribs of steel, lamps and a travelling crane.
@@ -62,29 +61,6 @@ void leaf(Kit& k, float x0, float x1, float z) {
 }
 }
 
-// It rests on a small stone of its own and comes loose when something hits it hard enough.
-void addBoulder(Kit& k, glm::vec3 at, float size, float turn, int surface, glm::vec3 tint, glm::vec3 to) {
-    const glm::quat q = glm::angleAxis(turn, glm::normalize(glm::vec3(0.3f, 1, 0.2f)));
-    // The stone lies on the side of `to`, below the rock or in the cliff behind it.
-    glm::vec3 side(0), thin(0.5f * size);
-    const glm::vec3 way = glm::inverse(q) * to;
-    int axis = 0;
-    for (int i = 1; i < 3; ++i) if (std::abs(way[i]) > std::abs(way[axis])) axis = i;
-    side[axis] = std::copysign(size * 0.5f + 0.06f, way[axis]);
-    thin[axis] = 0.12f;
-    ObjectDesc b = Kit::desc("Foundation", k.place(at + q * side), thin, M::Stone);
-    b.surface = surface;
-    b.tint = tint;
-    b.at.rot = q;
-    k.d.part(b, true);
-    ObjectDesc o = Kit::desc("Boulder", k.place(at), glm::vec3(size), M::Stone);
-    o.shape = ShapeKind::Rock;
-    o.surface = surface;
-    o.tint = tint;
-    o.at.rot = q;
-    k.add(o);
-}
-
 // Rows of posts with beams across, camouflage on top, and its edges hanging down on both sides. `at`: the middle on the ground. The rows follow each other along z.
 void buildNet(Destruction& d, const char* name, glm::vec3 at, float half, float tall, int bays, float bay) {
     d.site(name, at);
@@ -115,14 +91,15 @@ void buildNet(Destruction& d, const char* name, glm::vec3 at, float half, float 
     }
 }
 
-// The halls inside the rock. What cannot break is the mountain: its walls, its ceilings and the coats of rock round the gates.
+// The halls inside the rock. What cannot break is the mountain: its walls and its ceilings. The gates and all that stands in the halls can.
 void District::mountain() {
     Destruction& d = destruction_;
     hills(land::Rocks, static_cast<int>(Surface::Wild), kStrata, {1, 0, 0});
     const glm::vec3 grey(0.78f, 0.70f, 0.60f), rock(0.86f);
     d.site("Rocks at the gates", {land::kHalls[1], 0, kFront}, true);
     Kit stones{d, {0, 0, 0}};
-    auto boulder = [&](glm::vec3 at, float size, float turn) { addBoulder(stones, at, size, turn, kStrata, glm::vec3(1), at.y > 2 ? glm::vec3(0, 0, 1) : glm::vec3(0, -1, 0)); };
+    auto boulder = [&](glm::vec3 at, float size, float turn) { addBoulder(stones, at, size, turn, kStrata, glm::vec3(1)); };
+    auto edge = [&](glm::vec3 at, glm::vec3 size, M m, int surface, glm::vec3 tint = glm::vec3(1)) { ObjectDesc o = Kit::desc("Gate edge", at, size, m); o.surface = surface; o.tint = tint; return o; };
     int dice = 0;
     for (float c : land::kHalls) {
         constexpr float wide = land::kHallHalf, high = land::kHallHigh, thick = 0.8f;
@@ -132,14 +109,26 @@ void District::mountain() {
         const glm::vec3 out = lean * glm::vec3(0, 0, -1);
         auto slab = [&](float x, float wide2, float y0, float y1, float deep) {
             const float y = (y0 + y1) * 0.5f;
-            fixed("Rock gate", glm::vec3(x, y, kFront + kLean * y) - out * (deep * 0.5f - 0.35f), {wide2, (y1 - y0) * std::hypot(1.0f, kLean), deep}, M::Stone, kStrata, rock, lean);
+            // In front blocks that break, behind them the mountain itself.
+            constexpr float coat = 1.3f;
+            const int across = std::max(1, static_cast<int>(std::round(wide2 / 2.7f))), rows = std::max(1, static_cast<int>(std::round((y1 - y0) / 2.7f)));
+            const float w = wide2 / f(across), h = (y1 - y0) / f(rows);
+            for (int r = 0; r < rows; ++r) for (int i = 0; i < across; ++i) {
+                const float up = y0 + h * (f(r) + 0.5f);
+                ObjectDesc o = Kit::desc("Rock gate", glm::vec3(x + w * (f(i) - f(across - 1) * 0.5f), up, kFront + kLean * up) - out * (coat * 0.5f - 0.35f), {w, h * std::hypot(1.0f, kLean), coat}, M::Stone);
+                o.surface = kStrata;
+                o.tint = rock;
+                o.at.rot = lean;
+                stones.root(o);
+            }
+            fixed("Rock", glm::vec3(x, y, kFront + kLean * y) - out * (coat + (deep - coat) * 0.5f - 0.35f), {wide2, (y1 - y0) * std::hypot(1.0f, kLean), deep - coat}, M::Stone, kStrata, rock * 0.8f, lean);
         };
         slab(c, 2 * wide + 4.6f, kDoor, 15.9f, 2.2f);
-        fixed("Gate edge", {c, kDoor + 0.45f, kDoorZ}, {2 * wide, 0.9f, 0.7f}, M::Concrete, kConcrete, grey);
-        fixed("Gate edge", {c, kDoor + 0.02f, kDoorZ - 0.37f}, {2 * wide, 0.35f, 0.06f}, M::Steel, kHazard);
+        stones.root(edge({c, kDoor + 0.45f, kDoorZ}, {2 * wide, 0.9f, 0.7f}, M::Concrete, kConcrete, grey));
+        stones.root(edge({c, kDoor + 0.02f, kDoorZ - 0.37f}, {2 * wide, 0.35f, 0.06f}, M::Steel, kHazard));
         for (float s : {-1.0f, 1.0f}) {
             slab(c + s * (wide + 1.15f), 2.3f, -0.4f, kDoor + 0.4f, 3.6f);
-            fixed("Gate edge", {c + s * (wide - 0.1f), kDoor * 0.5f, kDoorZ - 0.8f}, {0.24f, kDoor, 0.5f}, M::Steel, kHazard);
+            stones.root(edge({c + s * (wide - 0.1f), kDoor * 0.5f, kDoorZ - 0.8f}, {0.24f, kDoor, 0.5f}, M::Steel, kHazard));
             boulder({c + s * (wide + 3.0f), 0.8f, kFront - 0.4f}, 4.6f, f(dice++) * 1.7f);
             boulder({c + s * (wide + 1.2f), 4.6f + f(dice % 3), kFront + 2.3f}, 3.4f, f(dice) * 2.3f);
             boulder({c + s * (wide - 0.7f), kDoor + 0.4f, kFront + 3.6f}, 3.8f + 0.5f * f(dice % 2), f(dice) * 1.9f);
@@ -158,8 +147,8 @@ void District::mountain() {
             constexpr float t = land::kTunnelHalf;
             for (float s : {-1.0f, 1.0f}) fixed("Hall wall", {c + s * (wide + thick + t) * 0.5f, high * 0.5f, kBack + thick * 0.5f}, {wide + thick - t, high, thick}, M::Stone, kStrata, rock);
             fixed("Hall wall", {c, (high + 4.8f) * 0.5f, kBack + thick * 0.5f}, {2 * t, high - 4.8f, thick}, M::Stone, kStrata, rock);
-            for (float s : {-1.0f, 1.0f}) fixed("Gate edge", {c + s * (t + 0.2f), 2.4f, kBack - 0.04f}, {0.4f, 4.8f, 0.1f}, M::Steel, kHazard);
-            fixed("Gate edge", {c, 5.0f, kBack - 0.04f}, {2 * t + 0.8f, 0.4f, 0.1f}, M::Steel, kHazard);
+            for (float s : {-1.0f, 1.0f}) stones.root(edge({c + s * (t + 0.2f), 2.4f, kBack - 0.04f}, {0.4f, 4.8f, 0.1f}, M::Steel, kHazard));
+            stones.root(edge({c, 5.0f, kBack - 0.04f}, {2 * t + 0.8f, 0.4f, 0.1f}, M::Steel, kHazard));
         }
         // Paint on the floor: where the wheels go.
         auto mark = [&](glm::vec3 at, glm::vec3 size) { line(at, size, kYellow); paint_.back().glow = -1.25f; };
@@ -183,7 +172,7 @@ void District::mountain() {
         for (float s : {-1.0f, 1.0f}) {
             fixed("Hall wall", {c + s * (kBunkerHalf + thick * 0.5f), (y + top) * 0.5f, z}, {thick, top - y, deep}, M::Concrete, kConcrete, grey);
             fixed("Hall wall", {c + s * (kBunkerHalf + thick + kTunnelHalf) * 0.5f, (y + top) * 0.5f, kTunnelEnd - thick * 0.5f}, {kBunkerHalf + thick - kTunnelHalf, top - y, thick}, M::Concrete, kConcrete, grey);
-            fixed("Gate edge", {c + s * (kTunnelHalf + 0.2f), y + 2.45f, kTunnelEnd + 0.03f}, {0.4f, 4.9f, 0.1f}, M::Steel, kHazard);
+            stones.root(edge({c + s * (kTunnelHalf + 0.2f), y + 2.45f, kTunnelEnd + 0.03f}, {0.4f, 4.9f, 0.1f}, M::Steel, kHazard));
         }
         fixed("Hall wall", {c, (y + top) * 0.5f, kBunkerBack + thick * 0.5f}, {all, top - y, thick}, M::Concrete, kConcrete, grey);
         // The round door stands open.
@@ -216,11 +205,10 @@ void District::mountain() {
         Kit k{d, at};
         fitOut(k, 5);
         if (i == 0) { leaf(k, -12.8f, -6.6f, 5.4f); leaf(k, 6.6f, 12.8f, 5.4f); }
-        if (i == 2) { leaf(k, -12.8f, -8.0f, 5.4f); leaf(k, 8.0f, 12.8f, 5.4f); }
         for (float s : {-1.0f, 1.0f}) for (int j = 0; j < 3; ++j) {                    // benches and shelves along the walls
             const float x = s * 11.6f, z = 15.2f + 7.2f * f(j);
             k.footing({x, 0, z}, {1.0f, 0.3f, 3.0f}, 0.02f);
-            if ((j + i) % 2) {
+            if ((j + i) % 2 && i < 2) {                            // low things only in the last one, or the wide wing of the B-2 gets caught
                 for (float q : {-1.4f, 1.4f}) k.painted("Cupboard", {x, 1.02f, z + q * 0.5f}, {0.7f, 2.0f, 1.3f}, M::Steel, kSand * (0.8f + 0.1f * f(j)), 0, 0.05f);
             } else {
                 for (float q : {-1.3f, 1.3f}) k.part("Bench leg", {x, 0.44f, z + q}, {0.7f, 0.84f, 0.10f}, M::Wood);

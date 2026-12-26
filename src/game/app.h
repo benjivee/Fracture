@@ -96,6 +96,9 @@ private:
     const Challenge* nextChallenge() const;
     void drawBoard();
     void boardKey(const std::string& code);
+    bool chooseKey(const std::string& code);                 // in key_page.cpp: true while the Controls page waits for a new key
+    void drawKeys(float full);
+    void keepKeys();
     void drawResult();
     void drawChallenge();                              // the panel at the top of the screen
     void drawChallengePicker(float full);
@@ -180,6 +183,8 @@ private:
     void count();
 
     UserSettings user_;
+    int choosing_ = -1;                          // the Controls page: whose key is being changed, the key that was pressed for it, and why it cannot have it
+    std::string wanted_, trouble_;
     std::unique_ptr<Renderer> renderer_;
     std::unique_ptr<Physics> physics_;
     std::unique_ptr<Player> player_;

@@ -1,5 +1,6 @@
 // The new half of the city, east and south of the old one, down to the sea: twenty-two blocks between the same streets, which go on here,
 // and one more along the water. The tallest tower of the world stands here.
+#include "game/ramparts.h"
 #include "game/shapes.h"
 #include "game/blocks.h"
 #include "game/district.h"
@@ -188,10 +189,10 @@ void District::eastGround() {
     }
     for (int i = 0; i < 2; ++i) fixed("Pond steps", {(kPond.x + kPond.z) * 0.5f, kPondDeep + 0.13f * f(i + 1), kPond.y + 0.2f + 0.4f * (1.5f - f(i))}, {6, 0.26f * f(i + 1), 0.4f}, M::Concrete, -1, glm::vec3(0.8f));
     for (int i = 1; i < 5; ++i) line({(kBasin.x + kBasin.z) * 0.5f + 2, kBasinDeep + 0.012f, kBasin.y + 2.8f * f(i)}, {20, 0.03f, 0.25f}, {0.04f, 0.12f, 0.30f});
-    // Where the world ends: a wall along the sea, a hedge in the east.
-    fixed("Sea wall", {(342 + kEastHi.x) * 0.5f, -1.0f, kEastHi.y}, {kEastHi.x - 342, 6.0f, 1.2f}, M::Stone, -1, glm::vec3(0.9f));
-    fixed("Hedge", {kEastHi.x, 1.4f, (kEastLo.y + kEastHi.y) * 0.5f}, {1.6f, 2.8f, kEastHi.y - kEastLo.y}, M::Stone, static_cast<int>(Surface::Leaves), {0.09f, 0.17f, 0.05f});
-    fixed("Hedge", {688, 1.4f, kEastLo.y}, {96, 2.8f, 1.6f}, M::Stone, static_cast<int>(Surface::Leaves), {0.09f, 0.17f, 0.05f});
+    // A quay with a railing along the sea, and a hedge towards the hills behind the airport.
+    fixed("Quay wall", {(342 + kEastHi.x) * 0.5f, -5.0f, kEastHi.y}, {kEastHi.x - 342, 10.0f, 1.2f}, M::Stone, -1, glm::vec3(0.9f));
+    buildRailing(destruction_, "Railing", {(342 + kEastHi.x) * 0.5f, 0, kEastHi.y}, {kEastHi.x - 342, 1, 0.1f}, 1.1f, {0.16f, 0.18f, 0.20f});
+    buildRampart(destruction_, "Hedge", {688, 0.9f, kEastLo.y}, {96, 1.8f, 1.2f}, {.mat = M::Wood, .surface = static_cast<int>(Surface::Leaves), .tint = {0.09f, 0.17f, 0.05f}, .fill = 0.05f});
 }
 
 void District::eastStreets() {

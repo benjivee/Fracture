@@ -1,5 +1,6 @@
 // Fire Mountain: a volcano behind the woods of Green Valley, and Cinder Village on the plain east of it, right where the lava comes down. The shape of the
 // mountain is in land.cpp, the lava in volcano.cpp.
+#include "game/ramparts.h"
 #include "game/district.h"
 #include "game/city_buildings.h"
 #include "game/garage.h"
@@ -104,7 +105,8 @@ void District::fireMountain() {
             o.tint = {0.30f, 0.27f, 0.27f};
             o.at = {{p.x, y + size * 0.6f, p.y}, glm::angleAxis(random(0, 6), glm::vec3(0, 1, 0))};
             o.dynamic = y == 0;
-            physics_.add(o);
+            if (o.dynamic) physics_.add(o);                  // on a slope it would roll away
+            else Kit{d, {0, 0, 0}}.root(o);
         }
     }
 }

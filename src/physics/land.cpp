@@ -4,6 +4,8 @@
 
 namespace fr::land {
 namespace {
+constexpr glm::vec2 kCanyonWorldLo{kCanyonLo.x, kVolcanoLo.y};              // the north-western corner of the map
+constexpr float kEastEdge = 736;
 float smooth(float a, float b, float x) { const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f); return t * t * (3 - 2 * t); }
 float hash(int x, int z) { uint32_t n = static_cast<uint32_t>(x) * 374761393u + static_cast<uint32_t>(z) * 668265263u; n = (n ^ (n >> 13)) * 1274126177u; return static_cast<float>((n ^ (n >> 16)) & 0xffff) / 65535.0f; }
 float noise(float x, float z) {
@@ -21,9 +23,6 @@ float canyon(float x, float z) {
     const float bend = z < kDam - 20 || (z > kDam + 12 && z < kMouth) ? (noise(z * 0.05f, x > kRiver ? 3.0f : 7.0f) - 0.5f) * 12 : 0;
     float d = std::abs(x - kRiver) - half + bend;
     d = std::max(d, z < kDam - 60 ? kCanyonLo.y + 16 - z : -1.0f);                             // the far end of the lake
-    bool low = std::abs(x - kRiver) <= 15;                   // a low bank at the southern edge, with ways through it for the river and for floods
-    for (float a : kArches) low |= std::abs(x - a) < kArchHalf + 1;
-    if (!low) d = std::max(d, (z - (kCanyonHi.y - 7)) * 0.42f);
     d = std::max(d, (kCanyonLo.x + 20 - x) * 1.2f);          // red rocks along the western edge
     // Steps of rock, each with a steep face.
     float h = 0;
@@ -94,15 +93,49 @@ float mesa(float x, float z) {
     const float top = x < kCanyonHi.x ? canyon(x, kCanyonLo.y) : steppe(x, kSteppeLo.y);
     const float in = (z - kMesaLo.y) / (kMesaHi.y - kMesaLo.y) + 0.5f * (noise(x * 0.06f, 5) - 0.5f) * smooth(kMesaHi.y, kMesaHi.y - 10, z) * smooth(kMesaLo.y, kMesaLo.y + 8, z);
     float h = top * (0.45f * smooth(0.05f, 0.35f, in) + 0.55f * smooth(0.60f, 0.98f, in));
-    if (x < kRocksHi.x + 12) h = std::max(h, table(x, z) * smooth(kMesaHi.y, kMesaHi.y - 12, z));
+    if (x < kRocksHi.x + 12) {
+        // The table mountain goes over into the rocks of the canyon without a trench between them.
+        const float flat = table(x, z), over = smooth(kMesaLo.y + 4, kMesaHi.y, z);
+        h = std::max(h, glm::mix(flat, std::max(top, flat * (1 - over)), over));
+    }
     if (x > kCanyonHi.x + 6 && (x < -27 || x > -9)) h = std::max(h, (9 + 6 * noise(x * 0.09f, 12)) * smooth(kMesaHi.y, kMesaHi.y - 9, z) * smooth(kMesaLo.y, kMesaLo.y + 9, z) * smooth(kMesaHi.x + 1, kMesaHi.x - 8, x));
     return h;
 }
 
-Grid make(glm::vec2 lo, glm::vec2 hi, float (*f)(float, float)) {
+// Where the canyon meets the sea its rocks run out into a beach.
+float shore(float x, float z) {
+    const float sea = std::max(-9.0f, glm::mix(-9.0f * smooth(150, 240, z) - 1.6f * smooth(150, 164, z) + 0.8f * (noise(x * 0.07f, z * 0.07f) - 0.5f), coast(kCoastLo.x, z), smooth(kCoastLo.x - 24, kCoastLo.x, x)));
+    return glm::mix(canyon(x, kShoreLo.y), sea, std::max(smooth(kShoreLo.y, kShoreLo.y + 28, z + 10 * (noise(x * 0.09f, 4) - 0.5f) * smooth(150, 158, z)), smooth(kCoastLo.x - 8, kCoastLo.x, x)));
+}
+
+glm::vec2 inmost(glm::vec2 p) {                              // the nearest point of the map, which has a corner missing in the north-east
+    const glm::vec2 a = glm::clamp(p, kCanyonWorldLo, glm::vec2(kVolcanoHi.x, kCoastHi.y)), b = glm::clamp(p, glm::vec2(kVolcanoHi.x, kVolcanoHi.y), glm::vec2(kEastEdge, kCoastHi.y));
+    return glm::distance(p, a) < glm::distance(p, b) ? a : b;
+}
+float mapHeight(glm::vec2 p);
+
+// The country round the map.
+float outside(float x, float z) {
+    const glm::vec2 p(x, z), edge = inmost(p);
+    const float d = glm::distance(p, edge), dry = smooth(60, -30, x);
+    float roll = 4 + 23 * noise(x * 0.013f + 4, z * 0.013f) + 12 * noise(x * 0.034f, z * 0.034f + 2);
+    // In the desert they are buttes, with steps of rock.
+    const float t = roll * 1.15f / 9, level = std::floor(t);
+    roll = glm::mix(roll, 9 * (level + smooth(0, 0.40f, t - level)) + 1.5f * noise(x * 0.09f, z * 0.09f), dry);
+    // Low where planes come in.
+    struct Way { float z, from, to; };
+    for (const Way& w : {Way{-472, -1e9f, 200}, Way{-232, 700, 1e9f}}) if (x > w.from && x < w.to) roll *= 0.16f + 0.84f * smooth(34, 95, std::abs(z - w.z));
+    float h = std::max(mapHeight(edge) * smooth(74, 0, d), roll * smooth(4, 92, d));
+    h = glm::mix(-3.6f, h, smooth(kBeyond - 2, 150, d));
+    // The coast goes on as well.
+    const float sea = std::max(-9.0f, -9.0f * smooth(140, 250, z) - 1.6f * smooth(134, 160, z));
+    return glm::mix(h, sea, smooth(96, 158, z + 26 * (noise(x * 0.02f, 7) - 0.5f) * smooth(0, 30, d)));
+}
+
+Grid make(glm::vec2 lo, glm::vec2 hi, float (*f)(float, float), float step = 6) {
     Grid g;
     g.lo = lo;
-    g.step = 6;
+    g.step = step;
     g.w = static_cast<int>((hi.x - lo.x) / g.step + 0.5f) + 1;
     g.h = static_cast<int>((hi.y - lo.y) / g.step + 0.5f) + 1;
     for (int j = 0; j < g.h; ++j) for (int i = 0; i < g.w; ++i) g.y.push_back(f(lo.x + g.step * static_cast<float>(i), lo.y + g.step * static_cast<float>(j)));
@@ -152,13 +185,34 @@ std::vector<glm::vec3> Grid::triangles(const std::vector<uint8_t>& without) cons
     return out;
 }
 
-const Grid& grid(int which) {
-    static const Grid all[] = {make(kCanyonLo, kCanyonHi, canyon), make(kSteppeLo, kSteppeHi, steppe), make(kCoastLo, kCoastHi, coast), make(kVolcanoLo, kVolcanoHi, volcano), make(kMesaLo, kMesaHi, mesa), hollow(make(kRocksLo, kRocksHi, table))};
+namespace {
+const Grid& inner(int which) {
+    static const Grid all[] = {make(kCanyonLo, kCanyonHi, canyon), make(kSteppeLo, kSteppeHi, steppe), make(kCoastLo, kCoastHi, coast), make(kVolcanoLo, kVolcanoHi, volcano), make(kMesaLo, kMesaHi, mesa), hollow(make(kRocksLo, kRocksHi, table)), make(kShoreLo, kShoreHi, shore)};
     return all[which];
+}
+}
+namespace {
+float mapHeight(glm::vec2 p) {
+    for (int k = 0; k < West; ++k) if (inner(k).inside(p)) return inner(k).height(p);
+    return 0;
+}
+}
+const Grid& grid(int which) {
+    // Points every 12 metres, on every second one of the hills beside them.
+    static const Grid all[] = {make({kCanyonWorldLo.x - kBeyond, kCanyonWorldLo.y - kBeyond}, {kCanyonWorldLo.x, kCoastHi.y + 10}, outside, 12),
+                               make({kCanyonWorldLo.x, kCanyonWorldLo.y - kBeyond}, {kVolcanoHi.x, kCanyonWorldLo.y}, outside, 12),
+                               make({kVolcanoHi.x, kVolcanoHi.y - 408}, {kVolcanoHi.x + 456, kVolcanoHi.y}, outside, 12),
+                               make({kEastEdge, kVolcanoHi.y}, {kEastEdge + kBeyond, kVolcanoHi.y + 588}, outside, 12)};
+    return which < West ? inner(which) : all[which - West];
 }
 float height(glm::vec2 p) {
     for (int k : kHills) if (grid(k).inside(p)) return grid(k).height(p);
     return 0;
+}
+float beyond(glm::vec2 p) { return glm::distance(p, inmost(p)); }
+glm::vec2 homeward(glm::vec2 p) {
+    const float d = beyond(p);
+    return d < 95 ? glm::vec2(0) : (inmost(p) - p) / d * smooth(95, 125, d);
 }
 glm::vec3 normal(glm::vec2 p) {
     constexpr float e = 0.6f;
@@ -176,7 +230,7 @@ const std::vector<Piece>& pieces() {
             std::vector<Piece> grid2(static_cast<size_t>(nx * nz * 2));
             for (size_t i = 0; i < t.size(); i += 3) {
                 const glm::vec3 m = (t[i] + t[i + 1] + t[i + 2]) / 3.0f, n = glm::normalize(glm::cross(t[i + 1] - t[i], t[i + 2] - t[i]));
-                const bool rock = (k == Canyon || k == Mesa || k == Rocks) && (m.y > 0.6f || (m.y < -0.2f && n.y < 0.97f));
+                const bool rock = k >= West ? m.x < 40 && m.y > 1.5f && n.y < 0.88f : k == Shore ? m.y > 0.6f : (k == Canyon || k == Mesa || k == Rocks) && (m.y > 0.6f || (m.y < -0.2f && n.y < 0.97f));
                 const int x = static_cast<int>((m.x - g.lo.x) / kWide), z = static_cast<int>((m.z - g.lo.y) / kWide);
                 Piece& p = grid2[static_cast<size_t>((z * nx + x) * 2 + rock)];
                 p.which = k;

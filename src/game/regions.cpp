@@ -1,5 +1,6 @@
 // The regions around the city: Harbor Bay south of it, with real water, and Green Valley north of it.
 // Two avenues of the city run on into both of them.
+#include "game/ramparts.h"
 #include "game/shapes.h"
 #include "game/city_buildings.h"
 #include "game/district.h"
@@ -66,7 +67,7 @@ void District::harbour() {
     for (float x : {99.6f, 108.4f}) fixed("Quay wall", {x, kBed * 0.5f - 0.5f, 159}, {0.8f, -kBed - 1, 10}, M::Concrete, -1, glm::vec3(0.62f));
     const float slope = std::atan2(9.0f, 40.0f), run = std::sqrt(9.0f * 9 + 40 * 40);
     fixed("Slipway", {104, -4.5f - 0.5f * std::cos(slope), 174 - 0.5f * std::sin(slope)}, {8, 1, run}, M::Concrete, -1, glm::vec3(0.70f), glm::angleAxis(slope, glm::vec3(1, 0, 0)));
-    for (float x : {100.0f, 108.0f}) fixed("Slipway", {x, -4.0f, 178}, {0.5f, 10, 24}, M::Concrete, -1, glm::vec3(0.62f));
+    for (float x : {100.0f, 108.0f}) fixed("Slipway", {x, -4.85f, 178}, {0.5f, 10, 24}, M::Concrete, -1, glm::vec3(0.62f));
     // In four pieces, because a tsunami replaces the one in the middle: from the middle of its first squares to that of its last.
     const glm::vec2 lo = land::kBayLo + land::kBaySquare * 0.5f, hi = land::kBayLo + land::kBaySquare * (glm::vec2(land::kBay) - 0.5f);
     sea({lo.x, kQuay - 12}, hi, kSea);
@@ -76,36 +77,24 @@ void District::harbour() {
     sea({hi.x, kQuay - 12}, {1400, 1300}, kSea);
     sea({lo.x, hi.y}, {hi.x, 1300}, kSea);
     pools_.push_back({{kWest, 154}, {kEast, 292}, kSea});
+    d.site("Quay", {220, 0, kQuay}, true);
     for (int i = 0; i < 22; ++i) {                           // bollards and old tyres along the edge
         const float x = 112 + 10.4f * f(i);
-        if (x < kEast - 8) fixed("Bollard", {x, 0.25f, kQuay - 0.6f}, {0.4f, 0.5f, 0.4f}, M::Steel, kPaint, {0.75f, 0.50f, 0.04f});
+        if (x < kEast - 8) stands("Bollard", {x, 0.25f, kQuay - 0.6f}, {0.4f, 0.5f, 0.4f}, M::Steel, kPaint, {0.75f, 0.50f, 0.04f});
     }
-    // The mole with the lighthouse at its end, and the breakwater that closes the harbour.
+    // The mole with the lighthouse at its end, and a breakwater towards the beach.
     fixed("Mole", {337, (0.4f + kBed) * 0.5f, 215}, {10, 0.4f - kBed, 102}, M::Concrete, -1, glm::vec3(0.72f));
     fixed("Mole", {337, 0.1f, 163}, {10, 0.4f, 3}, M::Concrete, -1, glm::vec3(0.72f));
-    fixed("Breakwater", {(kWest + kEast) * 0.5f, -3.6f, 291}, {kEast - kWest, 10.8f, 3}, M::Stone, -1, glm::vec3(0.9f));
-    fixed("Breakwater", {kEast - 1.5f, -3.6f, 278}, {3, 10.8f, 24}, M::Stone, -1, glm::vec3(0.9f));
-    for (auto [a, b] : {std::pair{165.0f, 232.0f}, {256.0f, 291.0f}}) fixed("Breakwater", {kWest + 1.5f, -3.6f, (a + b) * 0.5f}, {3, 10.8f, b - a}, M::Stone, -1, glm::vec3(0.9f));
-    for (int i = 0; i < 40; ++i) {                           // boulders on top of it
-        ObjectDesc o;
-        o.name = "Boulder";
-        o.shape = ShapeKind::Rock;
-        o.size = glm::vec3(2.4f + 0.5f * f(i * 7 % 4));
-        o.mat = M::Stone;
-        o.dynamic = false;
-        const bool west = i >= 28;
-        if (west && i >= 33 && i <= 36) continue;            // the gap for boats
-        o.at = {west ? glm::vec3(kWest + 1.2f, 1.6f, 176 + 9.5f * f(i - 28)) : glm::vec3(102 + 8.7f * f(i), 1.6f, 291), glm::angleAxis(f(i) * 1.3f, glm::normalize(glm::vec3(1, 2, f(i % 3))))};
-        physics_.add(o);
-    }
-    auto wall = [&](glm::vec3 at, glm::vec3 size) { fixed("Harbour wall", at, size, M::Concrete, -1, glm::vec3(0.85f)); };
+    for (auto [a, b] : {std::pair{165.0f, 232.0f}, {256.0f, 291.0f}}) fixed("Breakwater", {kWest + 1.5f, -4.75f, (a + b) * 0.5f}, {3, 8.5f, b - a}, M::Stone, -1, glm::vec3(0.9f));
+    d.site("Breakwater", {kWest + 1.5f, 0, 230}, true);
+    Kit rocks{d, {0, 0, 0}};
+    for (int i = 0; i < 34; ++i) if (const float z = 166 + 3.8f * f(i); z < 231 || z > 257) addBoulder(rocks, {kWest + 1.2f + 0.5f * f(i % 3), 0.1f, z}, 2.4f + 0.5f * f(i * 7 % 4), f(i) * 1.3f, -1, glm::vec3(0.9f));
+    auto wall = [&](glm::vec3 at, glm::vec3 size) { buildRampart(d, "Harbour wall", at, size, {.tint = glm::vec3(0.85f)}); };
     fixed("Quay wall", {kWest + 0.6f, kBed * 0.5f - 0.5f, 141}, {1.2f, -kBed - 1, 46}, M::Concrete, -1, glm::vec3(0.62f));       // above the beach
     wall({kWest, 0.6f, 151}, {0.4f, 1.2f, 26});              // open where the track to the beach begins
     wall({kEast, 0.6f, 137}, {0.4f, 1.2f, 54});
-    // Along the beach the bay goes on. Boats get there through a gap in the breakwater.
+    // Along the beach the bay goes on. Boats get there through a gap in the breakwater, and round its end.
     pools_.push_back({{land::kCoastLo.x, 154}, {kWest, 292}, kSea});
-    fixed("Breakwater", {6, -3.6f, 291}, {180, 10.8f, 3}, M::Stone, -1, glm::vec3(0.9f));
-    fixed("Breakwater", {land::kCoastLo.x + 1, -3.0f, 222}, {3, 12, 138}, M::Stone, -1, glm::vec3(0.9f));
 
     buildWarehouse(d, {126, 0, 122}, "North shed");
     buildWarehouse(d, {126, 0, 145}, "South shed");
@@ -197,22 +186,10 @@ void District::valley() {
         fixed("Bank", {x, -1.35f, -201 + s * 3.0f}, {8, 0.6f, 5.6f}, M::Stone, kDirt, kSoil, glm::angleAxis(-s * 0.47f, glm::vec3(1, 0, 0)));
     sea({kWest, kBrook0}, {kEast, kBrook1}, kBrook);
     pools_.push_back({{kWest, kBrook0}, {kEast, kBrook1}, kBrook});
-    // Hedges beside the valley, and hills on the horizon. In the north its woods go on to Fire Mountain.
-    auto hedge = [&](glm::vec3 at, glm::vec3 size) { fixed("Hedge", at, size, M::Stone, static_cast<int>(Surface::Leaves), {0.09f, 0.17f, 0.05f}); };
+    // Hedges beside the valley. In the north its woods go on to Fire Mountain.
+    auto hedge = [&](glm::vec3 at, glm::vec3 size) { buildRampart(d, "Hedge", at, size, {.mat = M::Wood, .surface = static_cast<int>(Surface::Leaves), .tint = {0.09f, 0.17f, 0.05f}, .fill = 0.05f}); };
     hedge({kEast, 0, -185}, {1.6f, 5.6f, 210});
     for (auto [a, b] : {std::pair{-286.0f, -262.0f}, {-240.0f, -224.0f}, {-190.0f, -172.0f}, {-138.0f, -118.0f}}) hedge({kWest, 0, (a + b) * 0.5f}, {1.4f, 2.6f, b - a});      // gaps lead into the dry hills
-    const struct { float x, z, wide, tall; } hills[] = {{100, -572, 170, 60}, {200, -590, 210, 84}, {310, -575, 190, 66}, {430, -572, 170, 58}, {-40, -576, 180, 58}, {-190, -590, 210, 72}, {-330, -584, 190, 60}, {560, -470, 200, 74}, {600, -384, 220, 62}, {792, -376, 170, 60},
-                                                                  {826, -200, 180, 58}, {842, -96, 200, 78}, {850, 30, 210, 64}, {836, 128, 180, 46}};      // the last four: east of the city
-    for (const auto& h : hills) {
-        DrawItem o;
-        o.mesh = MeshId::Sphere;
-        o.pos = {h.x, -4, h.z};
-        o.size = {h.wide, h.tall, h.wide * 0.62f};
-        o.surface = kWild;
-        o.tint = h.x < 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 2);              // desert in the west, then woods and meadows
-        paint_.push_back(o);
-    }
-
     // The farm.
     buildBarn(d, {116, 0, -102}, "Hay barn");
     buildBarn(d, {116, 0, -120}, "Old barn");
@@ -243,7 +220,7 @@ void District::valley() {
     // Logs behind two stakes: knock those out and they roll.
     for (int r = 0; r < 4; ++r) for (int i = 0; i < 6 - r; ++i) crop("Log", ShapeKind::Cylinder, {190 + 0.62f * (f(i) + 0.5f * f(r)), 0.31f + 0.535f * f(r), -172}, {0.6f, 5, 0.6f}, M::Wood, 1, Surface::Wood, {0.62f, 0.44f, 0.30f}, glm::angleAxis(1.5707963f, glm::vec3(1, 0, 0)));
     d.site("Stakes", {190, 0, -172}, true);
-    for (float x : {189.57f, 193.53f}) for (float z : {-1.6f, 1.6f}) { Destruction& q = d; ObjectDesc o; o.name = "Stake"; o.size = {0.22f, 2.0f, 0.22f}; o.mat = M::Wood; o.at.pos = {x, 0.6f, -172 + z}; q.part(o, true); }
+    for (float x : {189.57f, 193.53f}) for (float z : {-1.6f, 1.6f}) { Destruction& q = d; ObjectDesc o; o.name = "Stake"; o.size = {0.22f, 2.0f, 0.22f}; o.mat = M::Wood; o.at.pos = {x, 0.6f, -172 + z}; q.part(o, true, true); }
 
     // The village beyond the brook.
     buildTimberBridge(d, {166, 0, -201}, 12, kBrookBed);

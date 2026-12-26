@@ -17,6 +17,7 @@ EM_JS(void, js_film_save, (const char* name, float s, const unsigned char* d, in
 EM_JS(void, js_film_open, (double id), { Module.films.open(id); });
 EM_JS(void, js_film_rename, (double id, const char* name), { Module.films.rename(id, UTF8ToString(name)); });
 EM_JS(void, js_film_delete, (double id), { Module.films.remove(id); });
+EM_JS(void, js_keys, (const char* w, const char* l), { Module.keysChanged(UTF8ToString(w), UTF8ToString(l)); });
 EM_JS(void, js_home, (), { Module.home(); });
 EM_JS(void, js_progress, (float p), { Module.progress(p); });
 EM_JS(void, js_fail, (const char* m), { Module.fail(UTF8ToString(m)); });
@@ -53,6 +54,7 @@ void filmSave(const char* name, float s, const std::vector<unsigned char>& d, co
 void filmOpen(double id) { js_film_open(id); }
 void filmRename(double id, const char* name) { js_film_rename(id, name); }
 void filmDelete(double id) { js_film_delete(id); }
+void keysChanged(const std::string& w, const std::string& l) { js_keys(w.c_str(), l.c_str()); }
 void home() { js_home(); }
 void progress(float share) { js_progress(share); }
 void fail(const std::string& m) { js_fail(m.c_str()); }

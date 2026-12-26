@@ -1,4 +1,5 @@
 // The gallery: recordings that were saved, with a name and a picture. They are kept by the browser, see `films` in web/shell.html.
+#include "game/keys.h"
 #include "game/app.h"
 #include "game/film.h"
 #include "game/look.h"
@@ -160,7 +161,7 @@ void App::replayButtons(float full) {
     auto next = [&] { if (cell++ % across) ImGui::SameLine(0, 10); };
     if (!fromHome_) {
         next();
-        if (watch(kLast, icon::kHistory, "Last minute", "What just happened. Y does the same", true, false)) return;
+        if (watch(kLast, icon::kHistory, "Last minute", keys::word("What just happened. {Y} does the same").c_str(), true, false)) return;
         next();
         if (watch(kBest, icon::kTrophy, "Biggest collapse", recorder_.best() ? "Until the rubble lay still" : "Nothing big has fallen yet", recorder_.best() != nullptr, false)) return;
         for (size_t i = 0; i < tapes.size(); ++i) {

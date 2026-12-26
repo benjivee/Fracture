@@ -77,8 +77,30 @@ TEST_CASE("guns break walls") {
     std::printf("  rifle: %d front, %d back marked, %d lost\n", front, back, q.lost("Workshop"));
     CHECK(front + back + q.lost("Workshop") >= 2);
 }
+TEST_CASE("a pipe bomb goes off on the first thing it hits, and not before") {
+    Range r;
+    r.look({5, 1.6f, 30}, kWall + glm::vec3(0, 1.5f, 0));
+    r.shoot(Tool::Pipe, 1, 0.05f);
+    r.run(0.3f);
+    CHECK(r.a.busy() == 1);                                  // on its way
+    CHECK(r.lost("Workshop") == 0);
+    r.run(0.7f);
+    CHECK(r.a.busy() == 0);
+    r.run(2);
+    r.report("Pipe bomb", "Workshop");
+    CHECK(r.lost("Workshop") > 3);
+    // Straight at the ground, and high up into the air.
+    r.look({5, 1.6f, 30}, {5, 0, 32});
+    r.shoot(Tool::Pipe, 1, 0.4f);
+    CHECK(r.a.busy() == 0);
+    r.look({5, 1.6f, 30}, {5, 40, 34});
+    r.shoot(Tool::Pipe, 1, 1.5f);
+    CHECK(r.a.busy() == 1);
+    r.run(6);
+    CHECK(r.a.busy() == 0);
+}
 TEST_CASE("explosives go off when they should") {
-    for (Tool t : {Tool::Grenade, Tool::Rocket, Tool::Bomb}) {
+    for (Tool t : {Tool::Grenade, Tool::Pipe, Tool::Rocket, Tool::Bomb}) {
         Range r;
         r.look(kStand, kWall);
         r.shoot(t, 1, 0.2f);

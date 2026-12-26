@@ -1,3 +1,4 @@
+#include "game/ramparts.h"
 #include "game/kit.h"
 #include "game/shapes.h"
 #include "game/district.h"
@@ -31,6 +32,16 @@ ObjectId District::fixed(const char* name, glm::vec3 at, glm::vec3 size, M m, in
     d.at = {at, rot};
     return physics_.add(d);
 }
+// The same, but it can be broken: it stands in the ground, or on what is there already. Belongs to the site that was named last.
+ObjectId District::stands(const char* name, glm::vec3 at, glm::vec3 size, M m, int surface, glm::vec3 tint, glm::quat rot) {
+    ObjectDesc d = Kit::desc(name, at, size, m);
+    d.surface = surface;
+    d.tint = tint;
+    d.at.rot = rot;
+    if (m == M::Steel && size.x * size.y * size.z > 0.2f) d.fill = 0.15f;
+    Kit k{destruction_, {0, 0, 0}};
+    return at.y - size.y * 0.5f < 0.12f ? k.root(d) : k.add(d);
+}
 ObjectId District::loose(int item, M m, glm::vec3 at, float yaw, float scale) {
     ObjectDesc d = describe(item, m, scale);
     d.at = {at, glm::angleAxis(yaw, glm::vec3(0, 1, 0))};
@@ -52,6 +63,7 @@ void District::build() {
     roads_.clear();
     door_ = {};
     crane_ = {};
+    gantry_ = hook_ = {};
     radar_ = {};
     belt_ = {};
     pools_.clear();
@@ -60,7 +72,8 @@ void District::build() {
     rang_.reset();
     news_.clear();
     destruction_.clear();
-    const YardInfo yard = buildYard(physics_, true);
+    const YardInfo yard = buildYard(physics_, &destruction_);
+    gantry_ = {yard.beam, yard.ball};
     ground();
     streets();
     surroundings();
@@ -150,71 +163,32 @@ void District::streets() {
     for (float z : {-28.0f, -8.0f, 12.0f, 50.0f, 68.0f}) { lamp(31, z, {1, 0, 0}); lamp(41, z + 8, {-1, 0, 0}); }
 }
 
-void District::hall(glm::vec3 at, glm::vec3 size, glm::vec3 tint) {
-    fixed("Works", at + glm::vec3(0, size.y * 0.5f, 0), size, M::Steel, kPainted, tint);
-    fixed("Works", at + glm::vec3(0, size.y + 0.4f, 0), {size.x + 0.8f, 0.8f, size.z + 0.8f}, M::Concrete, -1, glm::vec3(0.6f));
-    const int bands = std::max(2, static_cast<int>(size.y / 6));
-    for (int i = 0; i < bands; ++i) {                        // dark bands of windows on every side
-        DrawItem d;
-        d.pos = at + glm::vec3(0, size.y * (static_cast<float>(i) + 0.75f) / (static_cast<float>(bands) + 0.35f), 0);
-        d.size = {size.x + 0.12f, 1.3f, size.z + 0.12f};
-        d.surface = kSmooth;
-        d.tint = {0.05f, 0.07f, 0.09f};
-        d.roughness = 0.35f;
-        paint_.push_back(d);
-    }
-}
-
 void District::surroundings() {
     // The wall around the district.
     const float x0 = kDistrictLo.x, x1 = kDistrictHi.x, z0 = kDistrictLo.y, z1 = kDistrictHi.y;
-    for (float z : {z0, z1}) for (float x = x0 + 5; x < x1; x += 10) {
-        fixed("District wall", {x, 1.6f, z}, {9.7f, 3.2f, 0.25f}, M::Concrete, -1, glm::vec3(0.9f));
-        fixed("District wall", {x + 5, 1.75f, z}, {0.45f, 3.5f, 0.45f}, M::Concrete, -1, glm::vec3(0.78f));
-    }
-    for (float x : {x0, x1}) for (float z = z0 + 4.75f; z < z1; z += 9.5f) {
-        if (z > 22 && z < 42) continue;                      // the gates to the city and to Red Canyon
-        fixed("District wall", {x, 1.6f, z}, {0.25f, 3.2f, 9.2f}, M::Concrete, -1, glm::vec3(0.9f));
-        fixed("District wall", {x, 1.75f, z + 4.75f}, {0.45f, 3.5f, 0.45f}, M::Concrete, -1, glm::vec3(0.78f));
-    }
-    for (float x : {x0, x1}) for (float z : {23.6f, 40.4f}) fixed("District wall", {x, 1.6f, z}, {0.25f, 3.2f, 4.4f}, M::Concrete, -1, glm::vec3(0.9f));
-    for (float x : {x0, x1}) for (float z : {25.7f, 38.3f}) fixed("Gate post", {x, 2.3f, z}, {0.7f, 4.6f, 0.7f}, M::Concrete, kHazard);
-    // Works beyond the wall. They close the view and cannot be reached or broken.
-    hall({-20, 0, -58}, {44, 13, 22}, {0.52f, 0.56f, 0.58f});
-    hall({32, 0, -64}, {30, 19, 20}, {0.60f, 0.42f, 0.32f});
-    hall({72, 0, -60}, {34, 11, 24}, {0.40f, 0.50f, 0.54f});
-    hall({-12, 0, 100}, {50, 12, 22}, {0.50f, 0.46f, 0.42f});
-    hall({54, 0, 104}, {44, 16, 24}, {0.44f, 0.52f, 0.56f});
-    auto stack = [&](float x, float z, float height, float wide) {
-        ObjectDesc d;
-        d.name = "Works";
-        d.shape = ShapeKind::Cylinder;
-        d.size = {wide, height, wide};
-        d.mat = M::Concrete;
-        d.dynamic = false;
-        for (int i = 0; i < 4; ++i) {
-            d.size.y = i ? 2.0f : height;
-            d.at.pos = {x, i ? height - 1.0f - 4.0f * static_cast<float>(i - 1) : height * 0.5f, z};
-            if (i) { d.size.x = d.size.z = wide + 0.06f; d.tint = {0.75f, 0.12f, 0.06f}; d.surface = kSmooth; }
-            physics_.add(d);
-        }
-    };
-    stack(8, -62, 46, 4.0f);
-    stack(16, -60, 38, 3.4f);
+    const Rampart wall{.tint = glm::vec3(0.9f), .post = 0.45f};
+    for (float z : {z0, z1}) buildRampart(destruction_, "District wall", {(x0 + x1) * 0.5f, 1.6f, z}, {x1 - x0, 3.2f, 0.25f}, wall);
+    for (float x : {x0, x1}) for (auto [a, b] : {std::pair{z0, 25.3f}, {38.7f, z1}}) buildRampart(destruction_, "District wall", {x, 1.6f, (a + b) * 0.5f}, {0.25f, 3.2f, b - a}, wall);      // between them the gates to the city and to Red Canyon
+    destruction_.site("Gates", {x1, 0, 32}, true);
+    Kit posts{destruction_, {0, 0, 0}};
+    for (float x : {x0, x1}) for (float z : {25.7f, 38.3f}) { ObjectDesc o = Kit::desc("Gate post", {x, 2.3f, z}, {0.7f, 4.6f, 0.7f}, M::Concrete); o.surface = kHazard; posts.root(o); }
+    // The works beyond the wall: big halls and two chimneys.
+    works();
 }
 
 ObjectId District::control(glm::vec3 at) {
-    fixed("Control post", at + glm::vec3(0, 0.55f, 0), {0.12f, 1.1f, 0.12f}, M::Steel, kSmooth, {0.10f, 0.11f, 0.12f});
-    fixed("Control post", at + glm::vec3(0, 1.22f, 0), {0.36f, 0.36f, 0.20f}, M::Steel, kHazard);
-    return fixed("Button", at + glm::vec3(0, 1.22f, -0.12f), {0.19f, 0.19f, 0.10f}, M::Plastic, kSmooth, {0.05f, 0.55f, 0.10f});
+    stands("Control post", at + glm::vec3(0, 0.52f, 0), {0.12f, 1.04f, 0.12f}, M::Steel, kSmooth, {0.10f, 0.11f, 0.12f});
+    stands("Control post", at + glm::vec3(0, 1.22f, 0), {0.36f, 0.36f, 0.20f}, M::Steel, kHazard);
+    return stands("Button", at + glm::vec3(0, 1.22f, -0.15f), {0.19f, 0.19f, 0.10f}, M::Plastic, kSmooth, {0.05f, 0.55f, 0.10f});
 }
 
 void District::machines() {
+    destruction_.site("Wrecking crane", kCrane, true);
     // Wrecking crane: a trolley drags a steel ball along a beam, through whatever stands below.
     const float reach = 12;
-    for (float x : {-reach - 1, reach + 1}) for (float z : {-3.5f, 3.5f}) fixed("Crane", kCrane + glm::vec3(x, kCraneTop * 0.5f, z), {0.45f, kCraneTop, 0.45f}, M::Steel, kSmooth, kYellow);
-    for (float x : {-reach - 1, reach + 1}) fixed("Crane", kCrane + glm::vec3(x, kCraneTop + 0.25f, 0), {0.45f, 0.5f, 7.5f}, M::Steel, kSmooth, kYellow);
-    fixed("Crane", kCrane + glm::vec3(0, kCraneTop + 0.75f, 0), {2 * reach + 2.6f, 0.5f, 0.6f}, M::Steel, kHazard);
+    for (float x : {-reach - 1, reach + 1}) for (float z : {-3.5f, 3.5f}) stands("Crane", kCrane + glm::vec3(x, kCraneTop * 0.5f, z), {0.45f, kCraneTop, 0.45f}, M::Steel, kSmooth, kYellow);
+    for (float x : {-reach - 1, reach + 1}) stands("Crane", kCrane + glm::vec3(x, kCraneTop + 0.25f, 0), {0.45f, 0.5f, 7.5f}, M::Steel, kSmooth, kYellow);
+    crane_.beam = stands("Crane", kCrane + glm::vec3(0, kCraneTop + 0.75f, 0), {2 * reach + 2.6f, 0.5f, 0.6f}, M::Steel, kHazard);
     crane_.lo = kCrane.x - reach + 1;
     crane_.hi = kCrane.x + reach - 1;
     crane_.x = crane_.lo;
@@ -229,24 +203,26 @@ void District::machines() {
     b.at.pos = {crane_.x, 1.85f, kCrane.z};
     crane_.ball = physics_.add(b);
     physics_.tie(crane_.ball, {crane_.x, kCraneTop + 0.15f, kCrane.z}, kCraneTop + 0.15f - 2.5f);
+    hook_ = {crane_.beam, crane_.ball};
     crane_.button = control({57, 0, 47.4f});
 
     // Conveyor beside the factory. It drops what it carries into a skip.
     const glm::vec3 at(76, 0, 4);
+    destruction_.site("Conveyor", at, true);
     for (int i = 0; i < 4; ++i) {
         const float z = at.z + 6 - 3 * static_cast<float>(i);
-        belt_.belts.push_back(fixed("Conveyor", {at.x, 1.0f, z}, {1.2f, 0.14f, 3.0f}, M::Rubber));
+        for (float s : {-1.0f, 1.0f}) stands("Conveyor", {at.x + s * 0.54f, 0.465f, z}, {0.10f, 0.93f, 0.10f}, M::Steel, kSmooth, {0.2f, 0.22f, 0.24f});
+        belt_.belts.push_back(stands("Conveyor", {at.x, 1.0f, z}, {1.2f, 0.14f, 3.0f}, M::Rubber));
         for (float s : {-1.0f, 1.0f}) {
-            fixed("Conveyor", {at.x + s * 0.68f, 1.04f, z}, {0.10f, 0.34f, 3.0f}, M::Steel, kSmooth, kYellow);
-            fixed("Conveyor", {at.x + s * 0.60f, 0.46f, z}, {0.10f, 0.92f, 0.10f}, M::Steel, kSmooth, {0.2f, 0.22f, 0.24f});
+            stands("Conveyor", {at.x + s * 0.65f, 1.11f, z}, {0.10f, 0.34f, 3.0f}, M::Steel, kSmooth, kYellow);
         }
     }
     belt_.button = control({at.x - 1.7f, 0, at.z + 4});
     const glm::vec3 skip = at + glm::vec3(0, 0, -7.1f), green(0.10f, 0.26f, 0.16f);
-    fixed("Skip", skip + glm::vec3(0, 0.08f, 0), {3.2f, 0.12f, 3.0f}, M::Steel, kPainted, green);
-    fixed("Skip", skip + glm::vec3(0, 0.45f, 1.5f), {3.2f, 0.8f, 0.10f}, M::Steel, kPainted, green);
-    fixed("Skip", skip + glm::vec3(0, 0.75f, -1.5f), {3.2f, 1.4f, 0.10f}, M::Steel, kPainted, green);
-    for (float s : {-1.0f, 1.0f}) fixed("Skip", skip + glm::vec3(s * 1.6f, 0.60f, 0), {0.10f, 1.1f, 3.1f}, M::Steel, kPainted, green);
+    stands("Skip", skip + glm::vec3(0, 0.08f, 0), {3.2f, 0.12f, 3.0f}, M::Steel, kPainted, green);
+    stands("Skip", skip + glm::vec3(0, 0.45f, 1.5f), {3.2f, 0.8f, 0.10f}, M::Steel, kPainted, green);
+    stands("Skip", skip + glm::vec3(0, 0.75f, -1.5f), {3.2f, 1.4f, 0.10f}, M::Steel, kPainted, green);
+    for (float s : {-1.0f, 1.0f}) stands("Skip", skip + glm::vec3(s * 1.6f, 0.60f, 0), {0.10f, 1.1f, 3.1f}, M::Steel, kPainted, green);
     const M load[] = {M::Wood, M::Glass, M::Wood, M::Brick, M::Plastic, M::Wood};
     for (int i = 0; i < 6; ++i) loose(i % 3 == 1 ? Block : Crate, load[i], {at.x, 1.075f + (i % 3 == 1 ? 0.30f : 0.405f), at.z + 6.6f - 1.6f * static_cast<float>(i)}, 0.1f * static_cast<float>(i % 3));
 }
@@ -328,7 +304,8 @@ void District::goods() {
         d.at = {{82.0f + 0.705f * (static_cast<float>(i) + 0.5f * static_cast<float>(r)), 0.352f + 0.611f * static_cast<float>(r), 46}, glm::angleAxis(1.5707963f, glm::vec3(1, 0, 0))};
         physics_.add(d);
     }
-    for (float x : {81.5f, 84.65f}) fixed("Stop", {x - 0.05f, 0.2f, 46}, {0.12f, 0.4f, 2.4f}, M::Steel, kHazard);
+    destruction_.site("Pipes", {83, 0, 46}, true);
+    for (float x : {81.5f, 84.65f}) stands("Stop", {x - 0.05f, 0.2f, 46}, {0.12f, 0.4f, 2.4f}, M::Steel, kHazard);
     for (int r = 0; r < 3; ++r) for (int i = 0; i < 4; ++i) loose(Beam, M::Steel, {46.0f + 0.32f * static_cast<float>(i), 0.102f + 0.203f * static_cast<float>(r), -30});
     for (int i = 0; i < 7; ++i) loose(Plank, M::Wood, {-3.4f, 0.026f + 0.0505f * static_cast<float>(i), 42.6f}, 1.45f);
     for (int i = 0; i < 4; ++i) loose(Rock, M::Stone, {72.0f + 2.1f * static_cast<float>(i % 2), 0.45f, -24.0f + 2.4f * static_cast<float>(i / 2)}, static_cast<float>(i), 1.5f);
@@ -378,15 +355,15 @@ const char* District::hint(ObjectId id) const {
         if (s.size() < 2) return "The lift goes nowhere any more";
         const int to = nextStop(id, s);
         const std::string_view name = physics_.objects()[id].desc.name;
-        if (name == "Lift up") return physics_.objects()[s.back()].curr.pos.y < physics_.objects()[id].curr.pos.y + 0.5f ? "This is the top" : "E  one floor up";
-        if (name == "Lift down") return physics_.objects()[s.front()].curr.pos.y > physics_.objects()[id].curr.pos.y - 0.5f ? "This is the ground floor" : "E  one floor down";
-        return to == 0 ? "E  lift down to the ground" : to == static_cast<int>(s.size()) - 1 ? "E  lift up to the top" : "E  lift up";
+        if (name == "Lift up") return physics_.objects()[s.back()].curr.pos.y < physics_.objects()[id].curr.pos.y + 0.5f ? "This is the top" : "{E}  one floor up";
+        if (name == "Lift down") return physics_.objects()[s.front()].curr.pos.y > physics_.objects()[id].curr.pos.y - 0.5f ? "This is the ground floor" : "{E}  one floor down";
+        return to == 0 ? "{E}  lift down to the ground" : to == static_cast<int>(s.size()) - 1 ? "{E}  lift up to the top" : "{E}  lift up";
     }
     if (id == kNoObject) return nullptr;
-    if (id == door_.panel || id == door_.button) return physics_.objects()[door_.panel].desc.dynamic ? nullptr : door_.want ? "E  close the door" : "E  open the door";
-    if (id == crane_.button) return "E  run the crane";
-    if (id == ring_) return destruction_.isStanding(bell_) ? "E  ring the church bell" : nullptr;
-    if (id == belt_.button) return belt_.on ? "E  stop the belt" : "E  start the belt";
+    if (id == door_.panel || id == door_.button) return physics_.objects()[door_.panel].desc.dynamic ? nullptr : door_.want ? "{E}  close the door" : "{E}  open the door";
+    if (id == crane_.button) return destruction_.isStanding(id) && physics_.get(crane_.trolley) ? "{E}  run the crane" : nullptr;
+    if (id == ring_) return destruction_.isStanding(bell_) ? "{E}  ring the church bell" : nullptr;
+    if (id == belt_.button) return !destruction_.isStanding(id) ? nullptr : belt_.on ? "{E}  stop the belt" : "{E}  start the belt";
     return nullptr;
 }
 
@@ -416,6 +393,11 @@ void District::step() {
             physics_.move(door_.panel, door_.shut + door_.slide * door_.open);
         }
     }
+    // Without its beam nothing holds a ball any more.
+    for (Hanging* h : {&gantry_, &hook_}) if (h->beam != kNoObject && !destruction_.isStanding(h->beam)) { physics_.untie(h->ball); h->beam = kNoObject; }
+    if (crane_.trolley != kNoObject && hook_.beam == kNoObject) { physics_.loosen(crane_.trolley); crane_.trolley = kNoObject; }
+    std::erase_if(belt_.belts, [&](ObjectId b) { const bool gone = !destruction_.isStanding(b); if (gone && physics_.get(b)) physics_.setBelt(b, glm::vec3(0)); return gone; });
+    if (crane_.trolley == kNoObject) return;
     // The trolley speeds up and brakes, so the ball swings like it would on a real crane.
     const float goal = crane_.right ? crane_.hi : crane_.lo, left = goal - crane_.x;
     const float want = std::clamp(left * 2.0f, -7.0f, 7.0f);

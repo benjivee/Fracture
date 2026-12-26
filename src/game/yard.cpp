@@ -1,10 +1,12 @@
 #include "game/yard.h"
+#include "game/kit.h"
 #include "tools/spawner.h"
 
 namespace fr {
 namespace {
 struct Builder {
     Physics& p;
+    Destruction* breaks = nullptr;
 
     ObjectId fixed(glm::vec3 at, glm::vec3 size, MaterialId m, int surface = -1, glm::vec3 tint = glm::vec3(1),
                    glm::quat rot = {1, 0, 0, 0}) {
@@ -16,8 +18,13 @@ struct Builder {
         d.tint = tint;
         d.dynamic = false;
         d.at = {at, rot};
-        return p.add(d);
+        if (!breaks || at.y < 0) return p.add(d);            // the ground
+        d.dynamic = true;
+        if (m == MaterialId::Steel) d.fill = size.x * size.z > 60 ? 0.04f : size.x * size.y * size.z > 5 ? 0.06f : 0.3f;
+        Kit k{*breaks, {0, 0, 0}};
+        return at.y - size.y * 0.5f < 0.12f || rot.w < 0.999f ? k.root(d) : k.add(d);
     }
+    void site(const char* name, glm::vec3 at) { if (breaks) breaks->site(name, at, true); }
     ObjectId prop(int item, MaterialId m, glm::vec3 at, float yaw = 0, float scale = 1, glm::vec3 tint = glm::vec3(-1)) {
         ObjectDesc d = describe(item, m, scale);
         if (tint.x >= 0) d.tint = tint;
@@ -31,9 +38,11 @@ constexpr int kPainted = static_cast<int>(Surface::PaintedMetal), kHazard = stat
 constexpr int kSmooth = static_cast<int>(Surface::PaintedSmooth);
 } // namespace
 
-YardInfo buildYard(Physics& p, bool inDistrict) {
+YardInfo buildYard(Physics& p, Destruction* d) {
+    const bool inDistrict = d != nullptr;
     p.clear();
-    Builder b{p};
+    Builder b{p, d};
+    YardInfo info;
     using M = MaterialId;
 
     // Ground: compacted dirt with an asphalt pad in the middle.
@@ -45,12 +54,14 @@ YardInfo buildYard(Physics& p, bool inDistrict) {
     for (float side : {-1.0f, 1.0f}) {
         for (int i = 0; i < 13; ++i) {
             const float t = (static_cast<float>(i) - 6.0f) * 4.0f;
+            if (i % 5 == 0) b.site("Yard wall", {t, 0, side * 24.0f});
             const bool gate = inDistrict && side > 0 && (i == 9 || i == 10);
             if (!gate) b.fixed({t, 1.4f, side * 24.0f}, {3.92f, 2.8f, 0.22f}, M::Concrete);
             if (!gate || i == 10) b.fixed({t + 2.0f, 1.5f, side * 24.0f}, {0.36f, 3.0f, 0.40f}, M::Concrete, -1, glm::vec3(0.82f));
         }
         for (int i = 0; i < 11; ++i) {
             const float t = (static_cast<float>(i) - 5.0f) * 4.0f;
+            if (i % 4 == 0) b.site("Yard wall", {side * 28.0f, 0, t});
             const bool gate = inDistrict && side > 0 && (i == 5 || i == 6);
             if (!gate) b.fixed({side * 28.0f, 1.4f, t}, {0.22f, 2.8f, 3.92f}, M::Concrete);
             if (!gate || i == 6) b.fixed({side * 28.0f, 1.5f, t + 2.0f}, {0.40f, 3.0f, 0.36f}, M::Concrete, -1, glm::vec3(0.82f));
@@ -58,6 +69,7 @@ YardInfo buildYard(Physics& p, bool inDistrict) {
     }
 
     // Loading dock: raised slab, ramp, stairs and a steel canopy.
+    b.site("Loading dock", {-15, 0, -14});
     b.fixed({-15, 0.6f, -14}, {14, 1.2f, 10}, M::Concrete);
     b.fixed({-15, 1.08f, -8.96f}, {14, 0.24f, 0.10f}, M::Steel, kHazard);
     b.fixed({-5.05f, 0.33f, -14}, {6.2f, 0.25f, 4}, M::Concrete, -1, glm::vec3(0.9f),
@@ -72,12 +84,14 @@ YardInfo buildYard(Physics& p, bool inDistrict) {
     b.fixed({-15, 5.1f, -14}, {14, 0.12f, 9.6f}, M::Steel, kPainted, {0.55f, 0.58f, 0.60f});
 
     // Shipping containers.
+    b.site("Containers", {18, 0, -14});
     b.fixed({18, 1.3f, -16}, {12.2f, 2.6f, 2.44f}, M::Steel, kPainted, {0.10f, 0.28f, 0.45f});
     b.fixed({19, 1.3f, -12.5f}, {12.2f, 2.6f, 2.44f}, M::Steel, kPainted, {0.62f, 0.18f, 0.08f});
     b.fixed({17.6f, 3.9f, -15.2f}, {12.2f, 2.6f, 2.44f}, M::Steel, kPainted, {0.72f, 0.50f, 0.10f},
             glm::angleAxis(0.05f, glm::vec3(0, 1, 0)));
 
     // Material samples: one block and one ball of each material on plinths.
+    b.site("Samples", {0, 0, -4});
     for (int i = 0; i < kMaterialCount; ++i) {
         const float x = -8.75f + 2.5f * static_cast<float>(i);
         const M m = static_cast<M>(i);
@@ -114,8 +128,9 @@ YardInfo buildYard(Physics& p, bool inDistrict) {
     b.prop(Rock, M::Stone, {19.0f, 0.3f, 2.0f}, 2.6f, 0.7f);
 
     // Gantry with a hanging steel ball, about 800 kg.
+    b.site("Gantry", {4, 0, 13.5f});
     for (float x : {1.0f, 7.0f}) b.fixed({x, 2.9f, 13.5f}, {0.3f, 5.8f, 0.3f}, M::Steel, kSmooth, {0.75f, 0.52f, 0.06f});
-    b.fixed({4, 5.95f, 13.5f}, {6.9f, 0.34f, 0.34f}, M::Steel, kSmooth, {0.75f, 0.52f, 0.06f});
+    info.beam = b.fixed({4, 5.95f, 13.5f}, {6.9f, 0.34f, 0.34f}, M::Steel, kSmooth, {0.75f, 0.52f, 0.06f});
     ObjectDesc ball;
     ball.name = "Wrecking ball";
     ball.shape = ShapeKind::Sphere;
@@ -123,11 +138,12 @@ YardInfo buildYard(Physics& p, bool inDistrict) {
     ball.mat = M::Steel;
     ball.tint = glm::vec3(0.35f);
     ball.at.pos = {4, 1.3f, 13.5f};
-    p.tie(p.add(ball), {4, 5.78f, 13.5f}, 5.78f - 1.59f);
+    info.ball = p.add(ball);
+    p.tie(info.ball, {4, 5.78f, 13.5f}, 5.78f - 1.59f);
 
     // Everything starts at rest and wakes when touched.
     p.settle();
     p.system().OptimizeBroadPhase();
-    return {};
+    return info;
 }
 } // namespace fr

@@ -1,5 +1,6 @@
 // Red Canyon at the west end of the main street, a town below a dam, and the open country around it. The hills themselves are made in
 // physics/land.cpp, the water that moves on them in slides.cpp.
+#include "game/ramparts.h"
 #include "game/shapes.h"
 #include "game/city_buildings.h"
 #include "game/district.h"
@@ -40,7 +41,7 @@ void District::hills(int which, int surface, int rock, glm::vec3 tint) {
         d.pos = all[i].pos;
         d.size = all[i].size;
         d.surface = all[i].rock ? rock : surface;
-        d.tint = all[i].rock ? glm::vec3(which == land::Canyon || which == land::Mesa || which == land::Rocks ? 1.0f : which == land::Coast ? 0.80f : 0.62f) : tint;
+        d.tint = all[i].rock ? glm::vec3(which == land::Canyon || which == land::Mesa || which >= land::Rocks ? 1.0f : which == land::Coast ? 0.80f : 0.62f) : tint;
         paint_.push_back(d);
     }
 }
@@ -68,24 +69,8 @@ void District::desert() {
     street({-300, 28}, {-212, 36}, {0.86f, 0.74f, 0.62f});
     street({-154, -58}, {-146, 28}, {0.90f, 0.76f, 0.62f});
     street({-154, 36}, {-146, 124}, {0.90f, 0.76f, 0.62f});
-    // The wall towards the sea. The river leaves through its mouth, and floods through the arches too. Bars keep everybody else in.
-    {
-        std::vector<glm::vec3> holes{{land::kRiver, land::kMouthHalf, 3.4f}};                     // x, half its width, how high it is open
-        for (float a : land::kArches) holes.push_back({a, land::kArchHalf, 2.6f});
-        std::sort(holes.begin(), holes.end(), [](auto& a, auto& b) { return a.x < b.x; });
-        const float z = land::kWallZ, top = 6;
-        float from = land::kCanyonLo.x;
-        auto solid = [&](float a, float b, float low) { fixed("Canyon wall", {(a + b) * 0.5f, (low + top) * 0.5f, z}, {b - a, top - low, 1.2f}, M::Stone, kStrata, kWhite); };
-        for (const glm::vec3& h : holes) {
-            solid(from, h.x - h.y, -3);
-            solid(h.x - h.y, h.x + h.y, h.z);
-            const int n = static_cast<int>(h.y * 2 / 0.75f + 0.5f);
-            for (int i = 1; i < n; ++i) fixed("River bars", {h.x - h.y + h.y * 2 * f(i) / f(n), (h.z - 3) * 0.5f, z}, {0.09f, h.z + 3, 0.09f}, M::Steel, kPaint, glm::vec3(0.16f, 0.14f, 0.13f));
-            from = h.x + h.y;
-        }
-        solid(from, land::kCanyonHi.x, -3);
-        fixed("Seabed", {land::kRiver, -3.1f, z + 20}, {240, 1, 40}, M::Stone, kDirt, {0.55f, 0.52f, 0.42f});       // the shore outside
-    }
+    // The river leaves through a gap in the rocks. Beyond it lie a beach and the open sea.
+    hills(land::Shore, kWild, kStrata, glm::vec3(0));
     // The river, which is never quite dry. App::layWater() draws it.
     pools_.push_back({{land::kRiver - 13, land::kDam + 16}, {land::kRiver + 13, 150}, -1.2f});
 
@@ -148,6 +133,16 @@ void District::desert() {
 void District::country() {
     Destruction& d = destruction_;
     for (int k : {land::Steppe, land::Coast}) hills(k, kWild, k == land::Steppe ? kStrata : static_cast<int>(Surface::Stone), glm::vec3(0));
+    // And the country outside the map, which looks as if it went on for ever.
+    for (int k : {land::West, land::North, land::Corner, land::East}) hills(k, kWild, kStrata, glm::vec3(0));
+    constexpr float kSea = -1.6f;                            // as in regions.cpp
+    const glm::vec2 lo = kLo - land::kBeyond, hi = kHi + land::kBeyond;
+    fixed("Seabed", {(lo.x + hi.x) * 0.5f, -9.5f, 392}, {hi.x - lo.x, 1, 200}, M::Stone, kDirt, {0.55f, 0.52f, 0.42f});
+    pools_.push_back({{lo.x, 150}, {land::kShoreHi.x, 292}, kSea});
+    fixed("Seabed", {(342 + kHi.x) * 0.5f, -9.5f, 223}, {kHi.x - 342, 1, 138}, M::Stone, kDirt, {0.55f, 0.52f, 0.42f});        // below the quay of East City
+    pools_.push_back({{342, 154}, {kHi.x, 292}, kSea});
+    pools_.push_back({{kHi.x, 134}, {hi.x, 292}, kSea});
+    pools_.push_back({{lo.x, 292}, {hi.x, 492}, kSea});
 
     uint32_t seed = 77;
     auto random = [&](float a, float b) { seed = seed * 1664525u + 1013904223u; return a + (b - a) * static_cast<float>(seed >> 8) / 16777216.0f; };
@@ -162,19 +157,22 @@ void District::country() {
         return true;
     };
     auto rock = [&](glm::vec2 p, float size, glm::vec3 tint) {
+        const glm::vec3 at(p.x, up(p.x, p.y) + size * 0.42f, p.y);
+        if (up(p.x, p.y) != 0) { Kit k{d, {0, 0, 0}}; addBoulder(k, at, size, random(0, 6), -1, tint); return; }         // on a slope it would roll away
         ObjectDesc o;
         o.name = "Boulder";
         o.shape = ShapeKind::Rock;
         o.size = glm::vec3(size);
         o.mat = M::Stone;
         o.tint = tint;
-        o.at = {{p.x, up(p.x, p.y) + size * 0.42f, p.y}, glm::angleAxis(random(0, 6), glm::vec3(0, 1, 0))};
-        o.dynamic = up(p.x, p.y) == 0;                       // on a slope they would roll away
+        o.at = {at, glm::angleAxis(random(0, 6), glm::vec3(0, 1, 0))};
         physics_.add(o);
     };
     struct Patch { glm::vec2 lo, hi; int tries; const char* name; };
     const Patch patches[] = {{{-140, -92}, {94, 20}, 150, "Dry country"}, {{-82, -272}, {94, -90}, 230, "Dry hills"}, {{-136, 44}, {94, 142}, 150, "Dunes"},
-                             {{98, -88}, {450, -76}, 60, "Edge of the city"}, {{-20, -400}, {33, -315}, 30, "Edge of the base"}};
+                             {{98, -88}, {450, -76}, 60, "Edge of the city"}, {{-20, -400}, {33, -315}, 30, "Edge of the base"},
+                             {{-404, -480}, {-326, 140}, 70, "Desert in the west"}, {{-320, -590}, {60, -503}, 70, "Desert in the north"}, {{60, -610}, {470, -503}, 150, "Woods in the north"},
+                             {{484, -410}, {730, -294}, 130, "Woods behind the airport"}, {{739, -286}, {850, 130}, 170, "Hills in the east"}};
     int n = 0;
     for (const Patch& a : patches) for (int i = 0; i < a.tries; ++i) {
         const glm::vec2 p(random(a.lo.x, a.hi.x), random(a.lo.y, a.hi.y));
@@ -185,8 +183,8 @@ void District::country() {
         const glm::vec3 at(p.x, up(p.x, p.y) - 0.06f, p.y);
         const float r = random(0, 1), size = random(0.7f, 1.35f);
         ++n;
-        if (p.x > 342) {
-            if (r < 0.35f) addPine(d, at, size * 1.35f);
+        if (p.x > 342 || p.y < -500 && c.sand < 0.3f) {
+            if (r < (p.y < -290 || p.x > kHi.x ? 0.72f : 0.35f)) addPine(d, at, size * 1.35f);
             else if (r < 0.80f) addBush(d, at, size, {0.12f, 0.19f, 0.06f});
             else rock(p, size, glm::vec3(0.8f));
         } else if (p.y > 118) {

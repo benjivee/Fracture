@@ -1,4 +1,5 @@
 // The map of the whole world, on M: what stands and what has fallen, where you are, and the way to travel.
+#include "game/keys.h"
 #include "game/app.h"
 #include "game/look.h"
 #include <cstdio>
@@ -395,7 +396,7 @@ void App::drawWorldMap() {
         swatch(IM_COL32(255, 178, 64, 255), "Damaged building");
         swatch(IM_COL32(255, 78, 52, 255), "Mostly gone");
         ImGui::Dummy({0, 6});
-        ImGui::TextColored(kQuiet, "Scroll to zoom, drag to move. By keyboard:\narrows choose, Enter goes, M closes.");
+        ImGui::TextColored(kQuiet, "%s", keys::word("Scroll to zoom, drag to move. By keyboard:\narrows choose, Enter goes, {M} closes.").c_str());
         ImGui::PopFont();
     }
     ImGui::PopTextWrapPos();

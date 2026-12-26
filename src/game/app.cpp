@@ -1,3 +1,4 @@
+#include "game/keys.h"
 #include "physics/land.h"
 #include "game/meadow.h"
 #include "game/app.h"
@@ -87,6 +88,8 @@ void App::load() {
         else if (key == "weather_changes") user_.weatherChanges = v > 0;
         else if (key == "invert_y") user_.invertY = v > 0;
     }
+    keys::load(web::load("fracture-keys"));
+    web::keysChanged(keys::walking(), keys::labels());
 }
 void App::save() const {
     std::ostringstream f;
@@ -132,7 +135,7 @@ void App::setMenu(bool open) {
     releaseKeys();
     web::captureMouse(!open);
 }
-void App::say(std::string text) { message_ = std::move(text); messageTime_ = 2.6f; }
+void App::say(std::string text) { message_ = keys::word(text); messageTime_ = 2.6f; }
 
 void App::reset() {
     grabber_->forget();
@@ -204,14 +207,16 @@ Grabber::Aim App::aim(float alpha) const {
 
 void App::releaseKeys() { down_.clear(); tapped_.clear(); }
 
-void App::onKey(const std::string& k, bool down) {
-    if (menu_ && board_ != Board::None && down) boardKey(k);
-    if (menu_ && map_ && down) mapKey(k);
+void App::onKey(const std::string& pressed, bool down) {
+    if (menu_ && down && chooseKey(pressed)) return;
+    const std::string k = keys::usual(pressed);                           // see game/keys.h
+    if (menu_ && down) { if (board_ != Board::None) boardKey(pressed); if (map_) mapKey(pressed); }
     if ((menu_ && board_ == Board::None && !map_) || !down) {                                                 // the menu works from the keyboard too
         const std::pair<const char*, ImGuiKey> nav[] = {{"ArrowUp", ImGuiKey_UpArrow}, {"ArrowDown", ImGuiKey_DownArrow}, {"ArrowLeft", ImGuiKey_LeftArrow},
                                                         {"ArrowRight", ImGuiKey_RightArrow}, {"Enter", ImGuiKey_Enter}, {"Space", ImGuiKey_Space}};
-        for (auto& [name, key] : nav) if (k == name) ImGui::GetIO().AddKeyEvent(key, down);
+        for (auto& [name, key] : nav) if (pressed == name) ImGui::GetIO().AddKeyEvent(key, down);
     }
+    if (k.empty()) return;                                                // a key that was given up for another one
     const bool ctrl = k.starts_with("Control");
     if (!down) {
         if (ctrl && down_.count(k) && ImGui::GetTime() - duckedAt_ > 0.35) ducked_ = false;           // it was held, so letting go stands up
@@ -276,7 +281,7 @@ Input App::readInput(float dt) {
     const float before = resetTime_;
     resetTime_ = down_.count("KeyG") && !show_ ? resetTime_ + dt : 0;
     in.reset = before < kResetHold && resetTime_ >= kResetHold;
-    if (resetTime_ > 0 && resetTime_ < kResetHold) say(work_.active() ? "Keep holding G to start the challenge again" : "Keep holding G to rebuild everything");
+    if (resetTime_ > 0 && resetTime_ < kResetHold) say(work_.active() ? "Keep holding {G} to start the challenge again" : "Keep holding {G} to rebuild everything");
     // Arrow keys look around, for playing without a mouse. They speed up while held.
     const glm::vec2 turn(held("ArrowLeft") - held("ArrowRight"), (held("ArrowUp") - held("ArrowDown")) * 0.75f);
     turnTime_ = turn == glm::vec2(0) ? 0 : turnTime_ + dt;
@@ -309,7 +314,7 @@ bool App::takeSet(int set) {
 
 // F or a click, with nothing in the hands.
 void App::useTool(const Grabber::Aim& now) {
-    if (!work_.allows(tool_)) { say("Not in this challenge. Q shows what you can use"); return; }
+    if (!work_.allows(tool_)) { say("Not in this challenge. {Q} shows what you can use"); return; }
     acted_ = tool_ != Tool::Hands && tool_ != Tool::Scanner;
     switch (tool_) {
     case Tool::Hands: grabber_->grab(now, player_->yaw()); break;
@@ -320,7 +325,7 @@ void App::useTool(const Grabber::Aim& now) {
         breaker_->press(tool_, now);
         acted_ = breaker_->placed() > 0;
         if (work_.active() && breaker_->placed() >= work_.charges() && breaker_->charges().empty()) say("No charges left");
-        else say(std::to_string(breaker_->charges().size()) + (work_.active() ? " placed, " + std::to_string(work_.charges() - breaker_->placed()) + " left.  R  sets them off" : " of " + std::to_string(Breaker::kMaxCharges) + " charges placed.  R  sets them off"));
+        else say(std::to_string(breaker_->charges().size()) + (work_.active() ? " placed, " + std::to_string(work_.charges() - breaker_->placed()) + " left.  {R}  sets them off" : " of " + std::to_string(Breaker::kMaxCharges) + " charges placed.  {R}  sets them off"));
         break;
     case Tool::Build: {
         const auto g = builder_->ghost(now, static_cast<MaterialId>(mat_), player_->feet(1));
@@ -397,7 +402,7 @@ void App::frame(float dt, const Input& in) {
         say(n ? std::to_string(n) + (n == 1 ? " booster burning" : " boosters burning") : "No booster is waiting. Click to stick one on");
     }
     const bool fire = in.detonate || (fuse && (tool_ == Tool::Charges || !breaker_->charges().empty()));
-    if (fire && breaker_->detonate() == 0) say("No charges placed. Take the charges with Q, then click to place one");
+    if (fire && breaker_->detonate() == 0) say("No charges placed. Take the charges with {Q}, then click to place one");
     if (in.grab && !riding) {
         const auto near = pick(*physics_, now, 3.4f);
         if (holding) grabber_->release();
@@ -426,6 +431,7 @@ void App::frame(float dt, const Input& in) {
     while (live > 0 && bank_ >= Physics::kStep && steps < 3) {
         player_->water = water_->level(player_->feet(1));
         if (!garage_->driven()) player_->step(in.move);
+        if (messageTime_ <= 0 && glm::length(land::homeward({player_->feet(1).x, player_->feet(1).z})) > 0.35f) say("Nothing but open country out here. {M} takes you anywhere");
         garage_->step();
         garage_->input.swing = false;
         grabber_->step(aim(1), player_->yaw());
@@ -476,12 +482,12 @@ void App::frame(float dt, const Input& in) {
         heardBlasts_.push_back(b);
         const bool room = !digging_->full();
         if (slides_->rockAt({b.at.x, b.at.z}) < 0.3f) digging_->blast(b.at, b.kg * b.dig);      // fresh rock is too hard for craters
-        if (room && digging_->full()) say("The ground is full of craters. Hold G to get new ground");
+        if (room && digging_->full()) say("The ground is full of craters. Hold {G} to get new ground");
         shake_ = std::min(1.0f, shake_ + 1.6f * std::cbrt(b.kg) / (4 + glm::distance(b.at, player_->eye(1))));
     }
     shake_ = std::max(0.0f, shake_ - live * 1.8f);
-    if (recorder_.takeNews() && !work_.active()) { freshBest_ = clock_ + 20; if (!recorder_.taping()) say("Press Y to watch all of that again"); }
-    if (recorder_.takeFull()) { justTaped_ = true; say("The recording is full. It is kept: press Y to watch it"); }
+    if (recorder_.takeNews() && !work_.active()) { freshBest_ = clock_ + 20; if (!recorder_.taping()) say("Press {Y} to watch all of that again"); }
+    if (recorder_.takeFull()) { justTaped_ = true; say("The recording is full. It is kept: press {Y} to watch it"); }
     explore(live);
     showFire(live);
     showDisasters(live * want.timeScale);
@@ -693,7 +699,7 @@ void App::collect(std::vector<DrawItem>& out, float alpha, const Camera* eye, bo
                 }
                 if (airMeshes()[skin].ix.empty()) continue;
                 d.cell = airCell(static_cast<int>(skin));
-                if (o.desc.mat == MaterialId::Steel) { d.surface = static_cast<int>(Surface::Paint); d.roughness = skin >= 2 * static_cast<size_t>(flyingPieces()) ? (d.tint.b > d.tint.r * 0.3f ? 21.0f : 22.0f) : d.tint.b < d.tint.r * 0.65f && d.tint.g > d.tint.r * 0.6f ? 23.0f : 20.0f; }     // the word for panel lines, dull or glossy paint, see forward.frag
+                if (o.desc.mat == MaterialId::Steel) { d.surface = static_cast<int>(Surface::Paint); d.roughness = !flies(o.desc.model - kAirModel) ? (d.tint.b > d.tint.r * 0.3f ? 21.0f : 22.0f) : d.tint.b < d.tint.r * 0.65f && d.tint.g > d.tint.r * 0.6f ? 23.0f : 20.0f; }     // the word for panel lines, dull or glossy paint, see forward.frag
             }
         } else if (o.desc.model && o.desc.shape == ShapeKind::Box && !o.debris) {
             static constexpr Surface kLooks[] = {Surface::CarBody, Surface::CarGlass, Surface::CarRoof, Surface::CarLamp, Surface::CarTail};

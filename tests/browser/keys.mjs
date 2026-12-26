@@ -1,0 +1,21 @@
+// The Controls page with real key presses: a free key, a used one that is swapped, one that cannot be had, the hints, a reload, and the usual keys again.
+import {open,ready,press as ui} from './lib.mjs';
+const wait=ms=>new Promise(r=>setTimeout(r,ms)); let bad=0; const check=(n,ok,...x)=>{ console.log(ok?'ok  ':'FAIL',n,...x); if(!ok) bad++; };
+const {b,g}=await open(process.env.URL,1366,768); g.removeAllListeners('console'); await ready(g);
+await g.evaluate(()=>{localStorage.clear(); localStorage.setItem('fracture-settings','render_scale 0.4\nauto_scale 0\n');}); await g.reload(); await ready(g); await g.click('#go'); await wait(800);
+const st=async()=>JSON.parse(await g.evaluate(()=>Module.ccall('fr_state','string',[],[])));
+const until=async(f,ms=8000)=>{ const t=Date.now(); let c; do { c=await st(); if(f(c)) break; await wait(150); } while(Date.now()-t<ms); return c; };
+const kept=()=>g.evaluate(()=>localStorage.getItem('fracture-keys')||''), key=async(k,ms=200)=>{ await g.keyboard.press(k,{delay:ms}); await wait(400); };
+let c;
+await key('Tab'); await ui(g,'Controls'); await g.screenshot({path:'k-page.png'});
+await ui(g,'W'); c=await until(c=>'Press a key' in c.ui); check('it asks for a key','Press a key' in c.ui); await key('i'); c=await st(); check('W became I',!('Press a key' in c.ui)&&/KeyW KeyI/.test(await kept()),await kept());
+await ui(g,'S'); await key('Tab'); c=await st(); check('Tab cannot be had, and does not close the menu',c.menu===1&&'Press a key' in c.ui); await g.screenshot({path:'k-no.png'});
+await key('d'); c=await st(); check('a used key asks first',Object.keys(c.ui).some(k=>k.startsWith('Swap them'))); await g.screenshot({path:'k-swap.png'}); await ui(g,'Swap them'); check('S and D are swapped',/KeyS KeyD/.test(await kept())&&/KeyD KeyS/.test(await kept()),JSON.stringify(await kept()));
+await ui(g,'Space'); await key('Escape'); c=await st(); check('Esc leaves a key as it was',c.menu===1&&!('Press a key' in c.ui)&&!/Space/.test(await kept()));
+await key('Tab'); c=await until(c=>!c.menu); check('back in the game',c.menu===0); await g.screenshot({path:'k-hud.png'});
+const walk=async(k,far=1.2)=>{ const a=await st(); await g.keyboard.down(k); await wait(2500); if(far) await until(c=>Math.hypot(c.x-a.x,c.z-a.z)>far,30000); await g.keyboard.up(k); const e=await st(); return Math.hypot(e.x-a.x,e.z-a.z); };
+let n=await walk('w',0); check('the old key does nothing',n<0.1,n); n=await walk('i'); check('the new one walks',n>1,n); n=await walk('d'); check('D walks back',n>1,n);
+await g.reload(); await ready(g); check('kept after a reload',/KeyW KeyI/.test(await kept())); check('the home page shows it',(await g.$eval('kbd[data-key="W"]',e=>e.textContent))==='I'); await g.screenshot({path:'k-home.png'});
+await g.click('#go'); await wait(800); n=await walk('i'); check('and it still walks',n>1,n);
+await key('Tab'); await ui(g,'Controls'); await ui(g,'Restore the usual keys'); check('the usual keys again',(await kept())===''); await key('Tab'); await until(c=>!c.menu); n=await walk('w'); check('W walks again',n>1,n);
+console.log(bad?bad+' failed':'all passed'); await b.close(); process.exit(bad?1:0);

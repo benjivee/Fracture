@@ -1,4 +1,5 @@
 // Getting in and out of vehicles, driving them, and how their wheels, tracks and launchers look.
+#include "game/keys.h"
 #include "game/app.h"
 #include "game/look.h"
 #include "render/cells.h"
@@ -33,7 +34,7 @@ bool App::board(ObjectId part) {
     player_->look(std::remainder(yaw - player_->yaw(), 6.2831853f), -0.20f - player_->pitch());
     lookedAt_ = -10;
     lowest_.clear();                                         // its parts are no longer counted with the parked cars
-    say(std::string(garage_->driven()->model->name) + ".  E  gets out");
+    say(std::string(garage_->driven()->model->name) + ".  {E}  gets out");
     return true;
 }
 
@@ -93,7 +94,7 @@ void App::driveInput(const Input& in, float dt) {
     const bool swing = m.crane && (in.throwIt || garage_->input.swing);
     garage_->input = menu_ ? DriveInput{} : DriveInput{in.move.move.y, in.move.move.x, in.move.jump, in.move.sprint, player_->gaze(1).forward, swing};
     if (m.fly != Fly::No) {
-        if (v.away && messageTime_ <= 0) say("The edge of the map. Turning back");
+        if (v.away && messageTime_ <= 0) say("Nothing but open country out here. Turning back");
         if (m.fly == Fly::Wings && v.cruise > 0) {
             // A and D turn the view, and the plane follows it. Its nose keeps the height the driver looks at.
             player_->look(-in.move.move.x * m.turn * 1.15f * dt, 0);
@@ -105,9 +106,9 @@ void App::driveInput(const Input& in, float dt) {
         say(c < 7 ? "Short cable: the ball swings high" : c < 9 ? "Middle cable" : "Long cable: the ball hangs low");
     } else if (in.turn) {
         if ((garage_->rotation(v, 1) * glm::vec3(0, 1, 0)).y < 0.7f) { garage_->upright(); say("Back on its wheels"); }
-        else say("R  puts it back on its wheels after a roll");
+        else say("{R}  puts it back on its wheels after a roll");
     }
-    if (v.over == 60) say("Press  R  to put it back on its wheels");
+    if (v.over == 60) say("Press  {R}  to put it back on its wheels");
     // The camera swings round behind the vehicle, unless the player is looking about.
     if (in.look != glm::vec2(0)) lookedAt_ = clock_;
     const float fast = garage_->speed(v);
@@ -143,7 +144,7 @@ void App::seat() {
         player_->dismount();
         player_->teleport(*at + glm::vec3(0, 1.2f, 0), player_->yaw(), 0);
         player_->setView(onFootView_);
-        say("It blew up. Q has new ones");
+        say("It blew up. {Q} has new ones");
     }
     const Garage::Vehicle* v = garage_->driven();
     if (!v) return;
@@ -300,15 +301,15 @@ void App::drawDriving() {
     using Fly = VehicleModel::Fly;
     const VehicleModel& m = *v.model;
     const bool up = m.fly == Fly::Wings && v.cruise > 0;
-    const char* keys = m.fly == Fly::Wings ? up ? "W faster  S slower  Space up  Shift down" : "Hold W, then look up to take off" : m.fly == Fly::Rotor ? "Space up  |  Shift down  |  Click rocket"
-                     : m.crane ? "Click  push the ball   |   R  cable" : m.cannon ? "Click  fire   |   Shift  boost" : m.rockets ? "Click  rocket   |   Shift  boost" : "Shift  boost   |   Space  brake";
-    d->AddText(font_, 14, {a.x + 18, a.y + 76}, col(kQuiet), keys);
+    const char* keys = m.fly == Fly::Wings ? up ? "{W} faster  {S} slower  {Space} up  {Shift} down" : "Hold {W}, then look up to take off" : m.fly == Fly::Rotor ? "{Space} up  |  {Shift} down  |  Click rocket"
+                     : m.crane ? "Click  push the ball   |   {R}  cable" : m.cannon ? "Click  fire   |   {Shift}  boost" : m.rockets ? "Click  rocket   |   {Shift}  boost" : "{Shift}  boost   |   {Space}  brake";
+    d->AddText(font_, 14, {a.x + 18, a.y + 76}, col(kQuiet), keys::word(keys).c_str());
     const ImVec2 mid(sz.x * 0.5f, sz.y * 0.5f);
     if (m.armed() || up) d->AddCircle(mid, 9, col(kInk, 0.9f), 28, 1.6f);
     if (m.fly != Fly::No) {                                  // how high, and what the bombs are doing
         char h[96];
         const bool ready = disasters_->armed();
-        std::snprintf(h, sizeof h, m.nukes ? "%.0f m up   |   Nuclear bomb: %s" : "%.0f m up", static_cast<double>(std::max(0.0f, garage_->height(v))), !ready ? "getting ready" : m.rockets ? "R" : "Click");
+        std::snprintf(h, sizeof h, m.nukes ? "%.0f m up   |   Nuclear bomb: %s" : "%.0f m up", static_cast<double>(std::max(0.0f, garage_->height(v))), !ready ? "getting ready" : m.rockets ? keys::word("{R}").c_str() : "Click");
         const ImVec2 t = font_->CalcTextSizeA(17, 9999, 0, h);
         d->AddRectFilled({mid.x - t.x * 0.5f - 14, sz.y - 62}, {mid.x + t.x * 0.5f + 14, sz.y - 28}, col(kPanel, 0.75f), 7);
         d->AddText(font_, 17, {mid.x - t.x * 0.5f, sz.y - 54}, m.nukes && ready ? col(kAccent) : col(kInk), h);

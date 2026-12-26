@@ -1,5 +1,6 @@
 // The old half of the city, east of the Industrial District: eighteen blocks of 44 m between seven avenues and three streets.
 // The western nine are the old town, the eastern nine are downtown. The new half is in east_city.cpp.
+#include "game/ramparts.h"
 #include "game/shapes.h"
 #include "game/city_buildings.h"
 #include "game/garage.h"
@@ -53,7 +54,7 @@ void District::cityGround() {
     for (float a : kAvenues) roads_.push_back({{a - kRoad, kCityLo.y}, {a + kRoad, kCityHi.y}});
     for (float s : kStreets) roads_.push_back({{s == 32 ? kWest : kAvenues[0], s - kRoad}, {kCityHi.x, s + kRoad}});
     // What is left of the old city wall. Between its pieces the city runs out into the country.
-    auto wall = [&](glm::vec3 at, glm::vec3 size) { fixed("City wall", at, size, M::Concrete, -1, glm::vec3(0.85f)); };
+    auto wall = [&](glm::vec3 at, glm::vec3 size) { buildRampart(destruction_, "City wall", at, size, {.tint = glm::vec3(0.85f)}); };
     for (auto [a, b, z] : {std::tuple{118.0f, 136.0f, kCityLo.y}, {186.0f, 208.0f, kCityLo.y}, {246.0f, 262.0f, kCityLo.y}, {300.0f, 340.0f, kCityLo.y}, {112.0f, 128.0f, kCityHi.y}, {196.0f, 212.0f, kCityHi.y}, {302.0f, 316.0f, kCityHi.y}})
         wall({(a + b) * 0.5f, z > 0 ? 0.5f : 0.7f, z}, {b - a, z > 0 ? 1.0f : 1.4f, 0.4f});
     wall({kWest, 0.7f, -62}, {0.4f, 1.4f, 20});
@@ -118,7 +119,7 @@ void District::downtown() {
     shape(ShapeSpec{.name = "Grand hotel", .plan = arcShape(5, 2, 5.2f, 5.6f, 0.9f), .levels = 7, .level = 6.2f, .skin = Skin::Stone, .paint = {0.62f, 0.44f, 0.30f}, .top = Top::Garden, .lift = 5, .beds = true}, {306, 0, -11});      // a crescent
     buildTwinTowers(d, {"Twin towers", 8, 6.6f, 2.9f, 12, 6.2f, {0.36f, 0.30f, 0.20f}}, {362, 0, 2}, 22, 7);
     buildTrainStation(d, {418, 0, 14}, -1);
-    for (float z : {-5.5f, -3.9f}) fixed("Rail", {418, 0.02f, z}, {46, 0.10f, 0.12f}, M::Steel, -1, glm::vec3(0.7f));
+    for (float z : {-5.5f, -3.9f}) for (int i = 0; i < 16; ++i) stands("Rail", {396.4f + 2.88f * f(i), 0.02f, z}, {2.88f, 0.10f, 0.12f}, M::Steel, -1, glm::vec3(0.7f));
     for (int i = 0; i < 30; ++i) line({396.0f + 1.5f * static_cast<float>(i), 0.012f, -4.7f}, {0.3f, 0.03f, 2.6f}, {0.16f, 0.11f, 0.07f});
     addTrain(d, {418, 0.07f, -4.7f}, 3);
     // South of it.

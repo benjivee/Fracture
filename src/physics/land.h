@@ -6,8 +6,8 @@
 #include <vector>
 
 namespace fr::land {
-enum Which : int { Canyon, Steppe, Coast, Volcano, Mesa, Rocks, Count };
-constexpr int kHills[] = {Canyon, Steppe, Coast, Volcano, Mesa, Rocks};
+enum Which : int { Canyon, Steppe, Coast, Volcano, Mesa, Rocks, Shore, West, North, Corner, East, Count };
+constexpr int kHills[] = {Canyon, Steppe, Coast, Volcano, Mesa, Rocks, Shore, West, North, Corner, East};
 struct Grid {
     glm::vec2 lo{0};
     float step = 1;                                          // metres between two points
@@ -53,9 +53,13 @@ constexpr float kHalls[] = {-213, -177, -141};               // the middles of t
 constexpr float kHallHalf = 13, kHallHigh = 10, kGateHalf = 15, kHallBack = -366;        // the skin is open as wide as kGateHalf tells
 constexpr float kTunnelHalf = 4, kTunnelEnd = -342, kBunkerFloor = -6, kBunkerHalf = 13, kBunkerBack = -318;
 bool cave(glm::vec3 p);                                      // in one of these rooms, or in the walls round it
-// The wall between the canyon and the sea has a mouth for the river, half as wide as `kMouthHalf` tells, and arches for the floods.
-constexpr float kWallZ = 150.6f, kMouthHalf = 12, kArchHalf = 6;
-constexpr float kArches[] = {-300, -276, -252, -228, -180, -156, -132, -108};
+// The beach of the canyon. And the country round the map, where the land simply goes on: hills that start as high as the edge of the map is there,
+// climb, and end behind their tops, where the sky takes over with more of the same (sky.frag). Nothing is built out there.
+constexpr glm::vec2 kShoreLo{kCanyonLo.x, 148}, kShoreHi{kCanyonHi.x, kCoastHi.y};
+constexpr float kBeyond = 204;                               // how wide it is
+float beyond(glm::vec2 p);                                   // how far outside the map a point is; 0 inside
+// Out there everybody turns round after a while. Which way back, as long as how urgent it is, up to 1. Zero on the map and near it.
+glm::vec2 homeward(glm::vec2 p);
 // What is seen of the hills, cut into pieces that can be drawn one by one. Corners three by three, in shares of `size` around `pos`.
 struct Piece { glm::vec3 pos{0}, size{1}; int which = 0; bool rock = false; std::vector<glm::vec3> corners; };
 const std::vector<Piece>& pieces();

@@ -181,7 +181,7 @@ void buildRoadBridge(Destruction& d, const char* name, glm::vec3 at, float span,
     Kit k{d, at};
     constexpr int n = 4;
     const float bay = span / n;
-    for (int i = 0; i <= n; ++i) k.add(Kit::desc("Bridge pier", at + glm::vec3((f(i) - n * 0.5f) * bay, (floor - 1.5f) * 0.5f, 0), {1.2f, -0.5f - floor + 1.0f, 8.4f}, M::Concrete), true);
+    for (int i = 0; i <= n; ++i) k.root(Kit::desc("Bridge pier", at + glm::vec3((f(i) - n * 0.5f) * bay, (floor - 1.5f) * 0.5f, 0), {1.2f, -0.5f - floor + 1.0f, 8.4f}, M::Concrete));
     for (int i = 0; i < n; ++i) for (int q = 0; q < 4; ++q) k.part("Bridge deck", {mid(i, n) * bay, -0.25f, (f(q) - 1.5f) * 2.1f}, {bay, 0.5f, 2.1f}, M::Concrete);
     for (float z : {-1.0f, 1.0f}) for (int i = 0; i < n * 2; ++i) k.painted("Railing", {mid(i, n * 2) * bay * 0.5f, 0.5f, z * 4.05f}, {bay * 0.5f - 0.06f, 1.0f, 0.10f}, M::Steel, {0.55f, 0.16f, 0.06f}, 0, 0.25f);
 }
@@ -229,7 +229,7 @@ void addBush(Destruction& d, glm::vec3 at, float size, glm::vec3 leaves) {
         o.fill = 0.012f;
         o.surface = static_cast<int>(Surface::Leaves);
         o.tint = leaves * (1 + 0.25f * f(i));
-        k.add(o, true);
+        k.root(o);
     }
 }
 

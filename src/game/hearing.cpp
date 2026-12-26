@@ -31,7 +31,7 @@ Snd shot(Tool t) {
     case Tool::Rotary: return Snd::Rotary;
     case Tool::Cannon: return Snd::Cannon;
     case Tool::Rocket: return Snd::Launch;
-    case Tool::Grenade: return Snd::Swish;
+    case Tool::Grenade: case Tool::Pipe: return Snd::Swish;
     default: return Snd::Click;
     }
 }
@@ -87,7 +87,7 @@ void App::hear(float dt) {
     if (arsenal_->reeling()) for (const auto& c : arsenal_->cables()) sound_.hum(Loop::Winch, arsenal_->spot(c.a), 0.45f, c.strain > 0 ? 0.8f : 1.1f);
     for (const auto& b : arsenal_->boosters()) if (b.left > 0) sound_.hum(Loop::Booster, arsenal_->spot(b.on), 0.75f, 1, 14);
     for (const auto& r : arsenal_->rockets()) if (!r.bomb) sound_.hum(Loop::Booster, r.pos, 0.6f, 1.25f, 10);
-    for (const auto& t : arsenal_->timers()) if (const Object* o = physics_->get(t.id)) {
+    for (const auto& t : arsenal_->timers()) if (const Object* o = physics_->get(t.id); o && !t.touch) {
         const float gap = t.left > 1.5f ? 1.0f : 0.25f;                                    // faster just before it goes off
         if (std::floor(t.left / gap) != std::floor((t.left + dt) / gap)) sound_.play(Snd::Beep, o->curr.pos, 0.5f, 1, 12);
     }

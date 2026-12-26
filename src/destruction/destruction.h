@@ -53,7 +53,7 @@ public:
     // Building
     void clear();                                       // forgets everything; call before Physics::clear()
     int site(std::string name, glm::vec3 centre, bool small = false);   // starts a new building. Every building balances its own loads
-    ObjectId part(ObjectDesc d, bool anchored = false);
+    ObjectId part(ObjectDesc d, bool anchored = false, bool rooted = false);        // anchored: a foundation, which nothing breaks. rooted: it stands in the ground too, but it breaks
     bool join(ObjectId a, ObjectId b, const Grip& g, float reach = 0.03f);   // where two boxes touch
     int joinTouching(ObjectId id, bool sameSite = false, const Grip* steel = nullptr);     // steel: how to fix it to steel parts, when not in the usual way
       // fixes a part to every standing part it touches; returns how many
@@ -133,12 +133,14 @@ public:
     double standingWeight() const;
     bool busy() const;
     bool isStanding(ObjectId id) const { const int p = partOf(id); return p >= 0 && parts_[size_t(p)].standing; }
+    bool foundation(ObjectId id) const { const int p = partOf(id); return p >= 0 && parts_[size_t(p)].anchored && !parts_[size_t(p)].rooted; }        // nothing breaks it
     float energyScale = 1;                              // player setting: how easily things break
 
 private:
+    void uproot(int part);                              // it no longer stands in the ground
     struct Part {
         ObjectId object = kNoObject;
-        bool anchored = false, standing = true;
+        bool anchored = false, standing = true, rooted = false;
         std::vector<int> joints;
         float extra = 0;                                // weight of rubble lying on it, newtons
         float use = 0;
@@ -153,7 +155,7 @@ private:
         bool alive = false;
         int plan = -1;
     };
-    struct PlanPart { ObjectDesc desc; bool anchored; int site; ObjectId live; std::vector<int> joints; };   // how it was built
+    struct PlanPart { ObjectDesc desc; bool anchored, rooted; int site; ObjectId live; std::vector<int> joints; };   // how it was built
     struct PlanJoint { int a, b; Grip g; float reach; int live; };
     struct Hinge {
         ObjectId a, b;

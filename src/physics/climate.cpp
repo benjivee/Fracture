@@ -33,6 +33,7 @@ Place at(glm::vec2 p) {
     // The airport in the east keeps its lawns off the concrete.
     c.grass = x > 96 ? smooth(-34, -84, z) * glm::mix(smooth(520, 440, x), smooth(368, 336, x), smooth(-56, -84, z))
                      : std::max(smooth(-70, 60, x) * smooth(-62, -100, z), 0.42f * smooth(-84, 30, x) * std::max(smooth(-34, -50, z), smooth(76, 92, z)) * smooth(150, 134, z));
+    if (x > 716) c.grass = std::max(c.grass, 0.95f * smooth(716, 760, x));           // the country outside in the east is green
     // North of all that: desert around the Military Base in the west, and Fire Mountain in the east with black ash on it. The woods of
     // the valley grow on up its foot, and between the fields of old lava there is grass too.
     if (z < -240) {

@@ -20,6 +20,7 @@ void filmSave(const char* name, float seconds, const std::vector<unsigned char>&
 void filmOpen(double id);
 void filmRename(double id, const char* name);
 void filmDelete(double id);
+void keysChanged(const std::string& walking, const std::string& labels);      // the page lets these work with Ctrl, and shows them on the home page
 void home();                             // shows the home page over the game
 void progress(float share);              // loading bar; 1 removes it
 void fail(const std::string& message);

@@ -1,5 +1,6 @@
 // The Military Base in the desert north of Red Canyon, hidden between rocks, with its gate towards the Dust Hills: a runway, a control tower, a store for
 // ammunition, and room for the helicopters and the crane. Its halls and its bunker lie inside the rock, see secret.cpp.
+#include "game/ramparts.h"
 #include "game/city_buildings.h"
 #include "game/district.h"
 #include "game/garage.h"
@@ -216,13 +217,11 @@ void District::base() {
         for (float x : {-1.2f, 1.2f}) line({p.x + x, 0.012f, p.y}, {0.5f, 0.02f, 3.4f}, white);
         line({p.x, 0.012f, p.y}, {2.0f, 0.02f, 0.5f}, white);
     }
-    // The wall around it. Three metres of concrete nobody gets through, with wire on top. In the south the rocks are the wall.
+    // The wall around it. Three metres of concrete with wire on top. Only towards the woods in the east: in the south the rocks are the wall, and to the north and the west
+    // there is nothing but desert.
     auto wall = [&](glm::vec3 at, glm::vec3 size) {
-        fixed("Base wall", at, size, M::Concrete, -1, {0.84f, 0.64f, 0.44f});
-        fixed("Wire", at + glm::vec3(0, size.y * 0.5f + 0.25f, 0), {std::max(0.12f, size.x - 0.2f), 0.10f, std::max(0.12f, size.z - 0.2f)}, M::Steel, -1, glm::vec3(0.4f));
+        buildRampart(d, "Base wall", at, size, {.tint = {0.84f, 0.64f, 0.44f}, .rail = 0.3f, .railTint = glm::vec3(0.4f)});
     };
-    wall({(kWest + kEast) * 0.5f, 1.5f, kNorth}, {kEast - kWest, 3, 0.4f});
-    wall({kWest, 1.5f, (kNorth + rocks.y) * 0.5f}, {0.4f, 3, rocks.y - kNorth});
     wall({kEast, 1.5f, (kNorth + kSouth) * 0.5f}, {0.4f, 3, kSouth - kNorth});
     // The way in: a cleft in the ridge below a net. Behind it a guard house and a barrier that anything can drive through.
     buildBrickHouse(d, "Guard house", {kGate + 11.5f, 0, -322}, 5, 4, -1, {1.0f, 0.82f, 0.60f});
@@ -272,7 +271,7 @@ void District::base() {
     d.site("Cacti", {-308, 0, -440}, true);
     for (int i = 0; i < 9; ++i) addCactus(d, {-316 + 7.0f * f(i % 3) + 2.0f * f(i / 3), 0, -428 - 17.0f * f(i / 3)}, 1.0f + 0.2f * f((i * 5) % 4), i);
     places_.insert(places_.end(), {{"Military base", {kGate, 0.2f, -293}, 0.0f, 0.05f}, {"Base runway", {-278, 0.2f, -466}, -1.75f, 0.02f}, {"Hangar 1", {-213, 0.2f, -428}, kPi, 0.08f}, {"Control tower", {-75, 0.2f, -418}, 2.65f, 0.25f},
-                                   {"Secret bunker", {land::kHalls[1], land::kBunkerFloor + 0.2f, land::kTunnelEnd + 1.5f}, kPi, 0.0f}, {"Helicopters", {-274, 0.2f, -412}, 0.0f, 0.03f}, {"Tanks", {-213, 0.2f, -400}, kPi, 0.0f}, {"Headquarters", {-6, 0.2f, -353}, -2.2f, 0.12f}});
+                                   {"Secret bunker", {land::kHalls[1], land::kBunkerFloor + 0.2f, land::kTunnelEnd + 1.5f}, kPi, 0.0f}, {"B-2 bomber", {land::kHalls[2], 0.2f, -409}, kPi, 0.03f}, {"Helicopters", {-274, 0.2f, -412}, 0.0f, 0.03f}, {"Tanks", {-213, 0.2f, -400}, kPi, 0.0f}, {"Headquarters", {-6, 0.2f, -353}, -2.2f, 0.12f}});
 }
 
 // What the army leaves outside. All of it can be driven.
@@ -281,7 +280,8 @@ void parkMilitary(Garage& g) {
     put(VehicleKind::Bomber, -278, kStrip, 0);                // ready to go, each on its own half of the runway
     put(VehicleKind::Jet, -272, kStrip2, 0);
     put(VehicleKind::Bomber, land::kHalls[1], -382, kPi * 0.5f);          // inside the mountain, with its nose to the gate
-    put(VehicleKind::Jet, land::kHalls[2], -384, kPi * 0.5f);
+    put(VehicleKind::Stealth, land::kHalls[2], -380, kPi * 0.5f);         // the B-2: it just fits
+    put(VehicleKind::Jet, -112, -424, kPi * 0.5f);
     put(VehicleKind::Jet, -195, -418, kPi * 0.5f);            // under a net
     put(VehicleKind::Helicopter, -282, -424, 0);
     put(VehicleKind::Helicopter, -266, -424, 0);
