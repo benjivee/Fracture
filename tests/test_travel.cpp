@@ -33,6 +33,8 @@ TEST_CASE("every place on the map can be stood on") {
         CAPTURE(std::string(p.name));
         const auto to = t.city.arrive(p);
         REQUIRE(to);
+        if (std::string_view(p.name) == "Runway") CHECK(std::string_view(District::regionAt(to->at)) == "Airport");           // the one people look for
+        if (std::string_view(p.name) == "Base runway") CHECK(std::string_view(District::regionAt(to->at)) == "Military Base");
         CHECK(glm::distance(to->at, p.at) < 0.01f);          // nothing in the way
         CHECK(t.stands(me, *to));
     }

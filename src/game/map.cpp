@@ -31,16 +31,16 @@ constexpr Mark kMarks[] = {
     {"Container yard", Work_, icon::kContainer, false}, {"Harbor Bay", Water_, icon::kAnchor, false},  {"Freighter", Water_, icon::kShip, true},        {"Fishing pier", Water_, icon::kFish, true},
     {"Lighthouse", Water_, icon::kLightbulb, true},   {"Green Valley", Country, icon::kTrees, false},  {"Farm", Country, icon::kTractor, true},          {"Windmill", Country, icon::kWind, true},
     {"Greenhouses", Country, icon::kGrape, false},    {"Village", Country, icon::kChurch, true},       {"Forest cabin", Country, icon::kTreePine, true}, {"Military base", Army, icon::kShield, false},
-    {"Runway", Army, icon::kPlane, true},             {"Hangar 1", Army, icon::kWarehouse, false},     {"Control tower", Army, icon::kTowerControl, false}, {"Bomb store", Army, icon::kRadiation, true},
+    {"Base runway", Army, icon::kPlane, true},             {"Hangar 1", Army, icon::kWarehouse, false},     {"Control tower", Army, icon::kTowerControl, false}, {"Bomb store", Army, icon::kRadiation, true},
     {"Helicopters", Army, icon::kHelicopter, false},  {"Tanks", Army, icon::kTarget, false},           {"Headquarters", Army, icon::kStar, false},
     {"Canyon town", Desert, icon::kHouse, true},      {"Canyon dam", Desert, icon::kDam, true},       {"On the dam", Desert, icon::kDam, false},        {"Canyon hotel", Desert, icon::kHotel, false},
     {"Rock arch", Desert, icon::kMountain, true},     {"Solar field", Desert, icon::kSun, false},
-    {"Airport", Work_, icon::kPlaneTakeoff, true},     {"Passenger planes", Work_, icon::kPlane, false}, {"Airport runway", Work_, icon::kPlane, false}, {"Airport tower", Work_, icon::kTowerControl, false},
+    {"Airport", Work_, icon::kPlaneTakeoff, true},     {"Passenger planes", Work_, icon::kPlane, false}, {"Runway", Work_, icon::kPlane, true}, {"Airport tower", Work_, icon::kTowerControl, false},
     {"East City", City, icon::kFlag, false},          {"Expanse tower", City, icon::kBuilding, true},   {"Museum", Public, icon::kLandmark, true},        {"Theater", Public, icon::kStar, false},
     {"Casino", City, icon::kCrown, true},             {"Swimming pool", Public, icon::kDroplets, true}, {"Central gardens", City, icon::kTrees, false},   {"Food hall", City, icon::kShoppingCart, false},
     {"City church", Public, icon::kChurch, false},    {"Seaside park", City, icon::kTrees, true},
     {"Dust Hills", Desert, icon::kFootprints, true},   {"Sunset Beach", Water_, icon::kSun, true},
-    {"Fire Mountain", Desert, icon::kMountain, true}, {"Cinder Village", City, icon::kHouse, true},     {"Crater rim", Desert, icon::kFlame, true},      {"Observatory", Public, icon::kBuilding2, false}, {"Hot springs", Water_, icon::kWaves, false}};
+    {"Fire Mountain", Country, icon::kMountain, true}, {"Cinder Village", City, icon::kHouse, true},     {"Crater rim", Country, icon::kFlame, true},      {"Observatory", Public, icon::kBuilding2, false}, {"Hot springs", Water_, icon::kWaves, false}};
 Mark markOf(const District::Place& p) {
     if (p.indoors) return {p.name, Indoors, std::string_view(p.name) == "Tower lift" ? icon::kArrowUpDown : std::string_view(p.name) == "Hotel rooms" ? icon::kBed : icon::kDoorOpen, false};
     for (const Mark& m : kMarks) if (std::string_view(m.place) == p.name) return m;

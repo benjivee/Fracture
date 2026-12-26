@@ -216,7 +216,7 @@ void District::airport() {
     for (int i = 0; i < 12; ++i) if (const float x = 348 + 27.0f * f(i); std::abs(x - 390) > 9 && std::abs(x - 502) > 9 && std::abs(x - 628) > 14) addTree(d, {x, 0, -86.0f - 1.5f * f(i % 2)}, 1.1f + 0.14f * f(i % 3), i);
 
     places_.insert(places_.end(), {{"Airport", {446, 0.2f, -89}, 0.0f, 0.10f}, {"Airport terminal", kTerminal + glm::vec3(-17, 0.3f, 5), -1.1f, 0.0f, true}, {"Passenger planes", {430, 0.2f, -142}, 0.35f, 0.06f},
-                                   {"Airport runway", {364, 0.2f, -226}, -1.4f, 0.0f}, {"Airport tower", {528, 0.2f, -142}, 2.6f, 0.22f}});
+                                   {"Runway", {364, 0.2f, -226}, -1.4f, 0.0f}, {"Airport tower", {528, 0.2f, -142}, 2.6f, 0.22f}});
 }
 
 // The planes. All of them can be flown.

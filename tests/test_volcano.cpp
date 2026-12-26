@@ -23,26 +23,26 @@ struct Fires {
     void step() { city.step(); x.step(); s.step(); w.step(); p.step(); d.step(); f.step(); }
     void run(float seconds) { for (int i = 0; i < static_cast<int>(seconds * 60 + 0.5f); ++i) step(); }
 };
-const glm::vec3 kGully{-120, 0, -398}, kStreet{14, 0.2f, -398}, kAway{84, 0.2f, -398};
+const glm::vec3 kGully{240, 0, -398}, kStreet{374, 0.2f, -398}, kAway{444, 0.2f, -398};
 glm::vec3 on(glm::vec3 p) { p.y = land::height({p.x, p.z}) + 0.2f; return p; }
 }
 
 TEST_CASE("lava runs down from Fire Mountain, burns and buries the village, and becomes rock") {
     Fires b;
     for (const DrawItem& o : b.city.paint()) if (o.mesh == MeshId::Sphere && o.size.x > 50) {      // the hills on the horizon stay there
-        const bool inside = std::abs(o.pos.x - 28) < 68 + o.size.x * 0.5f && std::abs(o.pos.z + 400) < 95 + o.size.z * 0.5f;
+        const bool inside = std::abs(o.pos.x - 388) < 68 + o.size.x * 0.5f && std::abs(o.pos.z + 400) < 95 + o.size.z * 0.5f;
         CHECK_FALSE(inside);
     }
     const auto before = b.d.missing();
     b.run(0.5f);
     CHECK_FALSE(b.s.erupting());
     CHECK(b.s.rockAt({kStreet.x, kStreet.z}) == 0);
-    CHECK(b.s.glowing({0, 0, -398}));                        // the lake in the crater always glows
+    CHECK(b.s.glowing({360, 0, -398}));                        // the lake in the crater always glows
     std::printf("%s\n", b.s.erupt().c_str());
     CHECK(b.s.erupt() == "Fire Mountain is erupting already");
     b.run(4);
     CHECK(b.x.meteors().empty());                            // first it only trembles
-    CHECK(b.s.shaking({0, 0, -398}) > 0.1f);
+    CHECK(b.s.shaking({360, 0, -398}) > 0.1f);
     CHECK(b.s.shaking({200, 0, 200}) == 0);
     float gully = 0, street = 0, away = 0, hottest = 0;
     size_t rocks = 0;
@@ -59,7 +59,7 @@ TEST_CASE("lava runs down from Fire Mountain, burns and buries the village, and 
     int village = 0, far = 0;
     for (size_t i = 0; i < after.size(); ++i) {
         const glm::vec3 c = b.d.sites()[i].centre;
-        if (c.x > -330 && c.x < 100 && c.z < -290) village += after[i] - before[i];
+        if (c.x > 30 && c.x < 480 && c.z < -290) village += after[i] - before[i];
         if (c.z > -200) far += after[i] - before[i];
     }
     const float deep = b.s.rockAt({kStreet.x, kStreet.z});
@@ -84,7 +84,7 @@ TEST_CASE("lava runs down from Fire Mountain, burns and buries the village, and 
     ball.size = glm::vec3(0.6f);
     ball.mat = MaterialId::Steel;
     ball.dynamic = true;
-    ball.at.pos = {-60, land::height({-60, -398}) + b.s.rockAt({-60, -398}) + 1.5f, -398};
+    ball.at.pos = {300, land::height({300, -398}) + b.s.rockAt({300, -398}) + 1.5f, -398};
     const ObjectId id = b.p.add(ball);
     b.run(1.5f);
     REQUIRE(b.p.get(id));
@@ -100,10 +100,10 @@ TEST_CASE("lava runs down from Fire Mountain, burns and buries the village, and 
     const double volume = b.s.lava.volume();
     b.run(3);
     CHECK(b.s.lava.volume() < volume + 1);
-    CHECK(b.s.rockAt({-60, -398}) > 1);
+    CHECK(b.s.rockAt({300, -398}) > 1);
     b.s.reset(b.city.dam());
     CHECK_FALSE(b.s.erupting());
-    CHECK(b.s.rockAt({-60, -398}) == 0);
+    CHECK(b.s.rockAt({300, -398}) == 0);
     CHECK(b.s.packLava() == b.s.asleep);
 }
 

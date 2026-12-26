@@ -37,6 +37,8 @@ Trees carry thousands of leaves that let the sun through and sway in the wind, m
 
 Cars have painted bodies with wheel arches, doors, lamps, glass to look through and seats. Roads show lanes worn by tyres, patches, tarred cracks, oil and leaves at the kerb, walls have streaks from the rain, and there are rooms behind the windows of the towers.
 
+The sea and the city lie in the south, the desert with the canyon and the military base in the west. Going east, sand turns into dry grass and then into green fields; north of those, pine woods climb the foot of Fire Mountain.
+
 Fire Mountain is a volcano with a village at its foot. When it erupts, lava creeps down, sets fire to what burns, pushes over what does not, and cools to rock that can be walked on and driven over.
 
 The regions flow into each other: sand and grass thin out over a hundred metres and more, on the ground, the roads and the roofs, and the haze and the weather change with them. Dirt tracks lead from one to the next.
@@ -74,11 +76,15 @@ Every tool is there from the start, at full strength. Five challenges with stars
 
 ![Lava reaches Cinder Village](docs/pictures/034-lava-village.jpg)
 
+![Fire Mountain behind the woods of Green Valley](docs/pictures/035-fire-mountain.jpg)
+
+![The whole map](docs/pictures/035-map.jpg)
+
 ![A tsunami over East City](docs/pictures/033-east-city.jpg)
 
 ![A nuclear bomb over the city](docs/pictures/nuke.jpg)
 
-![The military base](docs/pictures/base.jpg)
+![The military base](docs/pictures/035-base.jpg)
 
 ![The tallest tower comes down](docs/pictures/tower-falls.jpg)
 

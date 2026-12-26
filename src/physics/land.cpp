@@ -44,7 +44,8 @@ float steppe(float x, float z) {
     const float roll = 11 * noise(x * 0.021f + 3, z * 0.021f) + 4.5f * noise(x * 0.055f, z * 0.055f + 8) + 1.2f * noise(x * 0.15f, z * 0.15f);
     const float edge = canyon(kCanyonHi.x, z), side = smooth(96, 52, x);
     float h = glm::mix(edge, roll * smooth(kSteppeHi.y, kSteppeHi.y - 34, z), smooth(kSteppeLo.x, kSteppeLo.x + 62, x));
-    h += 24 * smooth(-236, -288, z) * smooth(96, 40, x);     // high ground closes the north
+    // In the north they end at the desert and at the woods below Fire Mountain. Only the red rocks go on.
+    h *= std::max(smooth(kSteppeLo.y, kSteppeLo.y + 44, z), smooth(kSteppeLo.x + 34, kSteppeLo.x, x));
     return std::max(0.0f, h * side);
 }
 
@@ -69,13 +70,20 @@ float volcano(float x, float z) {
     if (r >= kFoot) h = 0;
     // Banks of old lava on both sides of the gully lead whatever comes down it to the village.
     const float off = (std::abs(z - kCrater.y) - 31 - 3 * noise(x * 0.05f, z > kCrater.y ? 7.0f : 2.0f)) / 8;
-    h += 5.0f * std::max(0.0f, 1 - off * off) * smooth(-118, -92, x) * smooth(-10, -28, x);
-    // Bare hills close the west and the north, and meet the canyon and the dry hills in the south.
-    const float roll = 6 * noise(x * 0.03f + 11, z * 0.03f) + 2.5f * noise(x * 0.08f, z * 0.08f + 4), east = smooth(96, 74, x);
-    h = std::max(h, (9 + roll) * smooth(-300, -320, x));
-    h = std::max(h, (7 + roll) * smooth(-478, -496, z) * east);
-    const float south = x < kCanyonHi.x ? canyon(x, kCanyonLo.y) : steppe(x, kSteppeLo.y);
-    return std::max(0.0f, glm::mix(h, south, smooth(kVolcanoHi.y - 32, kVolcanoHi.y, z)));
+    h += 5.0f * std::max(0.0f, 1 - off * off) * smooth(kCrater.x + 74, kCrater.x + 100, x) * smooth(kCrater.x + 182, kCrater.x + 164, x);
+    // Hills close the west, the north and the east. In the south its foot runs out into the woods of the valley.
+    const float roll = 6 * noise(x * 0.03f + 11, z * 0.03f) + 2.5f * noise(x * 0.08f, z * 0.08f + 4);
+    h = std::max(h, (9 + roll) * smooth(36, 54, x) * smooth(80, 58, x));
+    h = std::max(h, (7 + roll) * smooth(-478, -496, z));
+    h = std::max(h, (6 + roll) * smooth(448, 474, x));
+    return std::max(0.0f, h * smooth(36, 48, x) * smooth(kVolcanoHi.y, kVolcanoHi.y - 40, z));
+}
+
+// The canyon's northern rocks go down to the desert in two steps.
+float mesa(float x, float z) {
+    const float top = x < kCanyonHi.x ? canyon(x, kCanyonLo.y) : steppe(x, kSteppeLo.y);
+    const float in = (z - kMesaLo.y) / (kMesaHi.y - kMesaLo.y) + 0.5f * (noise(x * 0.06f, 5) - 0.5f) * smooth(kMesaHi.y, kMesaHi.y - 10, z) * smooth(kMesaLo.y, kMesaLo.y + 8, z);
+    return top * (0.45f * smooth(0.05f, 0.35f, in) + 0.55f * smooth(0.60f, 0.98f, in));
 }
 
 Grid make(glm::vec2 lo, glm::vec2 hi, float (*f)(float, float)) {
@@ -120,7 +128,7 @@ std::vector<glm::vec3> Grid::triangles(const std::vector<uint8_t>& without) cons
 }
 
 const Grid& grid(int which) {
-    static const Grid all[] = {make(kCanyonLo, kCanyonHi, canyon), make(kSteppeLo, kSteppeHi, steppe), make(kCoastLo, kCoastHi, coast), make(kVolcanoLo, kVolcanoHi, volcano)};
+    static const Grid all[] = {make(kCanyonLo, kCanyonHi, canyon), make(kSteppeLo, kSteppeHi, steppe), make(kCoastLo, kCoastHi, coast), make(kVolcanoLo, kVolcanoHi, volcano), make(kMesaLo, kMesaHi, mesa)};
     return all[which];
 }
 float height(glm::vec2 p) {
@@ -143,7 +151,7 @@ const std::vector<Piece>& pieces() {
             std::vector<Piece> grid2(static_cast<size_t>(nx * nz * 2));
             for (size_t i = 0; i < t.size(); i += 3) {
                 const glm::vec3 m = (t[i] + t[i + 1] + t[i + 2]) / 3.0f, n = glm::normalize(glm::cross(t[i + 1] - t[i], t[i + 2] - t[i]));
-                const bool rock = k == Canyon && (m.y > 0.6f || (m.y < -0.2f && n.y < 0.97f));
+                const bool rock = (k == Canyon || k == Mesa) && (m.y > 0.6f || (m.y < -0.2f && n.y < 0.97f));
                 const int x = static_cast<int>((m.x - g.lo.x) / kWide), z = static_cast<int>((m.z - g.lo.y) / kWide);
                 Piece& p = grid2[static_cast<size_t>((z * nx + x) * 2 + rock)];
                 p.which = k;

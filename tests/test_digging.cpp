@@ -37,7 +37,7 @@ TEST_CASE("explosions dig craters in every region, and bigger ones dig bigger cr
     Pit b;
     b.run(0.5f);
     struct Spot { const char* name; glm::vec2 at; };
-    for (const Spot& s : {Spot{"street", {140, 32}}, {"East City", {600, 32}}, {"valley", {210, -240}}, {"harbour", {240, 102}}, {"runway", {600, -232}}, {"base", {330, -472}}, {"yard", {10, 34}},
+    for (const Spot& s : {Spot{"street", {140, 32}}, {"East City", {600, 32}}, {"valley", {210, -240}}, {"harbour", {240, 102}}, {"runway", {600, -232}}, {"base", {-90, -472}}, {"yard", {10, 34}},
                           {"desert town", {-140, 30}}, {"Dust Hills", {-20, -200}}, {"dunes", {20, 130}}, {"rocks", {-110, -120}}}) {
         CAPTURE(s.name);
         const float before = b.floor(s.at), base = b.g.ground().height(s.at);

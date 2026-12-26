@@ -197,9 +197,8 @@ void District::valley() {
         fixed("Bank", {x, -1.35f, -201 + s * 3.0f}, {8, 0.6f, 5.6f}, M::Stone, kDirt, kSoil, glm::angleAxis(-s * 0.47f, glm::vec3(1, 0, 0)));
     sea({kWest, kBrook0}, {kEast, kBrook1}, kBrook);
     pools_.push_back({{kWest, kBrook0}, {kEast, kBrook1}, kBrook});
-    // Hedges around the valley and hills behind them.
+    // Hedges beside the valley, and hills on the horizon. In the north its woods go on to Fire Mountain.
     auto hedge = [&](glm::vec3 at, glm::vec3 size) { fixed("Hedge", at, size, M::Stone, static_cast<int>(Surface::Leaves), {0.09f, 0.17f, 0.05f}); };
-    for (auto [a, b] : {std::pair{kWest - 1, 161.0f}, {171.0f, kEast}}) hedge({(a + b) * 0.5f, 1.4f, kNorth}, {b - a, 2.8f, 1.6f});      // the western avenue goes on to the military base
     hedge({kEast, 0, -185}, {1.6f, 5.6f, 210});
     for (auto [a, b] : {std::pair{-286.0f, -262.0f}, {-240.0f, -224.0f}, {-190.0f, -172.0f}, {-138.0f, -118.0f}}) hedge({kWest, 0, (a + b) * 0.5f}, {1.4f, 2.6f, b - a});      // gaps lead into the dry hills
     const struct { float x, z, wide, tall; } hills[] = {{100, -572, 170, 60}, {200, -590, 210, 84}, {310, -575, 190, 66}, {430, -572, 170, 58}, {-40, -576, 180, 58}, {-190, -590, 210, 72}, {-330, -584, 190, 60}, {560, -470, 200, 74}, {600, -384, 220, 62}, {792, -376, 170, 60},
@@ -210,7 +209,7 @@ void District::valley() {
         o.pos = {h.x, -4, h.z};
         o.size = {h.wide, h.tall, h.wide * 0.62f};
         o.surface = kWild;
-        o.tint = {0, 0, 2};                                    // woods and meadows
+        o.tint = h.x < 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 2);              // desert in the west, then woods and meadows
         paint_.push_back(o);
     }
 
@@ -295,8 +294,8 @@ const std::vector<glm::vec3>& District::finds() {
 }
 
 const char* District::regionAt(glm::vec3 p) {
-    if (p.z < kNorth && p.x > 96 && p.x < 452) return "Military Base";
-    if (p.z < land::kVolcanoHi.y && p.x < 96) return "Fire Mountain";
+    if (p.z < kNorth && p.x < land::kVolcanoLo.x) return "Military Base";
+    if (p.z < kNorth && p.x < land::kVolcanoHi.x) return "Fire Mountain";
     if (p.x < -84) return "Red Canyon";
     if (p.x < 96 && p.z < kDistrictLo.y) return "Dust Hills";
     if (p.x < 96 && p.z > kDistrictHi.y) return "Sunset Beach";

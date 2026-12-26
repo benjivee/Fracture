@@ -94,7 +94,7 @@ void Slides::burn() {
         if (!sky) return;
         const bool far = random() < 0.35f;
         const float a = random() * 6.2831853f, r = 35 + 85 * random();
-        const glm::vec2 to = far ? glm::vec2(-50 + 130 * random(), -455 + 115 * random()) : land::kCrater + r * glm::vec2(std::cos(a), std::sin(a));
+        const glm::vec2 to = far ? glm::vec2(310 + 130 * random(), -455 + 115 * random()) : land::kCrater + r * glm::vec2(std::cos(a), std::sin(a));
         const glm::vec3 from(land::kCrater.x, land::kTop + 1, land::kCrater.y);
         const float time = far ? 6.5f + random() : 4.5f + 2 * random(), fall = (from.y - land::height(to)) / time;
         sky->toss(from, {(to.x - from.x) / time, 0.5f * 9.81f * time - fall, (to.y - from.z) / time}, size);

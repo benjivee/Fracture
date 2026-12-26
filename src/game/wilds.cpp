@@ -40,7 +40,7 @@ void District::hills(int which, int surface, int rock, glm::vec3 tint) {
         d.pos = all[i].pos;
         d.size = all[i].size;
         d.surface = all[i].rock ? rock : surface;
-        d.tint = all[i].rock ? glm::vec3(which == land::Canyon ? 1.0f : which == land::Coast ? 0.80f : 0.62f) : tint;
+        d.tint = all[i].rock ? glm::vec3(which == land::Canyon || which == land::Mesa ? 1.0f : which == land::Coast ? 0.80f : 0.62f) : tint;
         paint_.push_back(d);
     }
 }
@@ -148,7 +148,6 @@ void District::desert() {
 void District::country() {
     Destruction& d = destruction_;
     for (int k : {land::Steppe, land::Coast}) hills(k, kWild, k == land::Steppe ? kStrata : static_cast<int>(Surface::Stone), glm::vec3(0));
-    for (glm::vec2 e : {glm::vec2(40, 68), {84, 96}}) fixed("Hedge", {(e.x + e.y) * 0.5f, 1.4f, land::kSteppeLo.y}, {e.y - e.x, 2.8f, 1.6f}, M::Stone, static_cast<int>(Surface::Leaves), {0.09f, 0.17f, 0.05f});
 
     uint32_t seed = 77;
     auto random = [&](float a, float b) { seed = seed * 1664525u + 1013904223u; return a + (b - a) * static_cast<float>(seed >> 8) / 16777216.0f; };
@@ -175,7 +174,7 @@ void District::country() {
     };
     struct Patch { glm::vec2 lo, hi; int tries; const char* name; };
     const Patch patches[] = {{{-140, -92}, {94, 20}, 150, "Dry country"}, {{-82, -272}, {94, -90}, 230, "Dry hills"}, {{-136, 44}, {94, 142}, 150, "Dunes"},
-                             {{98, -88}, {450, -76}, 60, "Edge of the city"}, {{414, -496}, {449, -296}, 40, "Edge of the base"}};
+                             {{98, -88}, {450, -76}, 60, "Edge of the city"}, {{-20, -372}, {33, -293}, 30, "Edge of the base"}};
     int n = 0;
     for (const Patch& a : patches) for (int i = 0; i < a.tries; ++i) {
         const glm::vec2 p(random(a.lo.x, a.hi.x), random(a.lo.y, a.hi.y));

@@ -1,13 +1,13 @@
 #pragma once
-// The hills: Red Canyon in the west, Fire Mountain north of it, and the open country around them. Heights on a regular grid with two triangles in every square; the physics,
+// The hills: Red Canyon in the west with the red rocks behind it, Fire Mountain north of Green Valley, and the open country around them. Heights on a regular grid with two triangles in every square; the physics,
 // the pictures and the water all use the same ones. Everything else in the world stands on flat ground at height 0, or on the open country between the regions.
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <vector>
 
 namespace fr::land {
-enum Which : int { Canyon, Steppe, Coast, Volcano, Count };
-constexpr int kHills[] = {Canyon, Steppe, Coast, Volcano};
+enum Which : int { Canyon, Steppe, Coast, Volcano, Mesa, Count };
+constexpr int kHills[] = {Canyon, Steppe, Coast, Volcano, Mesa};
 struct Grid {
     glm::vec2 lo{0};
     float step = 1;                                          // metres between two points
@@ -39,10 +39,12 @@ constexpr float kBaySquare = 4;
 constexpr glm::vec2 kBayLo{-84, -92};
 constexpr glm::ivec2 kBay{206, 123};
 // Fire Mountain: the middle of its crater, how far out the rim, the inner floor and the foot are, how high they are, and the way to the village that the lava takes.
-constexpr glm::vec2 kVolcanoLo{-324, -500}, kVolcanoHi{96, -290}, kCrater{-192, -398};
+constexpr glm::vec2 kVolcanoLo{36, -500}, kVolcanoHi{480, -290}, kCrater{168, -398};
 constexpr float kRim = 21, kCraterFloor = 11, kFoot = 116, kTop = 58, kPit = 42;
 // The squares of the lava, 3 metres each.
-constexpr glm::ivec2 kLava{140, 70};
+constexpr glm::ivec2 kLava{148, 70};
+// The red rocks between the canyon and the desert with the Military Base.
+constexpr glm::vec2 kMesaLo{-324, -314}, kMesaHi{36, -290};
 // The wall between the canyon and the sea has a mouth for the river, half as wide as `kMouthHalf` tells, and arches for the floods.
 constexpr float kWallZ = 150.6f, kMouthHalf = 12, kArchHalf = 6;
 constexpr float kArches[] = {-300, -276, -252, -228, -180, -156, -132, -108};

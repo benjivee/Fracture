@@ -1,6 +1,6 @@
 #pragma once
 // The world: the Industrial District with its streets, buildings, machines you can use and loose goods, and the city
-// that joins it in the east (city.cpp). Harbor Bay and Green Valley lie south and north of the city (regions.cpp), the airport in the north east (airport.cpp), the Military Base north of the valley (military.cpp),
+// that joins it in the east (city.cpp). Harbor Bay and Green Valley lie south and north of the city (regions.cpp), the airport in the north east (airport.cpp), the Military Base in the desert north of Red Canyon (military.cpp), Fire Mountain north of the valley (fire_mountain.cpp),
 // Red Canyon at the west end of the main street (wilds.cpp), and the new half of the city at its east end (east_city.cpp). The Stage 1 and 2
 // test yard is one of the blocks of the district.
 #include "game/building.h"

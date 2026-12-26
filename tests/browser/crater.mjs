@@ -10,11 +10,11 @@ const turn=async(yaw,pitch)=>{for(let i=0;i<60;i++){const c=await st(); const dy
 await g.evaluate(()=>{Module.ccall('fr_scene',null,['string'],['spot 230 0.3 -140 0 -0.6']); Module._fr_unfreeze();}); await wait(1000);
 let s=await st(); const flat=s.y, from=[s.x,s.z]; check('the ground is whole at first',s.craters===0,[s.x,s.y,s.z]);
 await key('q'); await ui(g,'Start recording'); s=await until(s=>s.taping===1); check('a recording runs',s.taping===1);
-await key('q'); await ui(g,'Tools'); await ui(g,'Rocket launcher'); await until(s=>!s.menu); await turn(0,-.22); await g.mouse.click(550,320,{delay:300}); s=await until(s=>s.craters>0); check('a rocket digs a crater',s.craters===1,s.message); await wait(1500); await shot('crater-1');
+await key('q'); await ui(g,'Tools'); await ui(g,'Rocket launcher'); await until(s=>!s.menu); await turn(0,-.22); await wait(12000); await g.mouse.click(550,320,{delay:300}); s=await until(s=>s.craters>0); check('a rocket digs a crater',s.craters===1,s.message); await wait(1500); await shot('crater-1');
 await turn(0,-.5); await g.keyboard.down('w'); s=await until(s=>s.y<flat-.5,40000); await g.keyboard.up('w'); check('you can walk down into it',s.y<flat-.5&&Math.abs(s.y-s.dug)<.4,[s.y,s.dug]); await shot('crater-2');
 await g.keyboard.down('w'); s=await until(s=>s.y>flat-.25&&s.z<from[1]-4,60000); await g.keyboard.up('w'); check('and out again',s.y>flat-.25,[s.x,s.y,s.z]);
 await key('q'); await ui(g,'Recordings'); await ui(g,'Stop recording'); await g.click('#askno'); await wait(500);
-await ui(g,'Recording 1'); s=await until(s=>s.replay>=0); check('the recording begins with whole ground',s.craters===0,s.craters); s=await until(s=>s.craters===1,60000); check('and shows the crater being made',s.craters===1,s.replay); await shot('crater-3'); await key('q'); await until(s=>s.replay<0);
+await ui(g,'Recording 1'); s=await until(s=>s.replay>=0); check('the recording begins with whole ground',s.craters===0,s.craters,s.replay); s=await until(s=>s.craters===1,60000); check('and shows the crater being made',s.craters===1,s.replay); await shot('crater-3'); await key('q'); await until(s=>s.replay<0);
 s=await until(s=>s.craters===1); check('the crater is still there after watching',s.craters===1);
 await g.keyboard.down('g'); s=await until(s=>s.craters===0); await g.keyboard.up('g'); check('holding G gives new ground',s.craters===0&&s.dug>flat-.3,[s.y,s.dug]);
 console.log(bad?bad+' failed':'all passed'); await b.close(); process.exit(bad?1:0);
