@@ -201,3 +201,24 @@ TEST_CASE("three cameras: through the eyes, from behind, from the front") {
     me.nextView();
     CHECK(me.view() == Player::View::First);
 }
+
+TEST_CASE("a new boat comes to the harbour, or to the water in front of the player") {
+    Land s;
+    s.run(0.1f);
+    auto fetch = [&](glm::vec3 feet, float yaw) {
+        const auto got = s.g.fetch(VehicleKind::Boat, feet, yaw);
+        REQUIRE(got);
+        s.run(0.05f);
+        REQUIRE(s.g.enter(got->frame));
+        const glm::vec3 was = s.p.objects()[got->frame].curr.pos;
+        s.g.input = {1, 0};
+        s.run(4);
+        CHECK(glm::distance(was, s.p.objects()[got->frame].curr.pos) > 8);      // it swims and drives
+        CHECK(s.g.health(*s.g.driven()) > 0.9f);
+        s.g.leave();
+        return got->where;
+    };
+    CHECK(fetch({104, 0, 32}, 0) == Garage::Where::Harbour);
+    CHECK(fetch({104, 0, 32}, 0) == Garage::Where::Harbour);                    // the first may still be there
+    CHECK(fetch({180, 0, 162.5f}, 3.14159f) == Garage::Where::Here);            // from the quay, looking out to sea
+}

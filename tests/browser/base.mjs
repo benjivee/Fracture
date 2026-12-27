@@ -1,5 +1,5 @@
 // The Military Base with real keys: pictures of it, a flight that ends with a nuclear bomb, the tank, the helicopter and the crane.
-import {open,ready} from './lib.mjs'; const part=process.argv[2]||'pics';
+import {open,ready,press} from './lib.mjs'; const part=process.argv[2]||'pics';
 const wait=ms=>new Promise(r=>setTimeout(r,ms)); let bad=0;
 const {b,g}=await open(undefined,1366,part=='pics'?768:620); g.removeAllListeners('console'); await ready(g);
 await g.evaluate(q=>{localStorage.clear(); localStorage.setItem('fracture-settings','render_scale '+q+'\nauto_scale 0\n');},part=='pics'?'0.7':'0.4'); await g.reload(); await ready(g); await g.click('#go'); await wait(800);
@@ -24,6 +24,18 @@ if(part=='stealth'){                                         // out of its hall,
  await goto('B-2 bomber'); await wait(1500); await shot('b2hall'); await walk(-141,-384.5,2.6); await at(-141,1.7,-384); await key('e'); c=await st(); ok(c.driving=='B-2 bomber','E gets into the B-2',c.driving+' '+c.message);
  await key('c',150,300); await g.keyboard.down('w'); await turn(0,-.05); c=await until(c=>c.z<-436,120000); ok(c.z<-436,'it rolls out of its hall',c.z.toFixed(0)); await g.evaluate(()=>0); await turn(-Math.PI/2,.05); c=await until(c=>c.x>-128,90000); await turn(-Math.PI/2,.25);
  c=await until(c=>c.flying,180000); ok(c.flying,'it takes off',c.speed.toFixed(0)); await shot('b2up'); c=await until(c=>c.height>70,180000); ok(c.height>70,'and climbs',c.height); await turn(-Math.PI/2-.8,.02); await wait(2500); await shot('b2fly'); await g.keyboard.up('w'); await key('f',200,300); c=await st(); ok(c.nukes+c.clouds>0,'F drops the bomb',c.message);
+}
+if(part=='fetch'){                                           // every vehicle from the Q screen, one after the other
+ const names=['Tank','Bus','Boat','Bomber','B-2 bomber','Airliner','Fighter jet']; await goto('Downtown');
+ for(const n of names){ await key('q'); await wait(700); let s=await st(); if(!s.ui['Bomber']) try{ await press(g,'Vehicles',4000); }catch{} for(let i=0;i<16&&!((s=await st()).ui[n]?.[1]<525&&s.ui[n][1]>95);i++){ await g.mouse.move(680,400); await g.mouse.wheel({deltaY:i<8?150:-250}); await wait(400); }
+  if(n=='Tank') await shot('fetch-q'); await press(g,n); c=await until(c=>c.driving==n,120000); ok(c.driving==n,'Q brings: '+n,c.message+' '+[c.x,c.y,c.z].map(v=>v.toFixed(0))); await wait(700); await shot('fetch-'+n.replace(/ /g,'')); }
+}
+if(part=='jet'){                                             // through the sound barrier, low over the city
+ await key('q'); await wait(700); if(!(await st()).ui['Fighter jet']) try{ await press(g,'Vehicles',4000); }catch{} for(let i=0;i<8&&!(await st()).ui['Fighter jet'];i++){ await g.mouse.move(680,400); await g.mouse.wheel({deltaY:200}); await wait(400); } await press(g,'Fighter jet'); c=await until(c=>c.driving=="Fighter jet",120000); ok(c.driving=='Fighter jet','Q brings the fighter jet',c.message);
+ await g.keyboard.down('w'); await turn(-Math.PI/2,.12); c=await until(c=>c.flying,180000); ok(c.flying,'it takes off',c.speed.toFixed(0)); await turn(-Math.PI/2,.3); await until(c=>c.height>25,60000);
+ const steer=async(x,y,z)=>{ const c=await st(),dx=x-c.x,dz=z-c.z,yaw=Math.atan2(-dx,-dz),p=Math.atan2(y-c.y,Math.hypot(dx,dz)),dy=Math.atan2(Math.sin(yaw-c.yaw),Math.cos(yaw-c.yaw)); await g.evaluate((x,y)=>Module._fr_look(x,y),-Math.max(-.5,Math.min(.5,dy))/.0021,-(p-c.pitch)/.0021); return c; };
+ for(let k=0;k<200;k++){ c=await steer(100,80,-60); if(c.z>-440) break; await wait(60); } await g.keyboard.down('Shift'); const trace=[]; let cone=0,most=0,shots=0; for(let k=0;k<400;k++){ c=await steer(...(c.z<-120?[100,75,-60]:[300,50,230])); most=Math.max(most,c.speed); if(!cone&&c.speed>179){cone=1; await shot('cone');} if(c.boomed>20&&shots<3&&k%3==0) await shot('boom'+shots++); if(k%4==0) trace.push([c.x,c.height,c.z,c.speed,c.boomed].map(Math.round).join(' ')); if(c.z>330||!c.driving) break; await wait(60); }
+ c=await st(); ok(most>190,'faster than sound',most.toFixed(0)+' m/s'); ok(c.boomed>50,'windows burst',c.boomed+'\n'+trace.join(' | ')); ok(c.driving=='Fighter jet','and it still flies',c.message); await g.keyboard.up('Shift'); await g.keyboard.up('w'); await shot('jetafter');
 }
 if(part=='tank'){
  await goto('Tanks'); await wait(1500); await walk(-213,-389.4,3.2); await at(-213,1.6,-386); await key('e'); c=await st(); ok(c.driving=='Tank','E gets into the tank',c.driving+' '+c.message); await at(-222.6,3,-398.6); await wait(1500); await shot('tank1');

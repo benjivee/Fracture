@@ -8,7 +8,7 @@
 
 namespace fr {
 namespace {
-constexpr uint32_t kMark = 0x4d4c4946, kVersion = 3;         // "FILM"
+constexpr uint32_t kMark = 0x4d4c4946, kVersion = 4;         // "FILM"
 
 struct Out {
     static constexpr bool reading = false;
@@ -109,6 +109,7 @@ template <class S> void f(S& s, Recorder::Tick& t, Shared& a) {
         std::vector<Garage::Vehicle> v;
         if (!S::reading && t.vehicles) v = *t.vehicles;
         list(s, v, [&](auto& x) { f(s, x); });
+        if (a.version > 3) for (Garage::Vehicle& x : v) { f(s, x.burner); f(s, x.cruise); }      // the flame and the white cone of a jet
         if constexpr (S::reading) { std::erase_if(v, [](const auto& x) { return !x.model; }); t.vehicles = std::make_shared<const std::vector<Garage::Vehicle>>(std::move(v)); }
         a.cars = t.vehicles;
     } else if constexpr (S::reading) t.vehicles = a.cars;

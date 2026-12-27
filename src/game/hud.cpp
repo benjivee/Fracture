@@ -54,6 +54,15 @@ const char* pictureOf(VehicleKind k) {
     case VehicleKind::Helicopter: return icon::kHelicopter;
     case VehicleKind::RamTruck: return icon::kTruck;
     case VehicleKind::Racer: return icon::kGauge;
+    case VehicleKind::Bomber: return icon::kBomb;
+    case VehicleKind::Jet: return icon::kNavigation;
+    case VehicleKind::Stealth: return icon::kRadiation;
+    case VehicleKind::Airliner: return icon::kPlane;
+    case VehicleKind::PoliceCar: return icon::kShield;
+    case VehicleKind::Ambulance: return icon::kHospital;
+    case VehicleKind::FireTruck: return icon::kFlame;
+    case VehicleKind::Bus: return icon::kBus;
+    case VehicleKind::Boat: return icon::kSailboat;
     default: return icon::kCar;
     }
 }
@@ -391,11 +400,19 @@ void App::drawPicker() {
             if (button(icon::kTrophy, ("Challenges and awards,  " + std::to_string(career_.stars()) + " stars").c_str(), {0, 0})) openBoard(Board::List);
         }
     } else if (pick_ == Pick::Vehicles) {
-        ImGui::TextColored(kQuiet, "Pick one and you sit in it. The planes stand at the military base.");
-        for (int i = 0; i < static_cast<int>(VehicleKind::Count); ++i) {
-            const VehicleModel& m = vehicleModel(static_cast<VehicleKind>(i));
-            const float w = grid(i, wide < 700 ? 1 : 2);
-            if (card(pictureOf(static_cast<VehicleKind>(i)), m.name, keys::word(m.about).c_str(), {w, 78})) { setMenu(false); bring(static_cast<VehicleKind>(i)); }
+        ImGui::TextColored(kQuiet, "Pick one and you sit in a new one, as often as you like. Planes start on a runway, boats on the water.");
+        using K = VehicleKind;
+        const std::pair<const char*, std::vector<K>> sets[] = {{"Planes and helicopter", {K::Stealth, K::Bomber, K::Jet, K::Airliner, K::Helicopter}},
+                                                               {"Machines", {K::Tank, K::Crane, K::Bulldozer, K::RamTruck, K::RocketTruck}},
+                                                               {"Cars, trucks and a boat", {K::Racer, K::Car, K::PoliceCar, K::Ambulance, K::FireTruck, K::Bus, K::Boat}}};
+        for (const auto& [name, kinds] : sets) {
+            title(name);
+            for (int i = 0; i < static_cast<int>(kinds.size()); ++i) {
+                const K kind = kinds[static_cast<size_t>(i)];
+                const VehicleModel& m = vehicleModel(kind);
+                const float w = grid(i, wide < 700 ? 1 : wide < 860 ? 2 : 3);
+                if (card(pictureOf(kind), m.name, keys::word(m.about).c_str(), {w, 70})) { setMenu(false); bring(kind); }
+            }
         }
         if (button(icon::kPlaneTakeoff, "Go to the runway", {0, 0})) for (const auto& p : district_->places()) if (std::string_view(p.name) == "Runway") { travel(District::Place(p)); break; }
     } else if (pick_ == Pick::Disasters) {

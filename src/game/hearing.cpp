@@ -131,8 +131,9 @@ void App::hear(float dt) {
             sound_.hum(Loop::Drill, 0.30f * d.power, 0.35f + 0.25f * d.power);
             sound_.hum(Loop::Booster, 0.16f * d.power, 0.55f + 0.004f * fast);
         } else if (d.model->fly == VehicleModel::Fly::Wings) {
-            sound_.hum(Loop::Booster, 0.12f + 0.34f * d.power * (0.4f + 0.6f * std::min(1.0f, share + gas * 0.4f)), 0.75f + 0.8f * share);
-            sound_.hum(Loop::Wind, 0.12f + 0.35f * share, 0.9f + 0.5f * share);
+            sound_.hum(Loop::Booster, 0.12f + 0.34f * d.power * (0.4f + 0.6f * std::min(1.0f, share + gas * 0.4f)), 0.75f + 0.8f * std::min(share, 1.5f));
+            sound_.hum(Loop::Wind, 0.12f + 0.35f * std::min(share, 1.6f), 0.9f + 0.5f * std::min(share, 1.6f));
+            if (d.burner > 0.05f) sound_.hum(Loop::Rumble, 0.45f * d.burner, 1.3f);
         } else sound_.hum(light ? Loop::Engine : Loop::Diesel, 0.26f + 0.20f * gas + (d.boosting ? 0.10f : 0.0f), engine_ * (d.model == &vehicleModel(VehicleKind::Racer) ? 1.2f : 1.0f));
         if (d.model->tracks) { const float run = std::max(fast, std::abs(garage_->input.steer) * 2.0f); if (run > 0.4f) sound_.hum(Loop::Tracks, std::min(0.35f, 0.12f + run * 0.03f), 0.5f + run * 0.12f); }
         else if (d.model->fly == VehicleModel::Fly::No && garage_->input.brake && fast > 5 && d.grounded) sound_.hum(Loop::Skid, std::min(0.35f, fast * 0.02f), 0.9f + fast * 0.01f);

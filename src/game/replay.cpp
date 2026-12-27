@@ -175,6 +175,7 @@ void App::replay(float dt, const Input& in) {
     const Recorder::Tick& t = show_->tick();
     drawDisasters(items_, dust_, {t.tornado, t.meteors, t.nukes, t.clouds, t.scars}, show_->at() / Recorder::kRate, showCam_.pos);
     drawPlume(items_, dust_, eruptAge_, show_->at() / Recorder::kRate);
+    drawJets(dust_, *t.vehicles, show_->world().objects, showCam_.pos, alpha_, show_->at() / Recorder::kRate);
     shown_.collect(items_, dust_, showCam_.pos);
     showGloom_ += ((t.tornado ? 1.0f : 0.0f) - showGloom_) * (1 - std::exp(-2 * dt));
     paint(showCam_, page, showGloom_);

@@ -9,7 +9,8 @@ static void pack(const glm::quat& q, int16_t* to) {
 }
 static bool same(const std::vector<Garage::Vehicle>& a, const std::vector<Garage::Vehicle>& b) {
     return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const Garage::Vehicle& x, const Garage::Vehicle& y) {
-        return x.frame == y.frame && x.steer == y.steer && x.run[0] == y.run[0] && x.run[1] == y.run[1] && x.boosting == y.boosting && x.aim == y.aim && x.rise == y.rise && x.rotor == y.rotor && x.power == y.power
+        return x.frame == y.frame && x.steer == y.steer && x.run[0] == y.run[0] && x.run[1] == y.run[1] && x.boosting == y.boosting && x.aim == y.aim && x.rise == y.rise && x.rotor == y.rotor && x.power == y.power && x.burner == y.burner
+            && (x.cruise == y.cruise || std::abs(x.cruise / Garage::kSound - 1) > 0.12f)          // how fast it is shows only near the speed of sound
             && std::equal(x.wheels.begin(), x.wheels.end(), y.wheels.begin(), y.wheels.end(), [](const auto& p, const auto& q) { return p.drop == q.drop && p.before == q.before && p.spin == q.spin; });
     });
 }

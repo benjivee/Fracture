@@ -1,6 +1,8 @@
-# Browser build 0.39.0 test report (2026-12-26)
+# Browser build 0.40.0 test report (2026-12-27)
 
 ## Passed
+- The sound barrier. A new simulation test flies the fighter jet low over the city: not faster than sound without the afterburner, 226 m/s with it, 668 windows burst from 40 m up and none from 150 m, the jet stays whole and falls back below the speed of sound afterwards. `base.mjs jet`, new, does it with real keys.
+- Any vehicle at any time. New simulation tests: three B-2 in a row, each flown into the ground; all the cars of the city; a plane on a runway full of concrete blocks, with that runway walled off, and with none left; boats in the harbour and off the quay. `base.mjs fetch`, new, gets eight of them from the Q screen.
 - Physics. `test_collapse.cpp`, new: the parking garage holds for a second and sinks by 20 cm before it comes down, and is straight again after a rebuild; Skyline tower loses its feet, breaks up on the way and ends as a heap;
   the wave of 8 kg bursts windows up to 48 m away, not before it has got there, and none beyond 80 m.
 - Planes. A new simulation test flies all four: level with the wings carrying their weight, leaning over in a turn, pulled up without power until the wings let go, and caught again with the nose down. Taking off, turning round and landing are tested as before.
@@ -38,6 +40,7 @@
   far away are renewed only now and then. So with very much in view some pictures went over that limit and left out what came last: large flat ground, tools, hills. The limit is gone.
   New: `flicker.mjs` compares pictures of a world that stands still, with more than that in view. In 0.30.0 559 of 14,400 points jumped, now none. It was not tried on a real Mac.
 - The flood of Red Canyon ended at the edges of the canyon as if at a pane of glass. A new simulation test follows it over the border: the surface has no step there, it gets shallower and ends by itself.
+- 0.40.0: all 138 simulation tests passed. The white cone and the flame were redrawn after that, and vehicles look further for room; the recording and vehicle tests passed again. In the browser: `base.mjs jet` and `fetch`, `drive.mjs 1` and `menu.mjs`.
 - 0.39.0: all 134 simulation tests passed, two of them when repeated: one had run out of time on this busy computer, the other asked that pieces of Meridian tower land 40 m from its foot.
   It breaks up on the way down now and they reach 39 m, so the test asks for 30. The tests found four mistakes, all mended: earthquakes had become too weak, the ram truck too slow for walls,
   the tallest tower creaked for ever and never fell, and heaps of rubble were woken again and again. Browser checks passed: play, drive 1 and 2, bomber, B-2, helicopter, crane, arms, walls, city, crater, tsunami, replay and menu. Pictures of Skyline tower coming down were looked at.

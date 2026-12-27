@@ -1,4 +1,4 @@
-FRACTURE 0.39.0 - Physics: buildings, blasts, planes and cars
+FRACTURE 0.40.0 - Faster than sound, and any vehicle at any time
 
 TO PLAY
 Open the link, wait for the loading bar, press Play. Nothing needs installing.
@@ -60,6 +60,8 @@ Planes
 - W gives the engines more power, S takes it away. Hold W along the runway, look up a little when it is fast enough, and it takes off. The heavy ones need more runway than the fighter jet.
 - It flies where you look: it leans over and comes round. A and D turn too, Space goes up, Shift goes down. Tight turns and steep climbs cost speed, going down gives it back.
 - The wings need speed. Too slow and too steep, and it shakes and falls: point the nose down, hold W, and it catches itself. "Power" shows what the engines do. Close to the ground they help you, so landing stays easy.
+- Fighter jet: hold Shift for the afterburner. A white cone forms round the jet, then it bangs: you are through the sound barrier. The boom follows you and bursts windows and pushes light things over. Fly low and close to buildings for the most, more than 150 m away nothing breaks. At that speed it turns in a wide circle: let go of Shift, or hold S, to slow down. To go down, look down.
+  Sound is slower here than in real life (680 km/h), because the map would be too small for the real speed.
 - Bomber and B-2: Click drops a nuclear bomb. Fighter jet: Click fires rockets, R drops the bomb. The ring on the ground shows where it will land. Be high up and keep going! The next one is ready a while later.
 - To land: slow down with S, come in low over the runway and hold S. Flying into a building wrecks both. Far outside the map a plane turns back by itself.
 Helicopter: Space up, Shift down, W A S D along, it turns to where you look. Click fires rockets.
@@ -166,7 +168,7 @@ T .................. slow motion     Hold G .. rebuild everything, or start the 
 Tab or Esc ......... menu            H ....... show FPS
 
 VEHICLES (free play)
-Look at a car and press E to get in, E again to get out. Q, Vehicles, has a button for each of eight: you start in the seat.
+Look at a car and press E to get in, E again to get out. Q, Vehicles, has all of them, also the B-2: press one and you sit in a new one, as often as you like, also after a crash. Planes start on a runway, which is swept first, and boats on the water. If every runway is ruined, your plane starts in the air.
 Four stand at the city gate: racer, ram truck, bulldozer, rocket truck.
 W A S D ............ drive           Shift ... more speed        Space ... brake
 Click or F ......... rockets (rocket truck)

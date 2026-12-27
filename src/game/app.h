@@ -105,12 +105,13 @@ private:
     // driving.cpp
     bool board(ObjectId part);                   // gets into the vehicle this belongs to
     void getOut();
-    void bring(VehicleKind k);                   // puts a new vehicle in front of the player
+    void bring(VehicleKind k);                   // a new vehicle, and the player in it
     void parkVehicles();
     void driveInput(const Input& in, float dt);  // once a frame, in place of the tools
     void seat();                                 // every physics step, after it
     void showDriving(float dt);
     void drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Vehicle>& all, const std::vector<Object>& objects, glm::vec3 eye, float alpha) const;
+    void drawJets(std::vector<Dust>& dust, const std::vector<Garage::Vehicle>& all, const std::vector<Object>& objects, glm::vec3 eye, float alpha, float time) const;
     void drawDriving();                          // the panel with speed and condition
     ObjectId ownVehicle(const Grabber::Aim& now) const;   // a vehicle within reach
     // hearing.cpp
@@ -265,6 +266,7 @@ private:
     std::array<Tool, 8> lastOf_{};              // the tool last used of each set
     float shake_ = 0, lookedAt_ = 0;            // lookedAt_: when the player last turned the camera
     ObjectId boardSoon_ = kNoObject;            // a vehicle just put down, to get into
+    Garage::Where broughtTo_ = Garage::Where::Here;   // and where that was
     Player::View onFootView_ = Player::View::First;   // the view to go back to after driving
     std::optional<Builder::Ghost> ghost_;
     std::vector<Outline> outlines_;              // per building: its shape on the maps
@@ -323,5 +325,6 @@ private:
     double last_ = 0;
     float wheel_ = 0, turnTime_ = 0, resetTime_ = 0, nextScroll_ = 0, autoShare_ = 1, roof_ = 1;
     int smooth_ = 0, calm_ = 0;
+    float rush_ = 0;                                         // 0 to 1: how much a fast jet widens the view
 };
 } // namespace fr

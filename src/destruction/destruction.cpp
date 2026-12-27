@@ -58,6 +58,8 @@ void Destruction::clear() {
     torn_.clear(); debris_.clear(); resting_.clear(); puffs_.clear(); squashed_.clear(); noises_.clear();
     nuclear_.clear();
     fronts_.clear();
+    shocks_.clear();
+    boomed_ = 0;
     sites_.assign(1, {}); plans_.clear(); planJoints_.clear(); fuses_.clear();
     turn_ = 0;
     rng_.seed(7);
@@ -1769,6 +1771,59 @@ void Destruction::waves() {
     splitBodies();
 }
 
+// Everything beside this piece of the path is met exactly once, because the next piece begins where this one ends.
+void Destruction::boom(glm::vec3 from, glm::vec3 to, float mach, ObjectId self) {
+    const float length = glm::distance(from, to);
+    if (length < 0.01f || mach <= 1) return;
+    const glm::vec3 dir = (to - from) / length;
+    const Object* own = physics_.get(self);
+    const auto& spots = physics_.spots();
+    const float lag = std::sqrt(mach * mach - 1) / (mach * kWave * Physics::kStep), strong = std::min(1.6f, 0.9f + mach * 0.35f);
+    for (ObjectId i = 0; i < physics_.objects().size(); ++i) {
+        const glm::vec3 off = spots[i].pos - from;
+        const float along = glm::dot(off, dir);
+        if (along < 0 || along >= length || spots[i].reach > 9) continue;
+        const glm::vec3 side = off - dir * along;
+        const float d = glm::length(side);
+        if (d > kBoomReach) continue;
+        const Object& o = physics_.objects()[i];
+        if (!o.alive || o.desc.armour > 0 || (own && o.body == own->body)) continue;
+        const bool pane = o.desc.mat == MaterialId::Glass && (o.desc.structural || o.desc.dynamic);
+        if (pane ? random() > strong * (1.25f - 1.25f * d / kBoomReach) : !o.desc.dynamic || o.shared || d > 45 || o.mass > 250) continue;
+        shocks_.push_back({tick_ + 1 + static_cast<int>(d * lag + random() * 3), i, 1 - d / kBoomReach, d > 0.5f ? glm::normalize(side / d + dir * 0.6f) : dir});
+    }
+    // Dust and spray jump up under it.
+    if (from.y < 45 && puffs_.size() < 300) for (float s : {-1.0f, 1.0f}) {
+        const glm::vec3 out = glm::cross(dir, glm::vec3(0, s, 0)) * (4 + 6 * random());
+        puff({from.x + out.x, 0.3f, from.z + out.z}, out * 0.5f + dir * 6.0f + glm::vec3(0, 2, 0), 1.6f * (1.2f - from.y / 45), 8, MaterialId::Concrete);
+    }
+}
+
+void Destruction::shocks() {
+    if (shocks_.empty()) return;
+    JPH::BodyInterface& bi = physics_.bodies();
+    int panes = 0;
+    std::erase_if(shocks_, [&](const Shock& s) {
+        if (s.due > tick_ || panes >= 40) return false;
+        const Object* o = physics_.get(s.id);
+        if (!o) return true;
+        if (o->desc.mat == MaterialId::Glass) {
+            ++panes;
+            ++boomed_;
+            if (panes < 7) take(s.id, 60000, o->curr.pos, s.way, 3 + 5 * s.push);
+            else { puff(o->curr.pos, s.way * 3.0f, 0.4f, 5, MaterialId::Glass); if (panes % 4 == 0) noise(Noise::Break, o->curr.pos, MaterialId::Glass, solidVolume(*o)); remove(s.id); }
+        } else if (o->desc.dynamic && !o->shared) {
+            const glm::vec3 e = extentOf(*o);
+            const float v = std::min(5.0f, 60.0f * s.push * std::max({e.x * e.y, e.y * e.z, e.x * e.z}) / std::max(o->mass, 0.5f));
+            if (v > 0.3f) bi.AddLinearVelocity(o->body, toJolt((s.way + glm::vec3(0, 0.35f, 0)) * v));
+        }
+        return true;
+    });
+    if (!panes) return;
+    release();
+    splitBodies();
+}
+
 void Destruction::step() {
     ++tick_;
     impacts();
@@ -1781,6 +1836,7 @@ void Destruction::step() {
     splitBodies();
     hinges();
     waves();
+    shocks();
     leaning();
     if (tick_ % 10 == 0) tidy();
     if (tick_ % 12 == 0) snap();

@@ -47,6 +47,10 @@ public:
     static constexpr int kSolveWork = 2500;             // block sums a step, about 2 ms on a slow machine
     static constexpr float kLarger = 45;                // how much larger than life a building in trouble leans and sags
     static constexpr float kWave = 190;                 // metres a second: a little slower than sound, so one can see it run
+    static constexpr float kBoomReach = 150; // metres from its path within which a sonic boom can break windows
+    // Something flew this way faster than sound. Its shock wave follows at an angle: it bursts windows, most of them close by, and knocks light things about.
+    void boom(glm::vec3 from, glm::vec3 to, float mach, ObjectId self);
+    int boomed() const { return boomed_; }              // panes that sonic booms have broken so far
     int maxDebris = 350;                                // loose pieces kept, a graphics setting
     explicit Destruction(Physics& p) : physics_(p) {}
     const Physics& physics() const { return physics_; }
@@ -245,8 +249,12 @@ private:
     std::vector<Puff> puffs_;
     std::vector<Noise> noises_;
     std::vector<Blast> blastsDone_;
+    struct Shock { int due; ObjectId id; float push; glm::vec3 way; };       // a pane or a loose thing that a sonic boom is about to reach
+    std::vector<Shock> shocks_;
+    void shocks();
     struct Front { glm::vec3 at; float size, r; std::vector<std::pair<float, ObjectId>> met; size_t next; };      // met: panes and loose things, nearest first
     std::vector<Front> fronts_;
+    int boomed_ = 0;
     std::vector<glm::vec3> nuclear_;
     std::mt19937 rng_{7};
     bool dirty_ = false;

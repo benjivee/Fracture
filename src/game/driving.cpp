@@ -48,22 +48,19 @@ void App::getOut() {
 
 void App::bring(VehicleKind k) {
     if (garage_->driven()) getOut();
-    const float yaw = player_->yaw();
-    const glm::vec3 eye = player_->eye(1);
-    // Facing the way the player looks: straight ahead when there is room, or else beside or behind the player.
-    for (float side : {0.0f, 0.6f, -0.6f, 1.5f, -1.5f, 3.1f}) for (float far : {5.5f, 7.5f, 4.2f, 10.0f}) {
-        const glm::vec3 to(-std::sin(yaw + side), 0, -std::cos(yaw + side));
-        const auto floor = physics_->raycast(eye + to * far + glm::vec3(0, 0.5f, 0), {0, -1, 0}, 6);
-        if (!floor || std::abs(floor->point.y - player_->feet(1).y) > 1.5f) continue;
-        if (garage_->spawn(k, floor->point + glm::vec3(0, 0.05f, 0), yaw + 1.5707963f)) {
-            whole_.resize(destruction_->sites().size());
-            recount_ = 0;
-            parkedCars_ = 0;                                 // an old one may have made room: not a wreck
-            boardSoon_ = garage_->vehicles().back().frame;   // it needs one step of physics first
-            return;
-        }
+    const auto got = garage_->fetch(k, player_->feet(1), player_->yaw());
+    if (!got) { say(k == VehicleKind::Boat ? "No free water for it. Try again at the harbour" : "No room for it here. Try an open spot"); return; }
+    using Where = Garage::Where;
+    if (got->where != Where::Here) {                         // the player goes to it
+        grabber_->release();
+        player_->teleport(got->at + glm::vec3(0, 1, -9), -1.5707963f, 0);
+        fromHome_ = false;
     }
-    say("No room for it here. Try an open spot");
+    whole_.resize(destruction_->sites().size());
+    recount_ = 0;
+    parkedCars_ = 0;                                         // an old one may have made room: not a wreck
+    boardSoon_ = got->frame;                                 // it needs one step of physics first
+    broughtTo_ = got->where;
 }
 
 // Four to begin with, at the city gate where the game starts.
@@ -139,12 +136,21 @@ void App::driveInput(const Input& in, float dt) {
 }
 
 void App::seat() {
-    if (const ObjectId f = boardSoon_; f != kNoObject && !garage_->driven() && physics_->get(f) && physics_->get(f)->desc.dynamic) { boardSoon_ = kNoObject; board(f); return; }
+    if (const ObjectId f = boardSoon_; f != kNoObject && !garage_->driven() && physics_->get(f) && physics_->get(f)->desc.dynamic) {
+        boardSoon_ = kNoObject;
+        const Garage::Where where = std::exchange(broughtTo_, Garage::Where::Here);
+        if (!board(f) || where == Garage::Where::Here) return;
+        if (where == Garage::Where::Air) garage_->launch();
+        const std::string name = garage_->driven()->model->name;
+        say(name + (where == Garage::Where::Air ? ". The runways are ruined, so you are in the air already" : where == Garage::Where::Harbour ? ", in the harbour.  {W}  goes, {E}  gets out"
+                    : where == Garage::Where::Base ? ", on the runway of the base. Hold  {W}  and look up" : ", on the runway of the airport. Hold  {W}  and look up"));
+        return;
+    }
     if (const auto at = garage_->takeWreck()) {
         player_->dismount();
         player_->teleport(*at + glm::vec3(0, 1.2f, 0), player_->yaw(), 0);
         player_->setView(onFootView_);
-        say("It blew up. {Q} has new ones");
+        say("It blew up. Press  {Q}  and Vehicles for a new one");
     }
     const Garage::Vehicle* v = garage_->driven();
     if (!v) return;
@@ -156,6 +162,12 @@ void App::seat() {
 // Exhaust flames of the boost, dust from the wheels, and smoke from a vehicle that will not last much longer.
 void App::showDriving(float dt) {
     if (dt <= 0) return;
+    if (const auto at = garage_->takeBoom()) {
+        sound_.play(Snd::Blast, *at, 1.5f, 0.75f, 300);
+        sound_.play(Snd::Thunder, *at, 1.3f, 0.8f, 300);
+        shake_ = std::max(shake_, 1.0f);
+        say("Sonic boom! Faster than sound. Fly low past buildings and their windows burst");
+    }
     static uint32_t seed = 21;
     auto random = [&](float a, float b) { seed = seed * 1664525u + 1013904223u; return a + (b - a) * static_cast<float>(seed >> 8) / 16777216.0f; };
     auto times = [&](float rate) { const float n = rate * dt; return static_cast<int>(n) + (random(0, 1) < n - std::floor(n)); };
@@ -174,6 +186,28 @@ void App::showDriving(float dt) {
 }
 
 constexpr float kDull = 21, kGloss = 22;                    // army paint and machine paint, see forward.frag
+// The flame of an afterburner, and the white cone of a jet at the speed of sound. Both belong to the jet, so they are not left behind like smoke.
+void App::drawJets(std::vector<Dust>& dust, const std::vector<Garage::Vehicle>& all, const std::vector<Object>& objects, glm::vec3 eye, float alpha, float time) const {
+    for (const Garage::Vehicle& v : all) {
+        if (!v.model->burn || v.frame >= objects.size() || !objects[v.frame].alive || glm::distance(objects[v.frame].curr.pos, eye) > 400) continue;
+        const Object& o = objects[v.frame];
+        const glm::quat q = glm::slerp(o.prev.rot, o.curr.rot, alpha) * v.turn;
+        const glm::vec3 root = glm::mix(o.prev.pos, o.curr.pos, alpha) - q * v.model->pieces[0].at;
+        auto noise = [&](int k) { const float x = std::sin(static_cast<float>(k) * 78.233f + std::floor(time * 30) * 12.9898f) * 43758.547f; return x - std::floor(x); };
+        if (v.burner > 0.05f) for (int k = 0; k < 14; ++k) {
+            const float t = (static_cast<float>(k) + noise(k)) / 14, long_ = 5.5f * v.burner;
+            const glm::vec3 hot = glm::mix(glm::vec3(3.2f, 2.6f, 2.4f), glm::vec3(3.0f, 0.9f, 0.15f), std::min(1.0f, t * 1.6f));
+            dust.push_back({root + q * glm::vec3(-5.0f - t * long_, 1.70f + 0.08f * (noise(k + 20) - 0.5f), 0.08f * (noise(k + 40) - 0.5f)), 0.75f * (1 - 0.7f * t), {hot, 0.75f * (1 - t) * v.burner}, noise(k + 60) * 6.28f});
+        }
+        const float mach = v.cruise / Garage::kSound, near = 1 - std::abs(mach - 1.0f) / 0.09f;
+        if (near > 0) for (int ring = 0; ring < 7; ++ring) for (int k = 0; k < 6 + 3 * ring; ++k) {
+            const float back = static_cast<float>(ring) / 6, a = (static_cast<float>(k) + 0.5f * static_cast<float>(ring % 2)) / static_cast<float>(6 + 3 * ring) * 6.2832f, r = 0.9f + 4.3f * back;
+            const int seed = ring * 40 + k;
+            dust.push_back({root + q * glm::vec3(1.6f - 3.6f * back, 1.7f + std::sin(a) * r, std::cos(a) * r), 1.6f + 0.8f * back + 0.5f * noise(seed), {0.93f, 0.96f, 1.0f, 0.22f * std::min(1.0f, near * 1.6f) * (1 - 0.35f * back)}, noise(seed + 9) * 6.28f});
+        }
+    }
+}
+
 void App::drawVehicles(std::vector<DrawItem>& out, const std::vector<Garage::Vehicle>& all, const std::vector<Object>& objects, glm::vec3 eye, float alpha) const {
     auto item = [&](MeshId mesh, glm::vec3 pos, glm::quat rot, glm::vec3 size, glm::vec3 tint, Surface s, float metallic = 0) {
         DrawItem d;
@@ -301,7 +335,7 @@ void App::drawDriving() {
     using Fly = VehicleModel::Fly;
     const VehicleModel& m = *v.model;
     const bool up = m.fly == Fly::Wings && v.cruise > 0;
-    const char* keys = m.fly == Fly::Wings ? up ? "{W} more power  {S} less  {Space} up  {Shift} down" : "Hold {W}, then look up to take off" : m.fly == Fly::Rotor ? "{Space} up  |  {Shift} down  |  Click rocket"
+    const char* keys = m.fly == Fly::Wings ? up ? m.burn > 0 ? "{W} {S} power  {Space} up  {Shift} afterburner" : "{W} more power  {S} less  {Space} up  {Shift} down" : "Hold {W}, then look up to take off" : m.fly == Fly::Rotor ? "{Space} up  |  {Shift} down  |  Click rocket"
                      : m.crane ? "Click  push the ball   |   {R}  cable" : m.cannon ? "Click  fire   |   {Shift}  boost" : m.rockets ? "Click  rocket   |   {Shift}  boost" : "{Shift}  boost   |   {Space}  brake";
     d->AddText(font_, 14, {a.x + 18, a.y + (up ? 84.0f : 76.0f)}, col(kQuiet), keys::word(keys).c_str());
     const ImVec2 mid(sz.x * 0.5f, sz.y * 0.5f);
@@ -317,6 +351,11 @@ void App::drawDriving() {
             d->AddText(font_, 14, {a.x + 18, a.y + 62}, col(kQuiet), "Power");
             d->AddRectFilled({a.x + 92, a.y + 67}, {b.x - 18, a.y + 74}, col(kInk, 0.14f), 3);
             d->AddRectFilled({a.x + 92, a.y + 67}, {a.x + 92 + (b.x - 18 - a.x - 92) * v.throttle, a.y + 74}, col(kInk, 0.75f), 3);
+        }
+        if (up && m.burn > 0 && v.cruise > m.topSpeed * 1.05f) {
+            char mach[32];
+            std::snprintf(mach, sizeof mach, "Mach %.2f", static_cast<double>(v.cruise / Garage::kSound));
+            centred(d, font_, 26, {mid.x, sz.y * 0.11f}, v.super ? col(kAccent) : col(kInk), mach);
         }
         if (up && v.stalling) centred(d, font_, 20, {mid.x, sz.y * 0.30f}, IM_COL32(255, 90, 60, 255), keys::word("Too slow, it is falling: nose down and hold {W}").c_str());
         else if (up && v.cruise < m.lift * 1.1f) centred(d, font_, 16, {mid.x, sz.y - 92}, col(kInk), "Slow enough to land. Look down gently over the runway");

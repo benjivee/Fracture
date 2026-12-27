@@ -22,6 +22,7 @@ struct VehicleModel {
     float back, up;                                          // where the following camera hangs
     bool tracks = false, rockets = false, boat = false;
     enum class Fly { No, Rotor, Wings } fly = Fly::No;
+    float burn = 0;                                          // metres a second its afterburner can take it to; 0: has none
     float lift = 0, turn = 0;                                // aircraft: metres a second it needs to stay up, and radians a second it can turn
     bool cannon = false, nukes = false, crane = false;
     glm::vec3 mouth{0};                                      // where what it fires comes out, or the pivot of what turns on top of it
@@ -58,6 +59,9 @@ public:
         float rotor = 0, power = 0;                          // where the rotor stands, and how fast it or the engine runs, 0 to 1
         float bank = 0, cruise = 0;                          // a plane: how it leans, and how fast it flies; 0 on the ground
         float throttle = 0, pull = 1;                        // of its engines, 0 to 1, and how many times its own weight the wings carry
+        float burner = 0;                                    // of the afterburner, 0 to 1
+        bool super = false;                                  // faster than sound
+        glm::vec3 trail{0};                                  // up to here its boom has been let go
         bool stalling = false, sliding = false;              // too slow for its wings; tyres that have let go
         glm::vec3 going{0};                                  // the speed it was given in the last step
         int stunned = 0;                                     // steps it tumbles after flying into something
@@ -73,6 +77,11 @@ public:
 
     // Puts a new one down with its wheels at height at.y. yaw 0 faces +x. False when something stands there.
     bool spawn(VehicleKind k, glm::vec3 at, float yaw, bool parked = false);
+    // A new one to get into: in front of the player, or for a plane on a runway and for a boat on the water. See fetch.cpp.
+    enum class Where { Here, Base, Airport, Harbour, Air };
+    struct Fetched { ObjectId frame; Where where; glm::vec3 at; };
+    std::optional<Fetched> fetch(VehicleKind k, glm::vec3 feet, float yaw);
+    void launch();                                           // the driven plane was put down in the air: off it goes
     ObjectId frameOf(ObjectId part) const;                   // the frame of the vehicle this is part of, if it can be driven
     bool enter(ObjectId frame);
     glm::vec3 leave();                                       // returns a free spot beside it, for the driver's feet
@@ -92,6 +101,8 @@ public:
 
     const Vehicle* driven() const { return driving_ >= 0 ? &vehicles_[static_cast<size_t>(driving_)] : nullptr; }
     const std::vector<Vehicle>& vehicles() const { return vehicles_; }
+    static constexpr float kSound = Destruction::kWave;      // metres a second. Slower than in the real world, or a jet would be over the edge of the map in three seconds
+    std::optional<glm::vec3> takeBoom() { return std::exchange(boom_, std::nullopt); }     // the driver's jet went through the sound barrier here
     std::optional<glm::vec3> takeWreck() { return std::exchange(wreck_, std::nullopt); }   // the driver's vehicle blew up here
     glm::quat rotation(const Vehicle& v, float alpha) const;
     glm::vec3 place(const Vehicle& v, glm::vec3 at, float alpha) const;   // a point of the model, in the world
@@ -99,6 +110,9 @@ public:
     float health(const Vehicle& v) const;
 
 private:
+    void drop(size_t i);                                     // takes a vehicle away
+    void sweep(glm::vec3 lo, glm::vec3 hi);
+    bool clear(glm::vec3 from, float length) const;
     void drive(Vehicle& v, bool on);
     void hover(Vehicle& v, bool on);
     void glide(Vehicle& v, bool on);
@@ -113,7 +127,7 @@ private:
     Destruction& destruction_;
     std::vector<Vehicle> vehicles_;
     int driving_ = -1, tick_ = 0;
-    std::optional<glm::vec3> wreck_;
+    std::optional<glm::vec3> wreck_, boom_;
 };
 
 void addCar(Destruction& d, glm::vec3 at, bool alongX, glm::vec3 paint, VehicleKind kind = VehicleKind::Car);   // a parked one, with real wheels until somebody drives it

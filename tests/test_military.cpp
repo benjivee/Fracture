@@ -213,6 +213,38 @@ TEST_CASE("a plane flies by its wings: it leans to turn, falls when it is too sl
     }
 }
 
+TEST_CASE("the fighter jet breaks the sound barrier, and its boom breaks windows close by") {
+    auto pass = [](float high) {                             // over the west of the city, towards the sea
+        Base b;
+        REQUIRE(b.get(VehicleKind::Jet, {-278, 0.02f, -481}, 0));
+        while (b.g.driven()->cruise <= 0) b.run(0.25f, {1, 0, false, false, to(0, 0.1f)});
+        b.run(3, {1, 0, false, false, to(0, 0.4f)});
+        CHECK(!b.g.driven()->super);
+        CHECK(b.g.speed(*b.g.driven()) < Garage::kSound * 0.6f);      // not without the afterburner
+        CHECK(b.d.boomed() == 0);
+        float fast = 0, t = 0;
+        for (; t < 7 && b.g.driven(); t += 0.1f) {
+            const bool first = b.at().x < 60;
+            b.run(0.1f, {1, 0, false, t > 1, glm::normalize(glm::vec3(first ? 100 : 900, first ? high + 40 : high, -60) - b.at())});
+            if (b.g.driven()) fast = std::max(fast, b.g.speed(*b.g.driven()));
+        }
+        REQUIRE(b.g.driven());                               // it met nothing on the way
+        CHECK(b.g.driven()->super);
+        CHECK(b.g.takeBoom());
+        CHECK(fast > Garage::kSound * 1.1f);
+        CHECK(b.g.health(*b.g.driven()) == 1);               // and its own cockpit is whole
+        std::printf("  %.0f m high, %.0f m/s: %d windows burst, slowest step %.1f ms\n", double(high), double(fast), b.d.boomed(), b.slowest);
+        // Without the afterburner it falls back below the speed of sound.
+        for (int i = 0; i < 40 && b.g.driven() && b.g.driven()->super; ++i) b.run(0.5f, {-1, 0, false, false, to(1.5f, 0.1f)});
+        REQUIRE(b.g.driven());
+        CHECK(!b.g.driven()->super);
+        return b.d.boomed();
+    };
+    const int low = pass(40), high = pass(150);
+    CHECK(low > 60);
+    CHECK(low > high * 3);
+}
+
 TEST_CASE("a plane lands on the runway and rolls to a stop") {
     for (VehicleKind kind : {VehicleKind::Bomber, VehicleKind::Stealth, VehicleKind::Jet}) {
         Base b;
@@ -318,4 +350,82 @@ TEST_CASE("the wrecking crane swings its ball through a wall") {
     CHECK(b.d.missing(s) > 8);
     CHECK(b.g.health(*b.g.driven()) > 0.8f);
     b.g.clear();
+}
+
+TEST_CASE("any vehicle can be had again and again, also after a crash") {
+    using W = Garage::Where;
+    const glm::vec3 street(104, 0.02f, 32);                  // the city gate
+    Base b;
+    auto fetch = [&](VehicleKind k, glm::vec3 feet) {
+        const auto got = b.g.fetch(k, feet, -1.5707963f);
+        REQUIRE(got);
+        b.run(0.05f);
+        REQUIRE(b.g.enter(got->frame));
+        return got->where;
+    };
+    for (VehicleKind k : {VehicleKind::PoliceCar, VehicleKind::Ambulance, VehicleKind::FireTruck, VehicleKind::Bus, VehicleKind::Car}) {
+        CAPTURE(vehicleModel(k).name);
+        CHECK(fetch(k, street) == W::Here);
+        b.run(1);
+        const glm::vec3 was = b.at();
+        b.run(2.5f, {1, 0});
+        CHECK(glm::distance(was, b.at()) > 6);
+        CHECK(b.g.health(*b.g.driven()) > 0.9f);
+        b.run(20, {1, 0});                                   // on along the street and into whatever comes
+        b.g.leave();
+    }
+    const size_t parked = b.g.vehicles().size();
+    // Three B-2 in a row, each into the ground.
+    for (int i = 0; i < 3; ++i) {
+        CHECK(fetch(VehicleKind::Stealth, street) == W::Base);
+        for (float t = 0; t < 12 && b.g.driven()->cruise <= 0; t += 0.25f) b.run(0.25f, {1, 0, false, false, to(0, 0.1f)});
+        CHECK(b.g.driven()->cruise > 0);                     // the rest of the runway is long enough
+        CHECK(b.at().x < -40);
+        b.run(2, {1, 0, false, false, to(0, 0.4f)});
+        CHECK(b.g.health(*b.g.driven()) == 1);
+        for (float t = 0; t < 8 && b.g.driven(); t += 0.25f) b.run(0.25f, {1, 0, false, false, to(0, -1.5f)});
+        b.g.leave();
+    }
+    CHECK(b.g.vehicles().size() <= parked + 3);
+    CHECK(fetch(VehicleKind::Airliner, street) == W::Airport);
+    b.g.leave();
+    CHECK(fetch(VehicleKind::Jet, {520, 0.02f, -170}) == W::Airport);     // for somebody who is there already
+    b.g.leave();
+}
+
+TEST_CASE("a plane finds another place when its runway is gone") {
+    using W = Garage::Where;
+    Base b;
+    auto where = [&] {
+        const auto got = b.g.fetch(VehicleKind::Stealth, {104, 0, 32}, 0);
+        REQUIRE(got);
+        b.run(0.05f);
+        REQUIRE(b.g.enter(got->frame));
+        return got->where;
+    };
+    // Wrecks and rubble are swept off.
+    for (float z : {-481.0f, -459.0f}) for (int i = 0; i < 6; ++i) {
+        ObjectDesc o;
+        o.size = glm::vec3(2);
+        o.at.pos = {-200.0f + 25.0f * static_cast<float>(i), 1.1f, z};
+        REQUIRE(b.p.add(o) != kNoObject);
+    }
+    b.run(0.5f);
+    CHECK(where() == W::Base);
+    b.g.leave();
+    // A concrete wall that stands fast is not: then it is the other airfield, and after that the air.
+    auto block = [&](glm::vec3 at) { ObjectDesc o; o.size = {4, 4, 20}; o.dynamic = false; o.at.pos = at; REQUIRE(b.p.add(o) != kNoObject); };
+    block({-120, 2, -481});
+    block({-120, 2, -459});
+    b.run(0.1f);
+    CHECK(where() == W::Airport);
+    b.g.leave();
+    block({560, 2, -232});
+    b.run(0.1f);
+    CHECK(where() == W::Air);
+    b.g.launch();
+    b.run(5, {1, 0, false, false, to(0, 0.0f)});
+    CHECK(b.g.driven()->cruise > 40);                        // it flies on
+    CHECK(b.at().y > 100);
+    CHECK(b.g.health(*b.g.driven()) == 1);
 }
